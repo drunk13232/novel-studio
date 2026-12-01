@@ -60,7 +60,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if stopping:
             raise ConsoleError('服务正在停止', 503)
         active=registry.workspace(id)
-        if id not in managers:managers[id]=TaskManager(active,TaskRouter(active,settings.workspace,research=research),settings.workspace,manager._serial)
+        if id not in managers:
+            router=TaskRouter(active,settings.workspace,research=research,chapter_index=lambda:planning.identities(id))
+            managers[id]=TaskManager(active,router,settings.workspace,manager._serial)
         managers[id].ai_center=ai_center
         return managers[id]
 
@@ -166,6 +168,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.active_tasks = active_tasks
     from app.studio import studio_routes
     app.include_router(studio_routes(registry, planning, settings))
+    from app.chapter_identity import routes as chapter_identity_routes
+    app.include_router(chapter_identity_routes(planning))
     from app.companion import companion_routes
     resource_data=Path(os.environ.get('NOVEL_STUDIO_DATA',settings.workspace/'web/runtime/studio'))
     personal_companion=(resource_data.parent if os.environ.get('NOVEL_STUDIO_DATA') else resource_data)/'companion'
@@ -189,6 +193,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(cover_routes(covers,drafts))
     app.include_router(library)
     app.state.images=images;app.state.data_center=data_center
+    from app.library.writing_knowledge import WritingKnowledge, writing_knowledge_routes
+    app.state.writing_knowledge=WritingKnowledge(settings.workspace,data_center.settings_path.parent)
+    app.include_router(writing_knowledge_routes(app.state.writing_knowledge))
     from app.library.bible import Bible
     from app.studio_tools import StudioTools,studio_tool_routes
     tools=StudioTools(registry,planning,characters,Bible(registry),project_manager,data_center.settings_path.parent)
@@ -280,6 +287,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.assistant=assistant;app.include_router(assistant_routes(assistant))
     from app.automation.service import Control,routes as control_routes
     app.state.automation=Control(assistant);app.include_router(control_routes(app.state.automation))
+    from app.workbuddy.protocol import CALL_PATH as workbuddy_call, EDITOR_PATH as workbuddy_editor
+    from app.workbuddy.service import WorkBuddy, routes as workbuddy_routes
+    workbuddy = WorkBuddy(app, data_center.settings_path.parent)
+    app.state.workbuddy = workbuddy
+    app.include_router(workbuddy_routes(workbuddy))
     from app.extensions.service import PluginHub
     from app.extensions.api import routes as plugin_routes
     app.state.plugins=PluginHub(app,data_center.settings_path.parent)
@@ -326,7 +338,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return JSONResponse({'detail': '仅允许本机控制台来源'}, 403)
         if host == 'testserver' and not getattr(app.state, 'testing', False):
             return JSONResponse({'detail': '无效 Host'}, 403)
-        if request.method in {'POST', 'PUT', 'PATCH', 'DELETE'} and request.headers.get('x-novel-request') != nonce:
+        connector_call = request.url.path == workbuddy_call
+        if connector_call and not workbuddy.authorized(request):
+            return JSONResponse({'detail': 'WorkBuddy 连接凭证无效。', 'code': 'WORKBUDDY_INVALID_CONNECTION'}, 403)
+        if not connector_call and request.method in {'POST', 'PUT', 'PATCH', 'DELETE'} and request.headers.get('x-novel-request') != nonce:
             return JSONResponse({'detail': '缺少本机会话请求校验','code':'SESSION_INVALID','params':{}}, 403)
         if not getattr(app.state,'testing',False) and request.url.path in ['/api/status','/api/files','/api/files/content','/api/chapters','/api/tasks']:
             return JSONResponse({'detail':'V0.3 小说操作必须使用 /api/projects/{project_id}/...'},422)
@@ -339,7 +354,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             independent_print=request.method=='POST' and bool(__import__('re').fullmatch(r'/api/projects/novel_[0-9a-f]{32}/(?:book/print-preview(?:/[0-9a-f]{32}/cancel)?|audio-export/audio_[0-9a-f]{32}/cancel)',request.url.path))
             # This nonce-protected endpoint only reads login/runtime health, never story data.
             independent_probe=request.method=='POST' and request.url.path=='/api/studio/codex/check'
-            if request.method in {'POST','PUT','PATCH','DELETE'} and not independent_print and not independent_probe and not ('/tasks/' in request.url.path and request.url.path.endswith('/cancel')):
+            if request.method in {'POST','PUT','PATCH','DELETE'} and not independent_print and not independent_probe and request.url.path not in {workbuddy_call, workbuddy_editor} and not ('/tasks/' in request.url.path and request.url.path.endswith('/cancel')):
                 from app.tasks.lease import acquire
                 lease=acquire(settings.workspace,'studio-data.lock')
                 request.state.data_lease=lease
@@ -359,7 +374,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             release(lease)
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'no-referrer'
-        response.headers['X-Frame-Options'] = 'SAMEORIGIN' if request.url.path=='/live2d/frame.html' else 'DENY'
+        response.headers['X-Frame-Options'] = 'SAMEORIGIN' if request.url.path in {'/live2d/frame.html','/api/studio/writing-knowledge/page'} else 'DENY'
         if request.url.path=='/live2d/frame.html':response.headers['Content-Security-Policy']="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; form-action 'none'; frame-ancestors 'self'"
         if request.url.path.startswith('/api'): response.headers['Cache-Control'] = 'no-store'
         elif request.url.path.startswith('/locales/'): response.headers['Cache-Control'] = 'no-cache'
@@ -485,7 +500,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.put('/api/projects/{project_id}/files/content')
     async def project_save(project_id:str,body:FileWrite):
         if registry.get(project_id)['status']['phase']=='ARCHIVED':raise ConsoleError('归档项目只读',409)
-        if body.path.startswith(('outlines/volumes/','outlines/chapters/')) and body.path.endswith('.yaml'):planning.validate(project_id,[{'path':body.path,'content':body.content,'action':'write'}])
+        if body.path.startswith(('outlines/volumes/','outlines/chapters/')) and body.path.endswith('.yaml'):
+            return planning.save_file(project_id,body.path,body.content,body.etag)
         result=registry.workspace(project_id).save(body.path,body.content,body.etag)
         if body.path.startswith('chapters/'):
             try:await asyncio.to_thread(tools.index,project_id)
@@ -493,13 +509,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return result
 
     @app.get('/api/projects/{project_id}/chapters')
-    async def project_chapters(project_id:str):return registry.workspace(project_id).chapters()
+    async def project_chapters(project_id:str):
+        index=planning.identities(project_id)
+        legacy={row['number']:row for row in index.workspace.chapters(file_rows=index.files)}
+        return [{**legacy.get(chapter.storage_number,{}),**chapter.public(),
+                 'id':chapter.chapter_id,'number':chapter.storage_number or chapter.display_number,
+                 'title':chapter.title or legacy.get(chapter.storage_number,{}).get('title'),
+                 'planning_path':chapter.plan_path,'draft':chapter.canonical_body('draft'),
+                 'final':chapter.canonical_body('final')} for chapter in index.chapters]
+
+    @app.get('/api/projects/{project_id}/chapters/by-id/{chapter_id}')
+    async def project_chapter_identity(project_id:str,chapter_id:str):
+        index=planning.identities(project_id);ref=index.resolve(chapter_id=chapter_id)
+        number=ref.storage_number
+        return {**index.workspace.chapter(number),**ref.public(),
+                'availability':project_manager(project_id).router.availability(number)}
 
     @app.get('/api/projects/{project_id}/chapters/{number}')
     async def project_chapter(project_id:str,number:int):
         if not 1<=number<=99999:raise ConsoleError('无效章号',422)
         active=registry.workspace(project_id)
-        return {**active.chapter(number),'availability':project_manager(project_id).router.availability(number)}
+        index=planning.identities(project_id)
+        if number in index.blocked_slots:index.resolve(storage_number=number)
+        entry=index.by_slot.get(number)
+        return {**active.chapter(number),**(entry.public() if entry else {}),
+                'availability':project_manager(project_id).router.availability(number)}
 
     @app.get('/api/projects/{project_id}/proposals/{change_id}')
     async def project_proposal(project_id:str,change_id:str):return foundation.review(project_id,change_id)
@@ -541,7 +575,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post('/api/projects/{project_id}/changes/{change_id}/accept')
     async def domain_accept(project_id:str,change_id:str,body:ReviewAccept):
         value=changes.get(project_id,change_id)
-        if value['kind'] in PLANNING_TASKS:return changes.commit(project_id,change_id,body.version,lambda ops:planning.validate(project_id,ops))
+        if value['kind'] in PLANNING_TASKS:return planning.commit(project_id,change_id,body.version)
         return changes.commit(project_id,change_id,body.version,lambda ops:character_tasks.validate(project_id,ops),initialize=lambda value:[init for op in value['operations'] for init in characters.runtime_initializations(registry.workspace(project_id),registry.workspace(project_id).parse_yaml(op['content']))])
 
     @app.patch('/api/projects/{project_id}/changes/{change_id}')
@@ -630,7 +664,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if data.get('type') in PLANNING_TASKS:return planning_tasks.start(project_id,DomainTask.model_validate(data),project_manager(project_id)).public()
         if data.get('type') in CHARACTER_TASKS:return character_tasks.start(project_id,DomainTask.model_validate(data),project_manager(project_id)).public()
         if data.get('type') in TYPES:return foundation.start_project(project_id,FoundationTask.model_validate(data),project_manager(project_id)).public()
-        return project_manager(project_id).start(TaskRequest.model_validate(data)).public()
+        body=TaskRequest.model_validate(data)
+        if body.chapter_id is not None or body.chapter is not None:
+            index=planning.identities(project_id)
+            if body.chapter_id or body.chapter in index.by_slot or body.chapter in index.blocked_slots:
+                ref=index.resolve(chapter_id=body.chapter_id,storage_number=body.chapter)
+                body=body.model_copy(update={'chapter':ref.storage_number,'chapter_id':ref.chapter_id})
+        return project_manager(project_id).start(body).public()
 
     # Scope is part of every task URL: IDs from another project cannot be resolved.
     def register_task_reads(prefix,lookup):
@@ -710,6 +750,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     dist = settings.static_dir or Path(os.environ.get('NOVEL_STATIC_DIR', Path(__file__).resolve().parents[2] / 'frontend/dist'))
     if dist.is_dir():
         app.mount('/assets', StaticFiles(directory=dist / 'assets'), name='assets')
+        # Curated public theme and offline sound files accompany the frontend.
+        # Never mount the workspace, user data, or a generic filesystem root.
+        for public_folder in ('themes','sounds'):
+            if (dist / public_folder).is_dir():
+                app.mount('/'+public_folder, StaticFiles(directory=dist / public_folder), name=public_folder)
+
         if (dist / 'locales').is_dir():
             app.mount('/locales', StaticFiles(directory=dist / 'locales'), name='locales')
         if (dist / 'i18n-help').is_dir():

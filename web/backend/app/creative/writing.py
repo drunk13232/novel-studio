@@ -6,6 +6,7 @@ from typing import Literal
 from types import SimpleNamespace
 from fastapi import APIRouter
 from pydantic import BaseModel,ConfigDict,Field,field_validator
+from app.ai.controls import RequestControls
 from app.errors import ConsoleError
 from app.library.storage import safe,read,write,uid,now,digest
 from app.studio_tools import normalized,text_hash,utf16_slice,utf16_index
@@ -93,6 +94,40 @@ class ConfirmReport(Strict):
     story_time:str=Field(default='',max_length=80)
     etag:str=Field(pattern=r'^[0-9a-f]{64}$')
     confirm:Literal[True]
+    ai_controls:RequestControls|None=None
+
+
+def ground_facts(body, observations, character_ids, *, require_evidence=False):
+    """Bind observations to saved text using the same coordinates as the editor."""
+    facts, unverified = [], []
+    for index, item in enumerate(observations):
+        if any(value and value not in character_ids for value in (item['actor'], item['target'])):
+            raise ConsoleError(f'第 {index + 1} 项引用了未登记或不在本作品的人物。', 422)
+        requested = item.get('start_utf16')
+        locations = []
+        if item['quote'].strip():
+            for match in re.finditer(re.escape(item['quote']), body):
+                start = utf16_index(body, match.start())
+                if requested is not None and start != requested:
+                    continue
+                locations.append({
+                    'start': start, 'end': utf16_index(body, match.end()),
+                    'line': body.count('\n', 0, match.start()) + 1,
+                })
+                if len(locations) == 100 or requested is not None:
+                    break
+        if not locations:
+            if require_evidence:
+                raise ConsoleError(f'第 {index + 1} 项的引文或位置与保存稿不符。请重新读取并核对原文。',
+                                   422, code='WORKBUDDY_QUOTE_NOT_FOUND')
+            unverified.append({'text': item['text'], 'reason': 'QUOTE_NOT_FOUND'})
+            continue
+        if require_evidence and not item['text'].strip():
+            raise ConsoleError(f'第 {index + 1} 项的观察不能为空。', 422)
+        facts.append({**item, 'id': 'f' + str(index), 'locations': locations,
+                      'decision': 'pending', 'location': 0})
+    return facts, unverified
+
 
 class WritingAssist:
     def __init__(self,registry,tools,workbench,center,manager,references):
@@ -105,10 +140,60 @@ class WritingAssist:
         file=self.path(p,kind,id);row=read(file)
         if not row or row.get('project_id')!=p:raise ConsoleError('写作记录不属于当前小说',404)
         return {**row,'etag':digest(file.read_bytes())}
+
+    def fact_reports(self, project, path=None):
+        """Existing fact reports for an author's review queue."""
+        rows = []
+        for file in self.tools.local(project, 'writing/facts').glob('facts_*.json'):
+            if not re.fullmatch(r'facts_[0-9a-f]{32}', file.stem):
+                continue
+            row = read(self.path(project, 'facts', file.stem))
+            if row and row.get('project_id') == project and (path is None or row.get('source_path') == path):
+                rows.append(row)
+        return sorted(rows, key=lambda row: (row['created_at'], row['id']), reverse=True)
+
+    def stage_workbuddy_facts(self, project, path, revision, observations, unknowns, fingerprint, check_scope):
+        ws = self.tools.writable(project)
+        report_id = 'facts_' + fingerprint[:32]
+        with self.tools.lock, self.lock, ws._save_lock:
+            doc = self.tools.doc(project, path)
+            if doc['etag'] != revision:
+                raise ConsoleError('正文版本已变化，请重新读取后再提交。', 409,
+                                   code='WORKBUDDY_SOURCE_CHANGED')
+            file = self.path(project, 'facts', report_id)
+            if file.is_file():
+                row = self.get(project, 'facts', report_id)
+                if row.get('origin') != {'source': 'WORKBUDDY', 'fingerprint': fingerprint}:
+                    raise ConsoleError('事实候选标识冲突。', 409)
+                check_scope()
+                return row, True
+            body = normalized(doc)
+            if len(body) > 50000:
+                raise ConsoleError('本章超过 50000 字符，当前事实审阅支持 50000 字符以内的章节。', 413)
+            chapter_id, number, card = self.tools.chapter(project, path)
+            ids = {row['canonical']['id'] for row in self.tools.characters.list(project)}
+            facts, _ = ground_facts(body, observations, ids, require_evidence=True)
+            row = {
+                'id': report_id, 'project_id': project, 'chapter': number, 'chapter_id': chapter_id,
+                'chapter_title': (card or {}).get('title'),
+                'source_path': path, 'source_revision': revision, 'body_sha256': text_hash(body),
+                'facts': facts, 'unknowns': unknowns, 'unverified': [], 'created_at': now(),
+                'status': 'PROPOSED', 'canon_changed': False, 'state_changed': False,
+                'coverage': 'BOUNDED_CANDIDATES_NOT_EXHAUSTIVE_STATE',
+                'origin': {'source': 'WORKBUDDY', 'fingerprint': fingerprint},
+            }
+            check_scope()
+            write(file, row)
+            return row, False
+
     def _build(self,p,b,locked=False):
-        ws=self.registry.workspace(p);doc=self.tools.doc(p,b.path);body=normalized(doc)
+        identities=None if b.path.startswith('chapters/story/') else self.tools.planning.identities(p)
+        ws=self.registry.workspace(p);doc=self.tools.doc(p,b.path,identities=identities);body=normalized(doc)
         if doc['etag']!=b.revision:raise ConsoleError('正文已变化，请保存后刷新参考',409)
-        cid,n,card=self.tools.chapter(p,b.path);card=card or {};state=read_state(ws,self.registry.engine)
+        cid,n,card=self.tools.chapter(p,b.path,identities=identities);card=card or {};state=read_state(ws,self.registry.engine)
+        chapter=identities.by_id[cid] if identities else None
+        position=chapter.reading_order if chapter else 0
+        reading_order=chapter is not None and identities.uses_reading_order(chapter)
         core_workflow(self.registry.engine)
         from knowledge_isolation import assert_no_hidden
         selected_scene=next((s for s in card.get('scenes',[]) if s['id']==b.scene_id),None) if b.scene_id else None
@@ -123,16 +208,21 @@ class WritingAssist:
         if invalid_card_time:
             if b.story_time:raise ConsoleError('故事时间必须带明确时区；不确定日期请留空',422)
             time=''
-        committed_numbers={0}|{e['chapter'] for e in state.get('chapter-ledger.yaml',{}).get('entries',[]) if type(e.get('chapter')) is int}
-        memory_cutoff=max((c for c in committed_numbers if c<n),default=0) if n else max(committed_numbers)
+        entries=state.get('chapter-ledger.yaml',{}).get('entries',[])
+        addresses={e['chapter']:e['chapter'] for e in entries if type(e.get('chapter')) is int}
+        if reading_order:
+            from app.chapter_identity import committed_addresses
+            addresses=committed_addresses(ws,entries)
+        memory_cutoff=max(identities.before(chapter,addresses) if chapter else addresses,default=0)
+        context_chapter=memory_cutoff+1 if reading_order else n
         # Reconstruct superseded runtime/knowledge from original committed
         # inverse patches. Original full state remains the secret filter and
         # approval fingerprint; a historical projection cannot release secrets.
         state,memory_audit=temporal_state(ws,self.registry.engine,state,memory_cutoff,time)
-        try:scope=writing_scope(state,actor,n,time)
+        try:scope=writing_scope(state,actor,context_chapter,time)
         except ValueError as e:
             if b.story_time:raise ConsoleError(str(e),422) from None
-            time='';scope=writing_scope(state,actor,n,None)
+            time='';scope=writing_scope(state,actor,context_chapter,None)
         historical_unknown=not time and (temporal_context_ambiguous or (selected_scene or card).get('temporal_mode') in {'FLASHBACK','FLASHFORWARD'})
         if historical_unknown:
             from knowledge_isolation import hidden_texts
@@ -141,6 +231,8 @@ class WritingAssist:
         from knowledge_isolation import hidden_texts
         hidden=list(scope['hidden'])+hidden_texts(full_state,{},scope['allowed'])+secret_terms(self.workbench,p,scope['allowed'],full_state);sources=[];warnings=['HISTORICAL_TIME_UNKNOWN_NO_RUNTIME_KNOWLEDGE'] if historical_unknown else [];views=scope['views']
         warnings.extend(memory_audit['warnings'])
+        if chapter and not identities.prefix_matches(chapter,addresses):
+            warnings.append('CHAPTER_ORDER_REQUIRES_STATE_REVIEW')
         if invalid_card_time:warnings.append('CHAPTER_STORY_TIME_UNKNOWN_NO_PRECISE_INFERENCE')
         chars=self.tools.characters.list(p);canonical={r['canonical']['id']:r['canonical'] for r in chars}
         for c in canonical.values():hidden.extend(c.get('secrets',{}).get('author_only',[]))
@@ -222,46 +314,65 @@ class WritingAssist:
             clean={k:v for k,v in scene.items() if k in {'id','order','pov','location','characters','purpose','entry_state','conflict','beat','turn','exit_state','temporal_mode'} and safe_text(json.dumps(v,ensure_ascii=False)) and not re.search(r'(不要|不得|禁止).{0,40}(暗示|揭露|透露)',str(v))}
             add('scene-plan:'+scene['id'],'当前场景（待作者确认）','plan',json.dumps(clean,ensure_ascii=False),'outlines/chapters/'+cid+'.yaml','PLAN_NOT_FACT')
         add('current-text','当前章已写正文（非 State）','current',tail(body,4000),b.path,'CURRENT_DRAFT_NOT_STATE',revision=doc['etag'])
-        board=self.tools.board(p)['chapters'];previous=list(dict.fromkeys(b.previous_paths))
-        if not previous:
-            earlier=[c for c in board if max(1,n-2)<=c.get('number',n)<n]
-            if not earlier and n>1:warnings.append('NEARBY_CHAPTER_CONTEXT_UNAVAILABLE')
-            for c in sorted(earlier,key=lambda x:x['number'],reverse=True)[:2]:
-                row=ws.chapter(c['number']);path=row.get('final') or row.get('draft')
+        from app.formal_manuscript import FormalManuscripts
+        manuscripts=FormalManuscripts(ws,self.registry.engine,entries) if chapter else None
+        previous=list(dict.fromkeys(b.previous_paths))
+        if not previous and chapter:
+            if reading_order:
+                earlier=list(reversed(identities.chapters[max(0,position-3):position-1]))
+            else:
+                earlier=sorted((ref for ref in identities.chapters if ref.storage_number and n-2<=ref.storage_number<n),
+                               key=lambda ref:ref.storage_number,reverse=True)
+            for ref in earlier:
+                formal=manuscripts.resolve(ref,verify=False)
+                if formal and formal['source']=='STATE_CONFLICT':
+                    warnings.append('PREVIOUS_FORMAL_VERSION_UNAVAILABLE');continue
+                path=formal['source_path'] if formal else ref.canonical_body('draft')
                 if path:previous.append(path)
+            if not previous and (position if reading_order else n)>1:warnings.append('NEARBY_CHAPTER_CONTEXT_UNAVAILABLE')
         for q in b.queries:
             selected_paths=0
-            for hit in self.tools.search(p,q,locked=locked,before_chapter=n):
+            for hit in self.tools.search(p,q,locked=locked,before_reading_order=position,identities=identities):
                 path=hit.get('path','')
                 # Automatic retrieval may match this chapter or a later draft.
                 # Those are not preceding context; explicit future paths still fail.
-                if not n or int(hit.get('number',n))>=n:continue
+                if not chapter or int(hit.get('reading_order',position))>=position:continue
                 if path and path not in previous:
                     previous.append(path);selected_paths+=1
                     if selected_paths>=4:break
         if historical_unknown:previous=[]
         for path in previous[:8]:
-            _,number,_=self.tools.chapter(p,path)
-            if not n or number>=n:raise ConsoleError('前文参考只能来自本作品当前章之前；不能引用未来章节',409)
-            _,_,previous_card=self.tools.chapter(p,path)
+            if not chapter:raise ConsoleError('前文参考只能来自本作品当前章之前；不能引用未来章节',409)
+            prior=identities.resolve(path=path)
+            if prior.reading_order>=position:raise ConsoleError('前文参考只能来自本作品当前章之前；不能引用未来章节',409)
             if time:
-                previous_time=scope['time_of']((previous_card or {}).get('story_time'))
+                previous_time=scope['time_of']((prior.card or {}).get('story_time'))
                 if previous_time is None or previous_time>scope['at']:
                     warnings.append('PREVIOUS_STORY_TIME_UNKNOWN_OR_FUTURE');continue
-            source=self.tools.doc(p,path);text=normalized(source);committed=number in scope['committed']
+            formal=manuscripts.resolve(prior,verify=False)
+            approved=formal and formal['source_path']==path
+            try:
+                source=manuscripts.document(formal) if approved else ws.content(path)
+            except ConsoleError:
+                if not approved:raise
+                warnings.append('PREVIOUS_FORMAL_VERSION_UNAVAILABLE');continue
+            text=normalized(source)
+            committed=approved and formal.get('state_revision') is not None and any(addresses.get(seq)==prior.storage_number for seq in scope['committed'])
             if not committed:warnings.append('PREVIOUS_DRAFT_NOT_COMMITTED')
             excerpt=tail(text,1600)
-            add('chapter:'+path,'前文 · '+str(number),'chapter',excerpt,path,'PUBLIC_TEXT_NOT_ACTOR_KNOWLEDGE',revision=source['etag'])
+            add('chapter:'+path,'前文 · '+str(prior.display_number),'chapter',excerpt,path,'PUBLIC_TEXT_NOT_ACTOR_KNOWLEDGE',revision=source['etag'])
         for id in dict.fromkeys(b.candidate_ids):
             proposal=self.tools.candidate(p,id)
             if proposal.get('project_id')!=p or proposal.get('status')!='PROPOSED':raise ConsoleError('参考候选不属于当前作品或已处理',409)
-            _,candidate_number,_=self.tools.chapter(p,proposal['path'])
-            if candidate_number>n:raise ConsoleError('不能将未来章节候选交给当前 Writer',409)
-            source=self.tools.doc(p,proposal['path'])
+            candidate_chapter=identities.resolve(path=proposal['path']) if identities else None
+            if candidate_chapter and candidate_chapter.reading_order>position or not chapter and proposal['path']!=b.path:
+                raise ConsoleError('不能将未来章节候选交给当前 Writer',409)
+            candidate_number=candidate_chapter.display_number if candidate_chapter else 0
+            source=self.tools.doc(p,proposal['path'],identities=identities)
             if source['etag']!=proposal.get('document_revision'):raise ConsoleError('候选基线已变化，请先重新比较',409)
             draft=proposal.get('author_draft') or {};active=str(draft.get('active_variant',0));text=(draft.get('variants',{}).get(active) or {}).get('text',proposal.get('candidate',''))
             source_hash=digest(self.tools.candidate_path(p,id).read_bytes())
-            limit=8000 if candidate_number==n else 2400
+            limit=8000 if not candidate_chapter or candidate_chapter.chapter_id==cid else 2400
             excerpt=tail(text,limit)
             add('candidate:'+id,'未采用候选 · '+str(candidate_number),'chapter',excerpt,self.tools.candidate_path(p,id).relative_to(ws.root).as_posix(),'AUTHOR_SELECTED_DRAFT_NOT_CANON_NOT_ACTOR_KNOWLEDGE',revision=source_hash,partial=excerpt.strip()!=paragraphs(text).strip())
             if not excerpt.strip():warnings.append('SELECTED_DRAFT_NO_SAFE_EXCERPT')
@@ -294,7 +405,7 @@ class WritingAssist:
         available={s['id'] for s in sources}
         if set(b.pinned)-available:raise ConsoleError('固定资料已消失或不在安全范围，请重新选择',409)
         if set(b.pinned)&set(b.exclude):raise ConsoleError('同一参考不能同时固定和排除',422)
-        packet={'audience':'WRITER','context_version':'interactive-2','project_id':p,'chapter_id':cid,'chapter_number':n,'pov':actor,'story_time':time or 'UNKNOWN','as_of_committed_chapter':scope['cutoff'],'task':b.task,'sources':[],
+        packet={'audience':'WRITER','context_version':'interactive-2','project_id':p,'chapter_id':cid,'chapter_number':chapter.display_number if chapter else 0,'storage_number':n,'reading_order':position,'volume_id':chapter.volume_id if chapter else '','pov':actor,'story_time':time or 'UNKNOWN','as_of_committed_chapter':scope['cutoff'],'task':b.task,'sources':[],
                 'policy':['计划、前文描述和参考资料不授予角色知识。','仅使用明确的 POV 知识；未知保持未知。','可以创造现场对白、动作与非关键环境细节；重大新过去、亲属、能力或持久关系变化需要作者确认，不能冒充既定事实。','推演素材仅为作者选取的可选剧情方案，不是已发生事件，也不授予角色知识。']}
         from .writing_contract import source_priority
         spent=len(json.dumps(packet,ensure_ascii=False))+200;selected=[]
@@ -387,19 +498,21 @@ class WritingAssist:
             value=FactsOutput.model_validate_json(output).model_dump()
             if len(value['facts'])>b.max_facts:raise ConsoleError('模型返回的事实候选超过作者设定上限，未自动截断或保存，请缩小范围重试',422)
             if self.tools.doc(p,b.path)['etag']!=b.revision:raise ConsoleError('正文在提取期间变化，请重新提取',409)
-            ids={x['id'] for x in chars};facts=[];unverified=[]
-            for i,item in enumerate(value['facts']):
-                if item['actor'] and item['actor'] not in ids or item['target'] and item['target'] not in ids:raise ConsoleError('事实候选引用了本作品之外或未提供的人物',422)
-                locations=[{'start':utf16_index(body,m.start()),'end':utf16_index(body,m.end()),'line':body[:m.start()].count('\n')+1} for m in re.finditer(re.escape(item['quote']),body)][:100]
-                if not locations:unverified.append({'text':item['text'],'reason':'QUOTE_NOT_FOUND'});continue
-                facts.append({**item,'id':'f'+str(i),'locations':locations,'decision':'pending','location':0})
+            facts,unverified=ground_facts(body,value['facts'],{x['id'] for x in chars})
             row={'id':id,'project_id':p,'chapter':n,'source_path':b.path,'source_revision':b.revision,'body_sha256':text_hash(body),'facts':facts,'unknowns':value['unknowns'],'unverified':unverified,'ai_metadata':metadata(a),'created_at':now(),'status':'PROPOSED','canon_changed':False,'state_changed':False,'candidate_limit':b.max_facts,'coverage':'BOUNDED_CANDIDATES_NOT_EXHAUSTIVE_STATE'}
             write(self.path(p,'facts',id),row);return row
         output_schema=schema(FactsOutput);output_schema['properties']['facts']['maxItems']=b.max_facts
         task=self.manager(p).prepared(TaskRequest(type='custom_prompt',prompt='写后事实候选（仅原文证据，不更新 State）',options=TaskOptions(read_only=True,resume=False,timeout_seconds=300)),prompt,True,id,output_schema,complete,adapter=a,ai_task='fact_extract',ai_model=b.model,application_actions=True)
         task.private_text=True;return {**task.public(),'facts_id':id}
     def facts(self,p,id):
-        row=self.get(p,'facts',id);row['source_current']=self.tools.doc(p,row['source_path'])['etag']==row['source_revision'];return row
+        row = self.get(p, 'facts', id)
+        try:
+            row['source_current'] = self.tools.doc(p, row['source_path'])['etag'] == row['source_revision']
+        except ConsoleError as error:
+            if error.status != 404:
+                raise
+            row['source_current'] = False
+        return row
     def review_facts(self,p,id,b):
         ws=self.tools.writable(p)
         with self.tools.lock,self.lock,ws._save_lock:
@@ -419,7 +532,10 @@ class WritingAssist:
         with self.tools.lock,self.lock,ws._save_lock:
             row=self.facts(p,id)
             if b.etag!=row['etag'] or not row['source_current']:raise ConsoleError('事实候选已变化，请重新检查',409)
-            if row.get('handoff'):raise ConsoleError('已送交 Memory Keeper，请查看原任务，不重复执行',409)
+            if row.get('handoff'):
+                task = self.manager(p).tasks.get(row['handoff']['task_id'])
+                if task is None or task.status not in {'FAILED', 'CANCELLED', 'INTERRUPTED'}:
+                    raise ConsoleError('已送交 Memory Keeper，请查看原任务。', 409)
             accepted=[f for f in row['facts'] if f['decision']=='accept']
             if not accepted:raise ConsoleError('请逐项确认至少一条候选',409)
             if not row['chapter']:raise ConsoleError('单篇仍可保存事实候选；正式 State 更新需现有 Final witness 流程',409)
@@ -428,11 +544,12 @@ class WritingAssist:
             witness=w.y.read(witness_path)
             try:w.verify_final(ws.root,witness)
             except (ValueError,KeyError) as e:raise ConsoleError('Final witness 已过期或未通过：'+str(e),409) from None
-            if text_hash(normalized(ws.content(witness['body_path'])))!=row['body_sha256']:raise ConsoleError('已通过 Final 的正文与事实提取版本不一致，请重新提取',409)
+            if witness['body_path']!=row['source_path'] or witness['body_sha256']!=row['source_revision']:
+                raise ConsoleError('已通过 Final 的正文与事实候选版本不一致，请重新核对。',409)
             relative=f'reviews/chapter-{row["chapter"]}/writing-observations-{id}.json'
-            write(safe(ws.root,relative),{'project_id':p,'report_id':id,'source_path':row['source_path'],'source_revision':row['source_revision'],'body_sha256':row['body_sha256'],'chapter':row['chapter'],'status':'AUTHOR_REVIEWED_NOT_STATE','facts':accepted,'author_approved_at':now()})
+            write(safe(ws.root,relative),{'project_id':p,'report_id':id,'source_path':row['source_path'],'source_revision':row['source_revision'],'body_sha256':row['body_sha256'],'chapter':row['chapter'],'status':'AUTHOR_REVIEWED_NOT_STATE','facts':accepted,'author_approved_at':row.get('reviewed_at')})
             from .state_tasks import prepare
-            task=prepare(self,p,row['source_path'],row['source_revision'],'memory',writing_report=relative,story_time=b.story_time)
+            task=prepare(self,p,row['source_path'],row['source_revision'],'memory',writing_report=relative,story_time=b.story_time,controls=b.ai_controls)
             row.update(handoff={'task_id':task.id,'path':relative,'at':now()},status='MEMORY_PENDING');row.pop('etag',None);row.pop('source_current',None);write(self.path(p,'facts',id),row)
             return {**task.public(),'facts_id':id,'state_commit_required':True}
     def history(self,p):

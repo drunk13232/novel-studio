@@ -12,3 +12,5 @@
 .studio .diff-dialog > section{min-height:240px}
 
 .candidate-history-snapshots{border:1px solid var(--line);border-radius:var(--radius-md,10px);padding:10px 12px}.candidate-history-snapshots article{padding:10px 0;border-top:1px solid var(--line)}.candidate-history-snapshots h4{margin:4px 0}.candidate-history-snapshots textarea{width:100%;box-sizing:border-box;resize:vertical}.candidate-history-snapshots pre{max-height:12rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.revision-request{display:flex;flex:1 1 100%;align-items:center;flex-wrap:wrap;gap:.5rem}.revision-request input{flex:1 1 14rem;min-width:0}.revision-recheck{padding:.65rem .8rem;border-inline-start:3px solid var(--accent);margin-block:.4rem}.revision-recheck button{margin-inline-start:.6rem}.diff-dialog .revision-more{margin-inline-start:auto}.revision-more summary,.quality-path summary{cursor:pointer;padding:.4rem}.diff-dialog footer{justify-content:flex-start}.cm-revision-return{background:color-mix(in srgb,var(--accent,#328479) 24%,transparent);box-shadow:inset 0 -2px var(--accent,#328479)}

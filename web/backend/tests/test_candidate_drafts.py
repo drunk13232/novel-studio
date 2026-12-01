@@ -93,3 +93,43 @@ def test_changed_candidate_also_blocks_late_rejection(local):
     t,p,row,d=stage(local);old=t.draft_view(p,row['id'])['etag'];save(t,p,row,'other window retained edit')
     with pytest.raises(ConsoleError):t.decide(p,row['id'],Decision(action='reject',originalHash=row['originalHash'],candidate_etag=old))
     assert t.candidate(p,row['id'])['status']=='PROPOSED' and t.doc(p,d['path'])['etag']==d['etag']
+
+
+def test_reviewed_append_is_bound_to_current_revision(local):
+    t,p,row,d=stage(local);ws=t.registry.workspace(p);base=normalized(d)
+    # Use the same baseline metadata as a newly generated selection job.
+    row.update(source_chars=len(base),source_format=[d['line_ending'],d['bom']]);write(t.candidate_path(p,row['id']),row)
+    extra=' author appended 😀';saved=ws.save(d['path'],d['content']+extra,d['etag']);view=t.draft_view(p,row['id'])
+    assert view['append_review_revision']==saved['etag'] and not view['source_current']
+    def decide(rev):return t.decide(p,row['id'],Decision(action='accept',candidate='改😀了',candidate_etag=view['etag'],originalHash=row['originalHash'],reviewed_append_revision=rev))
+    with pytest.raises(ConsoleError):decide(None)
+    newer=ws.save(d['path'],saved['content']+' again',saved['etag'])
+    with pytest.raises(ConsoleError):decide(saved['etag'])
+    result=decide(newer['etag'])
+    assert normalized(result['file'])=='改😀了'+base[len(row['selected_text']):]+extra+' again'
+    anchor=result['location'];assert (anchor['start'],anchor['end'],anchor['exact'],anchor['document_revision'])==(0,4,'改😀了',result['file']['etag'])
+
+def test_recompare_refuses_internal_edit_or_legacy_record(local):
+    t,p,row,d=stage(local);ws=t.registry.workspace(p)
+    saved=ws.save(d['path'],d['content']+' addition',d['etag'])
+    assert t.draft_view(p,row['id'])['append_review_revision'] is None
+    row.update(source_chars=len(normalized(d)),source_format=[d['line_ending'],d['bom']]);write(t.candidate_path(p,row['id']),row)
+    changed=ws.save(d['path'],'X'+saved['content'][1:],saved['etag']);v=t.draft_view(p,row['id'])
+    assert v['append_review_revision'] is None
+    with pytest.raises(ConsoleError):t.decide(p,row['id'],Decision(action='accept',originalHash=row['originalHash'],candidate='wrong',candidate_etag=v['etag'],reviewed_append_revision=changed['etag']))
+    assert ws.content(d['path'])['etag']==changed['etag']
+
+def test_accepted_location_uses_actual_change_utf16_and_deletion():
+    from app.studio_tools import accepted_location
+    a=accepted_location(4,'😀旧尾','😀新尾','r');assert (a['start'],a['end'],a['exact'])==(6,7,'新')
+    a=accepted_location(4,'😀旧尾','😀尾','r');assert (a['start'],a['end'],a['exact'])==(6,6,'')
+
+def test_provider_cannot_supply_location_or_approval_metadata():
+    from app.studio_tools import selection_output,accepted_location
+    for key in ['path','start','document_revision','source_chars','originalHash','status']:
+        bad={'candidate':'prose','advice':'',key:'untrusted'}
+        for value,n in [(bad,1),({'candidates':[bad,{'candidate':'second','advice':''}]},2)]:
+            with pytest.raises(ConsoleError):selection_output(value,n)
+    assert selection_output({'candidate':'prose','advice':'note'},1)['variants'][0]['candidate']=='prose'
+    a=accepted_location(0,'A old tail\nunchanged\nB old','A new tail\nunchanged\nB new','r')
+    assert (a['start'],a['exact'])==(2,'new')

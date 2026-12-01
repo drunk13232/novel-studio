@@ -49,12 +49,14 @@ class Task:
     skill: str | None = None
     private_text: bool = False
     ai_metadata: dict | None = None
+    error_category: str | None = None
 
     def public(self) -> dict[str, Any]:
         return {'id': self.id, 'type': self.request.type, 'chapter': self.request.chapter,
+                'chapter_id':self.request.chapter_id,
                 'prompt': redact(self.request.prompt or ''), 'scope': self.scope, 'status': 'RUNNING' if self.status in TERMINAL and self.finished_at is None else self.status,
                 'created_at': self.created_at, 'started_at': self.started_at, 'finished_at': self.finished_at,
-                'codex_thread_id': self.codex_thread_id, 'turn_id': self.turn_id, 'error': self.error,
+                'codex_thread_id': self.codex_thread_id, 'turn_id': self.turn_id, 'error': self.error, 'error_category': self.error_category,
                 'cancel_requested': self.cancel_requested, 'files_changed': self.files_changed, 'result': self.result,
                 'project_id': self.workspace.name if self.workspace else None, 'target': self.target, 'reason': self.reason,
                 'result_summary': str(self.result or '')[:500], 'provider': self.provider, 'skill': self.skill, 'ai_metadata':self.ai_metadata, 'private_text':self.private_text}
@@ -84,7 +86,7 @@ class TaskManager:
             if row['status'] not in TERMINAL and (row.get('owner_pid') is None or process_alive(row.get('owner_pid'))):continue
             if row.get('private_text') and row['request']['type']=='custom_prompt' and not row['request'].get('prompt'):row['request']['prompt']='普通 API 文本建议（未保存输入）'
             task=Task(row['id'],TaskRequest.model_validate(row['request']),row['scope'])
-            for key in ['status','created_at','started_at','finished_at','codex_thread_id','turn_id','error','cancel_requested','files_changed','result','event_sequence','target','reason','provider','skill','private_text','ai_metadata']:
+            for key in ['status','created_at','started_at','finished_at','codex_thread_id','turn_id','error','error_category','cancel_requested','files_changed','result','event_sequence','target','reason','provider','skill','private_text','ai_metadata']:
                 if key in row: setattr(task,key,row[key])
             task.workspace=workspace.root
             task.events.extend(self.store.page(task.id,limit=200)['events']);self.tasks[task.id]=task
@@ -222,8 +224,10 @@ class TaskManager:
                     task.status = 'CANCELLED'
                 else:
                     task.status = 'FAILED'; task.error = result.get('error') or 'Codex Turn 未成功完成'
+                    task.error_category = result.get('error_category')
             except asyncio.TimeoutError:
                 task.status = 'FAILED'; task.error = 'AI 任务超时，已中断对应执行；上游执行结果未知，请检查后手动重试'
+                task.error_category = 'TIMEOUT'
                 if task.adapter: await asyncio.to_thread(task.adapter.close)
                 try: await asyncio.wait_for(operation, 10)
                 except Exception: pass

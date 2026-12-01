@@ -35,6 +35,11 @@ class LocalSpeech:
         self.start()
         with self.lock:return {**self.info,'recognition':dict(self.recognition)}
     def command(self,action,body=None):
+        # Idle cleanup must not initialize SAPI or report a foreign-owner error.
+        # Once a worker exists, preserve its command queue ordering.
+        with self.lock:
+            if action=='stop' and self.thread is None:
+                return {**self.info,'recognition':dict(self.recognition)}
         self.start();future=Future();self.commands.put((action,body or {},future))
         try:return future.result(timeout=10)
         except TimeoutError:raise ConsoleError('系统朗读暂未响应，请稍后重试',503)
@@ -102,6 +107,9 @@ class LocalSpeech:
                             if paused:voice.Resume()
                             self.active_stream=None;voice.Speak('',3)
                         future.set_result({'stopped':True});break
+                    if action=='stop' and self.info['state']=='STOPPED':
+                        with self.lock:future.set_result({**self.info,'recognition':dict(self.recognition)})
+                        continue
                     if not voice:raise ConsoleError(self.info['error'] or '系统语音不可用',503)
                     if action.startswith('recognition_'):
                         if action=='recognition_start':

@@ -27,7 +27,7 @@ def prepare(manager, request):
     row = ws.chapter(request.chapter)
     if not row['plan']:
         raise ConsoleError('需要本章生产计划和 Writer Safety Review',409)
-    plan = w.y.read(ws.resolve(row['plan']))
+    plan = manager.router.production_plan(request.chapter,row['plan'])
     # No unreviewed manual context file is trusted. Rebuild from current authority.
     packet = w.context(ws.root, plan, request.options.scene_id)
     review_path=f'reviews/chapter-{request.chapter}/writer-safety.yaml'
@@ -79,7 +79,7 @@ def prepare(manager, request):
     adapter = CodexAdapter(capsule,manager.engine,role='WRITER')
     def complete(output):
         # Revalidate authority and target before publishing a result.
-        if w.context(ws.root,w.y.read(ws.resolve(row['plan'])),request.options.scene_id) != packet:
+        if w.context(ws.root,manager.router.production_plan(request.chapter,row['plan']),request.options.scene_id) != packet:
             raise ConsoleError('写作期间 Context 已变化，输出不应用',409)
         if source and ws.content(source)['etag']!=source_hash:
             raise ConsoleError('写作期间原稿已变化，输出不应用',409)

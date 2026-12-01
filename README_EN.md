@@ -1,4 +1,21 @@
-# Novel Studio · 2.25.2 Data Organization Usability Preview
+# Novel Studio · 2.25.11 Long-form Creative Loop Preview
+
+Volumes can keep their own Chapter 1. Stable chapter IDs link manuscript text, scenes, and references. Manuscripts enter the formal book after semantic review, Memory, validation, and author confirmation. Preview the impact of an early revision, replay State, and export either formal edition to TXT or DOCX.
+
+Verification covered two volumes and six synthetic chapters, real Codex tasks, and a fresh Windows installation and restart. Native IME, system DPI and million-word scale remain outside the tested scope. See the [authoring guide](docs/authoring-guide.md) and [changelog](CHANGELOG.md).
+
+## 2.25.10 Desktop Layout Preview
+
+This local Windows preview groups less-used writing actions in toolbar menus. In a small window, references can move below the manuscript while the editor preserves unsaved text and undo history. Open Cijian from the bookshelf or writing desk to browse articles, save bookmarks and keep exercise notes. Closing it returns you to your previous page.
+
+Cijian reads `novel-knowledge/index.html` beside the engine directory and saves reader progress in the current desktop workspace. Packaged WebView2 checks covered opening the bookshelf, resuming a demo manuscript, opening Cijian and returning to the manuscript. Chinese IME input, Windows system DPI and long writing sessions still need hands-on review. See the [Cijian guide](docs/writing-knowledge/README.md) and [changelog](CHANGELOG.md).
+
+## 2.25.6 Workspace Freedom Preview
+
+**Local Preview / PARTIAL.** This update focuses on workspace freedom: move chapter navigation to either side, place references below the manuscript, position and resize the console, reorder quick tools, and save multiple named layouts per novel. Existing editors, controlled actions and scoped preferences remain. See [workspace and shortcut controls](docs/experience-optimization/WORKSPACE-FREEDOM.md). This is not a public release; browser checks do not constitute native-input, IME or OS-DPI acceptance.
+
+## 2.25.2 Data Organization Usability Preview
+
 
 **Preview / PARTIAL.** This update adds data organization and usability improvements: a unified save/review bar, one category or record editor at a time, independently scrolling history, clearer source selection and on-demand AI controls. Existing confirmation and pending-entry rules remain. See [usage](docs/data-organization/README.md). Windows installer and portable downloads are in [Releases](https://github.com/drunk13232/novel-studio/releases). Native IME, DPI and third-party AI remain subject to the documented verification boundaries.
 
@@ -10,7 +27,7 @@ Local quality repair: protects unsaved JSON, separates unknown values from missi
 
 Local development **Preview**: open World Settings → AI Worldbuilding Studio → Data Organization. Ask the selected AI to propose categories/fields, edit typed numeric tables and explicitly create pending records. Comparison views read live original fields. No automatic manuscript, Canon, State or canonical-character changes. See [Data Organization](docs/data-organization/README.md) for storage, boundaries and usage. This round does not publish 2.25.0.
 
-## Previous public version: 2.24.31
+## Historical public release: 2.24.31
 
 This public update bundles 2.24.29–2.24.31 as **Preview / PARTIAL**. Download [2.24.31 Preview](https://github.com/drunk13232/novel-studio/releases/tag/v2.24.31-preview). Historical entries retain their original local-delivery boundaries; publication does not imply new remote-AI, native IME or DPI acceptance.
 

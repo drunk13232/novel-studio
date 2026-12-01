@@ -231,13 +231,16 @@ class PrintPreview:
         sources={}
         for row in rows:
             self._check(job)
-            path=row.get('final') or row.get('draft')
+            path=row.get('selected_path') or row.get('final') or row.get('draft')
             if not path:continue
-            doc=self.books.registry.workspace(p).content(path);raw=doc['content'].replace('\r\n','\n')
+            doc=(self.books.source_document(p,row) if row.get('version_source')=='STATE_COMMIT'
+                 else self.books.registry.workspace(p).content(path))
+            raw=doc['content'].replace('\r\n','\n')
             from app.book_center import prose
             expected=raw if row.get('kind')=='story' else prose(raw)
             if row['text']!=expected or row.get('document_revision')!=doc['etag']:raise ConsoleError('正文在准备印刷预览时已变化，请重新生成',409)
-            sources[row['id']]={'path':path,'etag':doc['etag'],'content':raw}
+            sources[row['id']]={'path':path,'etag':doc['etag'],'content':raw,
+                                'version_id':row.get('version_id'),'version_source':row.get('version_source')}
         options=b.model_dump(exclude={'directory','confirm_warnings','request_id'})
         fingerprint=digest(json.dumps({'version':2,'project':p,'options':options,'rows':rows,'source_revisions':{key:doc['etag'] for key,doc in sources.items()},'cover':digest(cover.read_bytes()) if cover else None},ensure_ascii=False,sort_keys=True).encode())
         id=fingerprint[:32];root=self.root(p)
@@ -278,8 +281,13 @@ class PrintPreview:
                 record={'id':id,'project_id':p,'created_at':now(),'sha256':digest(data),'source_fingerprint':fingerprint,
                         'pages':pages,'chapter_pages':chapter_pages,'front_pages':front_pages,'size':len(data),'paper_size':b.paper_size,'width_mm':width,'height_mm':height,
                         'engine_page_rounding_normalized':True,'chapter_count':len(rows),'han':sum(row['han'] for row in rows),'source_warnings':warnings,
-                        'layout_warnings':layout_warnings(rows,sources),'source_versions':[{'chapter_id':key,'path':doc['path'],'document_revision':doc['etag']} for key,doc in sources.items()],'limits':['WIDOW_ORPHAN_NOT_MEASURED','SYSTEM_FONT_FALLBACK_POSSIBLE'],
+                        'layout_warnings':layout_warnings(rows,sources),'source_versions':[
+                            {'chapter_id':key,'path':doc['path'],'document_revision':doc['etag'],
+                             'version_id':doc['version_id'],'version_source':doc['version_source']}
+                            for key,doc in sources.items()],'limits':['WIDOW_ORPHAN_NOT_MEASURED','SYSTEM_FONT_FALLBACK_POSSIBLE'],
                         'file_url':f'/api/projects/{p}/book/print/{id}/file','filename':'NovelStudio-Print-'+id[:8]+'.pdf'}
+                if b.edition_id:
+                    record.update(edition_id=b.edition_id,edition_state_revision=catalog['state_revision'])
                 with self.jobs_lock:
                     self._check(job)
                     write_bytes(safe(root,id+'.pdf'),data);write(safe(root,id+'.json'),record)
@@ -287,9 +295,29 @@ class PrintPreview:
                 return record
     def source_status(self,p,id):
         record,_=self.get(p,id);references=record.get('source_versions',[]);changed=[];verified=0
+        official={}
+        if any(ref.get('version_source')=='STATE_COMMIT' for ref in references):
+            if record.get('edition_id'):
+                from app import state_editions
+                registry=self.books.registry
+                try:
+                    edition=state_editions.selection(registry.workspace(p),registry.engine,p,record['edition_id'])
+                    official={row['id']:row for row in edition['chapters']}
+                except ConsoleError:
+                    pass  # The verified artifact remains available as an explicitly selected snapshot.
+            else:
+                official={row['id']:row for row in self.books.catalog(p,include_auxiliary=False,include_text_counts=False)['chapters']}
         for reference in references:
             try:
-                doc=self.books.registry.workspace(p).content(reference['path'])
+                if reference.get('version_source')=='STATE_COMMIT':
+                    row=official.get(reference['chapter_id'],{})
+                    formal=row.get('formal_version') or {}
+                    if formal.get('version_id')!=reference.get('version_id'):
+                        changed.append({'chapter_id':reference['chapter_id'],'path':reference['path'],'reason':'VERSION_CHANGED'})
+                        continue
+                    doc=self.books.source_document(p,{**row,'version_source':'STATE_COMMIT'})
+                else:
+                    doc=self.books.registry.workspace(p).content(reference['path'])
                 if doc['etag']!=reference['document_revision']:changed.append({'chapter_id':reference['chapter_id'],'path':reference['path'],'reason':'REVISION_CHANGED'})
                 else:verified+=1
             except ConsoleError:changed.append({'chapter_id':reference.get('chapter_id'),'path':reference.get('path'),'reason':'MISSING'})

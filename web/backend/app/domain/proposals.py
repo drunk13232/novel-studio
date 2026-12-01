@@ -32,7 +32,8 @@ class Proposals:
     def target(self,ws,path):
         # State paths are permitted only for internal new-character bootstrap
         # and rollback journals. Candidate validators reject every State op.
-        if not path.startswith(('characters/','outlines/')) and not re.fullmatch(r'state/characters/[A-Za-z0-9_-]{1,64}\.yaml',path):raise ConsoleError('候选/事务目标范围错误',403)
+        from app.chapter_identity import BINDINGS_PATH
+        if path!=BINDINGS_PATH and not path.startswith(('characters/','outlines/')) and not re.fullmatch(r'state/characters/[A-Za-z0-9_-]{1,64}\.yaml',path):raise ConsoleError('候选/事务目标范围错误',403)
         return ws.resolve(path)
     def stage(self,project,kind,operations,explanation,skills,bases,validate):
         ws=self.registry.workspace(project)
@@ -61,7 +62,7 @@ class Proposals:
         value=self.get(project,id)
         if value['version']!=version or value['status']!='PROPOSED':raise ConsoleError('候选版本或状态已变化',409)
         value.update(status='DISCARDED',version=version+1);write_yaml(self.registry.workspace(project).resolve(self.path(id)),value);return value
-    def commit(self,project,id,version,validate,after=None,initialize=None):
+    def commit(self,project,id,version,validate,after=None,initialize=None,*,chapter_binding=None):
         with self.registry.lock:
             ws=self.registry.workspace(project);value=self.get(project,id)
             if self.registry.get(project)['status']['phase']=='ARCHIVED':raise ConsoleError('归档项目只读',409)
@@ -75,7 +76,8 @@ class Proposals:
             initializations=initialize(value) if initialize else []
             for op in initializations:
                 if not re.fullmatch(r'state/characters/[A-Za-z0-9_-]{1,64}\.yaml',op['path']) or ws.resolve(op['path']).exists():raise ConsoleError('人物 State 初始化仅允许不存在的空容器目标',409)
-            for op in value['operations']+initializations:
+            identity=chapter_binding(value) if chapter_binding else None
+            for op in value['operations']+initializations+([identity] if identity else []):
                 p=self.target(ws,op['path']);data=p.read_bytes() if p.exists() else None
                 backup[op['path']]=base64.b64encode(data).decode() if data is not None else None
                 content=op['content'].replace('\r\n','\n')

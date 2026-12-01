@@ -45,6 +45,16 @@ def tree(base):
         if excluded.intersection(p.relative_to(base).parts) or p.suffix=='.pyc' or p.name.endswith(('.log','.tsbuildinfo')):continue
         if p.suffix in allowed_suffix or p.name.startswith(('LICENSE','NOTICE')) or p.name in {'.gitkeep','.gitignore','.cursorrules'}:add(p)
 for base in ('web/frontend/src','web/frontend/public','web/frontend/scripts','web/backend/app','engine/templates','templates','engine/genres','schemas','.agents/skills','.novelforge','desktop/developer-guide','desktop/third-party','python'):tree(base)
+# Upstream notices can have extensionless names outside the generic tree rules.
+notice_root=root/'desktop/third-party'
+for manifest_name in ('SUPPLEMENTAL-NOTICES.json','PYTHON-SUPPLEMENTAL-NOTICES.json'):
+    manifest=json.loads((notice_root/manifest_name).read_text('utf8'))
+    for entry in manifest['entries']:
+        for notice in entry.get('files',[entry]):
+            original=root/notice['path']
+            if not original.resolve().is_relative_to(notice_root) or hashlib.sha256(original.read_bytes()).hexdigest()!=notice['sha256']:
+                raise RuntimeError('Supplemental source notice integrity mismatch: '+notice['path'])
+            add(original)
 # Only the explicit, hash-checked original 2.12.2 art set is redistributed.
 art_base=root/'web/frontend/src/assets/study'
 art_manifest=json.loads((art_base/'manifest.json').read_text('utf8'))
@@ -80,9 +90,14 @@ add('desktop/data-location.public.json','desktop/data-location.json')
 add('web/backend/tests/test_world_logic.py')
 add('web/backend/tests/test_creative_boundaries.py')
 add('web/backend/tests/test_writing_assist.py')
+add('web/backend/tests/test_writing_knowledge.py')
+add('docs/writing-knowledge/README.md')
+add('web/backend/tests/test_layout_freedom.py')
+add('docs/experience-optimization/WORKSPACE-FREEDOM.md')
 add('web/backend/tests/test_candidate_drafts.py')
 add('web/backend/tests/test_candidate_line_endings.py')
 add('web/backend/tests/test_mcp_chapter_drafts.py')
+add('docs/workbuddy/README.md')
 add('docs/ai-writing/README.md')
 add('web/backend/tests/test_autonomous_workflows.py')
 add('docs/autonomous-enhancement/README.md')
@@ -200,6 +215,10 @@ add('web/backend/tests/test_companion.py')
 add('web/backend/tests/test_live2d.py')
 add('web/backend/tests/test_embodied_assistant.py')
 add('web/backend/tests/test_assistant_daily_use.py')
+add('web/backend/tests/test_assistant_console.py')
+add('web/backend/tests/test_local_speech_control.py')
+add('docs/experience-optimization/CONSOLE-POLISH.md')
+add('docs/experience-optimization/AI-CONSOLE.md')
 add('docs/live2d/DAILY-STABILITY.md')
 add('docs/live2d/README.md')
 add('docs/live2d/TECHNICAL-SELECTION.md')
@@ -251,6 +270,10 @@ readme="""# Novel Studio Developer Source
 files['SOURCE-README.md']=readme.encode()
 files['projects/.gitkeep']=b''
 add('web/backend/tests/test_workflow_reliability.py')
+add('web/backend/tests/test_chapter_identity.py')
+add('web/backend/tests/test_state_workflow_publication.py')
+add('web/backend/tests/test_historical_revision.py')
+add('docs/authoring-guide.md')
 add('docs/workflow-reliability/README.md')
 add('web/backend/tests/test_core_reliability.py')
 add('docs/core-reliability/README.md')

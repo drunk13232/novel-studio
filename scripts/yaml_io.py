@@ -146,8 +146,13 @@ def loads(text):
         try:import yaml
         except ImportError:raise original
         if len(text.encode('utf8'))>2*1024*1024:raise ValueError('YAML too large')
-        if any(isinstance(t,(yaml.tokens.AliasToken,yaml.tokens.AnchorToken,yaml.tokens.TagToken)) for t in yaml.scan(text)):
-            raise ValueError('YAML aliases, anchors and tags are not supported')
+        forbidden=(yaml.tokens.AliasToken,yaml.tokens.AnchorToken,yaml.tokens.TagToken,
+                   yaml.tokens.DocumentStartToken,yaml.tokens.DocumentEndToken)
+        try:
+            if any(isinstance(token,forbidden) for token in yaml.scan(text)):
+                raise ValueError('YAML aliases, anchors, tags and document markers are not supported')
+        except yaml.YAMLError as error:
+            raise ValueError('Invalid YAML: '+str(error)) from error
         class Loader(yaml.SafeLoader):pass
         Loader.yaml_implicit_resolvers={k:[x for x in v if x[0] not in ['tag:yaml.org,2002:timestamp','tag:yaml.org,2002:bool']] for k,v in yaml.SafeLoader.yaml_implicit_resolvers.items()}
         Loader.add_implicit_resolver('tag:yaml.org,2002:bool',re.compile(r'^(?:true|false|True|False|TRUE|FALSE)$'),list('tTfF'))
@@ -160,7 +165,10 @@ def loads(text):
                 result[key]=loader.construct_object(value_node,deep=deep)
             return result
         Loader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,mapping)
-        value=yaml.load(text,Loader=Loader)
+        try:
+            value=yaml.load(text,Loader=Loader)
+        except yaml.YAMLError as error:
+            raise ValueError('Invalid YAML: '+str(error)) from error
         def depth(v,n=0):
             if n>32:raise ValueError('YAML too deep')
             if isinstance(v,dict):

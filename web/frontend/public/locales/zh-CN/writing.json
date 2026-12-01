@@ -274,5 +274,15 @@
   "chapterNothingPending": "本章暂时没有待处理记录。可添加待办、发起评审或继续写作。",
   "chapterStatus_OPEN": "待处理",
   "chapterStatus_IN_PROGRESS": "处理中",
-  "selectionReviewContext": "先检查参考（不会调用 AI）"
+  "selectionReviewContext": "先检查参考（不会调用 AI）",
+  "revisionPrompt": "对这段文字有什么要求？",
+  "revisionExample": "例如：让这句对白更克制",
+  "requestCandidate": "生成修改建议",
+  "resultReady": "选段的修改建议已准备好。",
+  "inspectResult": "查看差异",
+  "compareSaveFirst": "请先保存正文，再重新对照。",
+  "compareOverlap": "旧正文或选段已经改变，无法沿用原建议。请保留原文，重新选段生成。",
+  "compareMatched": "已核对：仅在章末追加了文字。采纳只改选定处，续写会保留。",
+  "compareChanged": "正文已有新版本。请先核对新稿，再决定是否采纳。",
+  "compareSaved": "保存正文并重新对照"
 }

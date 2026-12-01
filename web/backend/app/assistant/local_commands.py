@@ -23,4 +23,7 @@ def exact_action(text):
     if match:return 'navigate_to_page',{'page':{'人物':'characters','世界观':'world','时间线':'timeline','文献库':'references','文风库':'styles','大纲':'outline','灵感箱':'notes','世界逻辑实验室':'worldlogic','文学评审':'literary','角色工作台':'roleplay'}[match[1]]}
     match=re.fullmatch(r'(?:请|帮我)?打开(通用|外观|写作|AI接口|模型分配|AI助手|生图|存储|备份|快捷键|帮助)设置',text,re.I)
     if match:return 'open_settings_section',{'section':{'通用':'general','外观':'appearance','写作':'writing','ai接口':'api','模型分配':'models','ai助手':'assistant','生图':'images','存储':'storage','备份':'backup','快捷键':'keys','帮助':'help'}[match[1].lower()]}
+    panels={'创作指挥台':'director','AI创作指挥台':'director','AI 创作指挥台':'director','参考范围':'context','修订候选':'candidates'}
+    match=re.fullmatch(r'(?:请|帮我)?打开(创作指挥台|AI ?创作指挥台|参考范围|修订候选)',text)
+    if match:return 'open_writing_tool',{'tool':panels[match[1]]}
     return None

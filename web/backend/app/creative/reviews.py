@@ -228,10 +228,13 @@ class ReviewCenter:
             if b.path not in paths or b.selection and len(paths)>1:raise ConsoleError('选段与连续章节范围不能混用',422)
             if b.reader_source_versions and set(b.reader_source_versions)!=set(paths):raise ConsoleError('读者版本映射必须与授权正文范围完全一致',422)
             numbers=[]
+            identities=self.tools.identity_index(p) if len(paths)>1 else None
             for path in paths:
                 d=self.tools.doc(p,path)
                 if b.reader_source_versions and d['etag']!=b.reader_source_versions[path]:raise ConsoleError('已确认范围中的正文版本已变化，请重新预览',409)
-                _,number,_=self.tools.chapter(p,path);numbers.append(number)
+                if identities and path.startswith('chapters/story/'):
+                    raise ConsoleError('单篇正文请单独评阅',422)
+                numbers.append(identities.resolve(path=path).reading_order if identities else 0)
                 reader_sources.append({'path':path,'revision':d['etag'],'body':normalized(d)})
             ordered=sorted(zip(numbers,reader_sources),key=lambda x:x[0]);numbers=[x[0] for x in ordered];reader_sources=[x[1] for x in ordered]
             if len(numbers)>1 and (len(set(numbers))!=len(numbers) or numbers!=list(range(numbers[0],numbers[-1]+1))):raise ConsoleError('模拟读者请选择连续章节，不能跳过中间章节',422)

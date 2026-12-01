@@ -36,6 +36,23 @@ export function useCreativeTask(project:string,task:Task|null,onDone:(task:Task)
 export function modelLabel(meta:Record<string,any>|null|undefined){return meta?`${meta.provider_name||meta.provider_id||'Codex'} / ${meta.observed_model||meta.model||'UNKNOWN'}`:'UNKNOWN';}
 
 export function TaskReceipt({task}:{task:Record<string,any>}){
- useUiTranslation('plans');const meta=task.ai_metadata||{},tr=(key:string)=>t('plans:'+key),parameters=meta.effective_parameters||{},observed=meta.observed_model||meta.request_model,context=meta.context||meta.context_receipt;
- return <details className="task-receipt"><summary>{tr('receipt')}</summary><dl><dt>{tr('requestedModel')}</dt><dd>{meta.model||tr('unknown')}</dd><dt>{tr('observedModel')}</dt><dd>{observed||tr('unknown')}</dd><dt>{tr('backend')}</dt><dd>{meta.backend||task.provider||tr('unknown')}</dd><dt>{tr('executionState')}</dt><dd>{task.status||tr('unknown')}</dd><dt>{tr('effort')}</dt><dd>{parameters.reasoning_effort||parameters.reasoning?.effort||meta.reasoning_effort||tr('unknown')}</dd></dl><p>{tr('receiptBoundary')}</p>{Object.keys(parameters).length>0&&<pre className="bounded-log">{JSON.stringify(parameters,null,2)}</pre>}{context&&<pre className="bounded-log">{JSON.stringify(context,null,2)}</pre>}{meta.usage&&<pre className="bounded-log">{JSON.stringify(meta.usage,null,2)}</pre>}{!terminal(task.status)&&<button onClick={()=>window.dispatchEvent(new CustomEvent('creative-task-reconnect',{detail:task.id}))}>{tr('refreshTask')}</button>}</details>;
+ useUiTranslation('plans');
+ const meta=task.ai_metadata||{},tr=(key:string)=>t('plans:'+key);
+ const parameters=meta.effective_parameters||{},context=meta.context||meta.context_receipt;
+ return <details className="task-receipt">
+  <summary>{tr('receipt')}</summary>
+  <dl>
+   <dt>{tr('configuredModel')}</dt><dd>{meta.model||tr('unknown')}</dd>
+   <dt>{tr('requestedModel')}</dt><dd>{meta.request_model||meta.requested_model||tr('unknown')}</dd>
+   <dt>{tr('observedModel')}</dt><dd>{meta.observed_model||tr('unknown')}</dd>
+   <dt>{tr('backend')}</dt><dd>{meta.backend||task.provider||tr('unknown')}</dd>
+   <dt>{tr('executionState')}</dt><dd>{task.status||tr('unknown')}</dd>
+   <dt>{tr('effort')}</dt><dd>{parameters.reasoning_effort||parameters.reasoning?.effort||meta.reasoning_effort||tr('unknown')}</dd>
+  </dl>
+  <p>{tr('receiptBoundary')}</p>
+  {Object.keys(parameters).length>0&&<pre className="bounded-log">{JSON.stringify(parameters,null,2)}</pre>}
+  {context&&<pre className="bounded-log">{JSON.stringify(context,null,2)}</pre>}
+  {meta.usage&&<pre className="bounded-log">{JSON.stringify(meta.usage,null,2)}</pre>}
+  {!terminal(task.status)&&<button onClick={()=>window.dispatchEvent(new CustomEvent('creative-task-reconnect',{detail:task.id}))}>{tr('refreshTask')}</button>}
+ </details>;
 }

@@ -55,5 +55,11 @@
   "state_ignore": "已忽略",
   "state_reject": "已拒绝",
   "state_accept": "已接受",
-  "handlingHistory": "处理记录"
+  "handlingHistory": "处理记录",
+  "chooseWork": "先选要检查的正文",
+  "do_proofread": "校对本章文字",
+  "do_chapter_logic": "检查本章逻辑",
+  "otherTools": "更多评审工具",
+  "resumeReview": "继续本章上次评审",
+  "pendingFirst": "查看待处理意见"
 }

@@ -23,6 +23,20 @@ def modified(stat: os.stat_result) -> str:
     return datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat()
 
 
+def text_document(relative: str, data: bytes, modified_at: str | None, editable: bool) -> dict[str, Any]:
+    try:
+        content = data.decode('utf-8-sig')
+    except UnicodeDecodeError as error:
+        raise WorkspaceError('编辑器只支持 UTF-8 文件，不会擅自转换编码', 422) from error
+    newlines = re.findall(r'\r\n|\r|\n', content)
+    line_ending = 'CRLF' if newlines and all(n == '\r\n' for n in newlines) else 'LF'
+    if any(n == '\r' for n in newlines) or len(set(newlines)) > 1:
+        line_ending = 'MIXED'
+    return {'path': relative, 'content': content, 'etag': sha(data), 'size': len(data),
+            'modified_at': modified_at, 'bom': data.startswith(b'\xef\xbb\xbf'),
+            'line_ending': line_ending, 'editable': editable}
+
+
 class WorkspaceService:
     def __init__(self, root: Path, max_bytes: int = 2 * 1024 * 1024) -> None:
         self.root = root.resolve()
@@ -81,17 +95,7 @@ class WorkspaceService:
         data = path.read_bytes()
         if len(data) > self.max_bytes:
             raise WorkspaceError('文件超过编辑上限', 413)
-        try:
-            content = data.decode('utf-8-sig')
-        except UnicodeDecodeError as error:
-            raise WorkspaceError('编辑器只支持 UTF-8 文件，不会擅自转换编码', 422) from error
-        newlines = re.findall(r'\r\n|\r|\n', content)
-        line_ending = 'CRLF' if newlines and all(n == '\r\n' for n in newlines) else 'LF'
-        if any(n == '\r' for n in newlines) or len(set(newlines)) > 1:
-            line_ending = 'MIXED'
-        return {'path': relative, 'content': content, 'etag': sha(data), 'size': len(data),
-                'modified_at': modified(path.stat()), 'bom': data.startswith(b'\xef\xbb\xbf'),
-                'line_ending': line_ending, 'editable': relative.split('/')[0] != 'reviews'}
+        return text_document(relative, data, modified(path.stat()), relative.split('/')[0] != 'reviews')
 
     def save(self, relative: str, content: str, etag: str) -> dict[str, Any]:
         path = self.resolve(relative)

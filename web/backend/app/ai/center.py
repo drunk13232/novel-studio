@@ -26,11 +26,12 @@ class AICenter:
         value=merge(*layers)
         if model:value['model']=model
         result=RequestControls.model_validate(value)
-        result.model=result.model or self.selection(project,group)
+        result.model=result.model or self.selection(project,group,settings=s)
         return result
-    def selection(self,project,group,override=None):
-        s=self.settings();r=s.projects.get(project,{});alias=TASK_ALIASES.get(group)
-        return override or r.get(group) or s.routes.get(group) or (r.get(alias) if alias else None) or (s.routes.get(alias) if alias else None) or r.get('default') or s.default
+    def selection(self,project,group,override=None,*,settings=None):
+        if override:return override
+        s=settings or self.settings();r=s.projects.get(project,{});alias=TASK_ALIASES.get(group)
+        return r.get(group) or s.routes.get(group) or (r.get(alias) if alias else None) or (s.routes.get(alias) if alias else None) or r.get('default') or s.default
     def check_control_scope(self,p):
         if p in {'','global'}:return
         if p in self.registry.rows:self.registry.get(p);return
@@ -69,9 +70,10 @@ class AICenter:
             for row in rows:row['favorite']=row['id'] in favorites
             s.codex_models=rows;self.save(s)
         return self.catalog()
-    def configure_codex(self,a,project,group,controls=None,model=None):
-        c=self.controls_for(project,group,overrides=controls,model=model)
+    def configure_codex(self,a,project,group,controls=None,model=None,*,resolved_controls=None):
+        c=resolved_controls or self.controls_for(project,group,overrides=controls,model=model)
         if c.model!='codex' and not c.model.startswith('codex::'):raise ConsoleError('当前执行器与选定 Provider 不一致，未跨服务商回退',409)
+        self.choose(project,group,c.model)
         selected=c.model.split('::',1)[1] if '::' in c.model else None
         effort=c.parameters.get('reasoning_effort')
         if c.max_cost:raise ConsoleError('Codex 登录用量没有可核对的 API 单价，无法执行参考费用上限；请清除此限制',422)
@@ -173,9 +175,9 @@ class AICenter:
         return self.credentials.status(p.credential_reference)
     def choose(self,project,group,override=None):
         if group not in TASKS:raise ConsoleError('未知写作任务类型',422)
-        s=self.settings();r=s.projects.get(project,{})
-        alias=TASK_ALIASES.get(group)
         ref=self.selection(project,group,override)
+        if ref.startswith('codex::') and not ref.split('::',1)[1].strip():
+            raise ConsoleError('模型选择格式错误：请填写明确的 Codex 模型 ID',422)
         if group in AGENT_ONLY:
             if ref!='codex' and not ref.startswith('codex::'):raise ConsoleError('文件、State 与复杂章节工作流必须使用 Codex Agent',422)
             return None,None
@@ -233,10 +235,14 @@ class AICenter:
             estimate=(len(prompt.encode('utf8'))*m.input_price+maximum*m.output_price)/1000000
             if estimate>limit:raise ConsoleError('客户端事前估算超过单次预算，本次请求未发送；此估算不能替代官方费用上限',429)
 
-    def adapter(self,project,group,prompt,override=None,params=None,role='AUTHOR',controls=None,preview=False):
+    def adapter(self,project,group,prompt,override=None,params=None,role='AUTHOR',controls=None,preview=False,*,codex_factory=None):
         c=self.controls_for(project,group,overrides=controls,model=override)
         p,m=self.choose(project,group,c.model)
-        if p is None:return None
+        if p is None:
+            if codex_factory is None:return None
+            if params:
+                c=c.model_copy(update={'parameters':merge(c.parameters,params.model_dump(exclude_unset=True))})
+            return self.configure_codex(codex_factory(),project,group,resolved_controls=c)
         from app.ai.models import Parameters
         from app.ai.parameters import request_arguments
         params=Parameters.model_validate(merge(m.parameters.model_dump(),c.parameters,params.model_dump(exclude_unset=True) if params else None))

@@ -59,7 +59,9 @@ def test_batch_allows_only_bounded_notebook_state(update):
 def test_workspace_layouts_roundtrip_and_project_scope():
     view={'nav_open':False,'ai_open':False,'focus_mode':False,'nav_width':260,'ai_width':340,'reference_width':420,'referenceOpen':True,'layout':{'manuscript':62,'reference':38}}
     value=Preferences(workspaces={'novel_A':{'tabs':[],'view':view,'personal_layout':view,'appearance':'rem-night'},'novel_B':{'tabs':[]}}).model_dump()
-    assert Preferences.model_validate(json.loads(json.dumps(value))).workspaces['novel_A']['view']==view
+    restored=Preferences.model_validate(json.loads(json.dumps(value))).workspaces['novel_A']['view']
+    assert all(restored[key]==item for key,item in view.items())
+    assert restored['nav_side']=='start' and restored['quick_tools'] is None
     assert list(scoped_preferences(value,'novel_A')['workspaces'])==['novel_A']
     assert value['workspaces']['novel_A']['appearance']=='rem-night'
     for bad in [{'layout':{'manuscript':50,'reference':200}},{'nav_width':20000},{'shell':'arbitrary'}]:

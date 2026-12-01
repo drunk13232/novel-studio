@@ -274,5 +274,15 @@
   "chapterNothingPending": "No pending items in this chapter. Add a to-do, start a review or keep writing.",
   "chapterStatus_OPEN": "Open",
   "chapterStatus_IN_PROGRESS": "In progress",
-  "selectionReviewContext": "Review sources first (no AI call)"
+  "selectionReviewContext": "Review sources first (no AI call)",
+  "revisionPrompt": "What would you like to change?",
+  "revisionExample": "For example: make this line of dialogue more restrained",
+  "requestCandidate": "Suggest a revision",
+  "resultReady": "Your revision is ready.",
+  "inspectResult": "Review changes",
+  "compareSaveFirst": "Save the manuscript before comparing again.",
+  "compareOverlap": "The earlier text changed. Keep the manuscript and request a new suggestion for the current selection.",
+  "compareMatched": "Verified: only text at the end was added. Accepting changes keeps your new writing.",
+  "compareChanged": "The manuscript has changed. Compare the saved version before accepting.",
+  "compareSaved": "Save and compare again"
 }

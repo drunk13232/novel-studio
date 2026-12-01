@@ -24,6 +24,7 @@ for n in ['get_project_status','get_backup_status','show_project_storage']:tool(
 for n,d in [('search_chapters','查找当前小说章节'),('search_characters','查找当前小说人物与草稿'),('search_world_bible','查找当前小说世界设定'),('search_references','按现有资料库索引检索明确授权的文献'),('search_entities','按现有知识中心查找实体')]:tool(n,d,m.Query)
 tool('open_project','打开指定书架小说；切换项目须用户确认',m.Target,3,'application')
 tool('navigate_to_page','跳转软件现有页面',m.Page)
+tool('open_writing_tool','打开当前正文的创作指挥台、参考范围审核或修订候选；不生成、不批准参考包、不采用正文。没有当前章节时先请求用户选择。',m.WritingTool)
 tool('open_chapter','按全书章号打开真实正文；不存在或歧义时不能猜测',m.Chapter)
 for n,d in [('open_character','打开当前小说人物卡或人物候选'),('open_entity','打开当前小说设定卡'),('open_document','打开当前小说文献')]:tool(n,d,m.Target)
 tool('show_character_reference','将人物资料放入当前正文参考分栏',m.Target)
@@ -134,11 +135,17 @@ class Actions:
             # Never let a tool silently choose a different remote provider.
             selected=s.request_model or s.settings.model
             args['model']='codex' if selected in {'codex','codex-software'} else selected
+            controls=getattr(s,'ai_controls',None)
+            args['ai_controls']=controls.model_dump() if controls else None
             return s.front(name,args)
         if name=='get_active_project':return {'id':p,'page':s.context.page}
         if name=='get_available_models':return self.app.state.ai_center.catalog()
         if name=='get_project_status':return {'project':p,'title':self.registry.get(p)['title'],'chapters':len(self.chapters(p)),'volumes':[{'id':v['id'],'title':v.get('title'),'number':v.get('number')} for v in self.planning.rows(p,'volume')]}
         if name=='open_project':self.registry.get(b.id);return s.front(name,{'id':b.id})
+        if name=='open_writing_tool':
+            if not s.context.path:raise ConsoleError('请先打开需要处理的章节',409)
+            doc=self.app.state.studio_tools.doc(p,s.context.path)
+            return s.front(name,{'tool':b.tool,'path':doc['path']})
         if name=='navigate_to_page':
             if b.report_id:
                 if b.page!='literary':raise ConsoleError('报告只能在原文学评审页打开',422)

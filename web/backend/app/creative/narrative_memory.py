@@ -32,6 +32,24 @@ def cached_revision(path,mtime,size):
     import hashlib
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
+
+@lru_cache(maxsize=1024)
+def checked_snapshot(root,engine,source,version,sha,stamp):
+    core_workflow(engine).read_manuscript_snapshot(root,source,version,sha)
+    return sha
+
+
+def snapshot_revision(ws,engine,source,version,sha):
+    from pathlib import PurePosixPath
+    from app.library.storage import safe
+    if not isinstance(version,str) or not re.fullmatch(r'revision_[0-9a-f]{32}',version):
+        raise ValueError('Invalid manuscript archive version')
+    base='history/revisions/'+version
+    paths=[base+'/revision.json',base+'/content'+PurePosixPath(source).suffix]
+    stats=[safe(ws.root,path).stat() for path in paths]
+    stamp=tuple((s.st_mtime_ns,s.st_ctime_ns,s.st_size) for s in stats)
+    return checked_snapshot(ws.root,engine,source,version,sha,stamp)
+
 def inverse(state,op):
     file=op['file'];pointer=op['pointer']
     if file not in RUNTIME and not file.startswith('characters/'):return
@@ -71,8 +89,16 @@ def temporal_state(ws,engine,state,cutoff,story_time=''):
             v=cached_yaml(str(file),s.st_mtime_ns,s.st_size,str(engine));sha=w.digest(v);receipts.append([id,sha])
             final=v['final']
             if sha!=e.get('proposal_sha256') or final['chapter']!=e['chapter'] or final['body_sha256']!=e.get('body_sha256'):raise ValueError('receipt mismatch')
-            path=final['body_path'];body_file=ws.resolve(path);stat=body_file.stat()
-            source_revision=cached_revision(str(body_file),stat.st_mtime_ns,stat.st_size)
+            path=final['body_path'];publication=e.get('publication')
+            if publication:
+                if (publication['source_path']!=path or publication['version_id']!=final.get('version_id')
+                        or publication['final_sha256']!=w.digest(final)):
+                    raise ValueError('formal version mismatch')
+                record['status']='STALE_SOURCE'
+                source_revision=snapshot_revision(ws,engine,path,publication['version_id'],e['body_sha256'])
+            else:
+                body_file=ws.resolve(path);stat=body_file.stat()
+                source_revision=cached_revision(str(body_file),stat.st_mtime_ns,stat.st_size)
             if source_revision!=e['body_sha256']:
                 record['status']='STALE_SOURCE';raise ValueError('source changed')
             time=v.get('author_state_time',{}).get('value') or next((o['after'] for o in v['extraction']['operations'] if o['file']=='current-story-state.yaml' and o['pointer']=='/project/story_date'),'')
@@ -122,7 +148,9 @@ class Query(BaseModel):
 
 def inspect(writing,p,b,*,locked=False):
     ws=writing.registry.workspace(p);state=read_state(ws,writing.registry.engine)
-    committed={0}|{e['chapter'] for e in state.get('chapter-ledger.yaml',{}).get('entries',[]) if type(e.get('chapter')) is int}
+    from app.chapter_identity import body_storage,committed_addresses
+    addresses=committed_addresses(ws,state.get('chapter-ledger.yaml',{}).get('entries',[]))
+    committed={0}|set(addresses)
     cutoff=min(b.through_chapter if b.through_chapter is not None else max(committed),max(committed))
     chars={r['canonical']['id']:r['canonical']['name'] for r in writing.tools.characters.list(p)}
     if b.character_id and b.character_id not in chars:raise ConsoleError('人物不属于当前作品',422)
@@ -130,13 +158,19 @@ def inspect(writing,p,b,*,locked=False):
     # Inspector is AUTHOR-only. Never copy this response directly into Writer.
     scope=writing_scope(projected,b.character_id,cutoff+1,b.story_time or None)
     hits=[]
+    slots={slot for sequence,slot in addresses.items() if sequence<=cutoff}
+    versioned={addresses[e['chapter']] for e in state.get('chapter-ledger.yaml',{}).get('entries',[])
+               if e.get('publication') and e.get('chapter') in addresses}
+    approved={r['source_path']:r['source_revision'] for r in audit['records']
+              if r['status']=='VERIFIED' and r['chapter']<=cutoff and addresses.get(r['chapter']) in versioned}
     for q in b.queries:
         if not q.strip() or len(q)>100:raise ConsoleError('检索词需为 1–100 字',422)
-        for hit in writing.tools.search(p,q,before_chapter=cutoff+1,locked=locked):
+        for hit in writing.tools.search(p,q,storage_slots=slots,locked=locked):
             if len(hits)>=32:break
             # Revalidate the body without reparsing every ChapterCard per hit.
             # This retains the exact manuscript-only scope of StudioTools.doc.
-            if not re.fullmatch(r'chapters/chapter-\d+/(?:draft|final|manual-[a-z0-9-]+)\.(?:txt|md)',hit['path']):continue
+            if body_storage(hit['path']) not in slots:continue
+            if body_storage(hit['path']) in versioned and approved.get(hit['path'])!=hit['revision']:continue
             doc=ws.content(hit['path'])
             if doc['etag']==hit['revision'] and hit['exact'] in normalized(doc):hits.append({**hit,'basis':'TEXT_NOT_OBJECTIVE_FACT','version_current':True})
     def values(file,key):
@@ -151,7 +185,7 @@ def inspect(writing,p,b,*,locked=False):
         core=writing.literary_core;index=core.index(p);records=[]
         for c in index['records']:
             d=c['literary'];positions=[v for v in d['positions'] if not b.character_id or v['character']==b.character_id]
-            evidence=[e for e in c['evidence_status'] if e.get('chapter',999999)<=cutoff]
+            evidence=[e for e in c['evidence_status'] if body_storage(e.get('path','')) in slots]
             if not evidence and d['phase']!='PLANNED':continue
             if b.character_id and not positions and not any(l['id']==b.character_id for l in d['links']):continue
             visible_paths={e.get('path') for e in evidence}

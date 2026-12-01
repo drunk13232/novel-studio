@@ -51,5 +51,16 @@
   "acknowledgeWarningsAndExport": "我已確認上述警告，繼續匯出",
   "bookCover": "成書封面",
   "totalCountPrefix": "共",
-  "chineseCharacterCountAndPagination": "純漢字。預覽採用螢幕排版，DOCX 的頁碼由 Word 更新。"
+  "chineseCharacterCountAndPagination": "純漢字。預覽採用螢幕排版，DOCX 的頁碼由 Word 更新。",
+  "selectManuscriptVersions": "選擇試讀版本",
+  "currentFormalVersion": "目前正式稿",
+  "defaultManuscriptVersion": "使用預設稿件",
+  "trialRevisionVersion": "修訂稿 {{number}}",
+  "trialDraftVersion": "草稿 {{number}}",
+  "formalEdition": "正式書稿版本",
+  "activeFormalEdition": "目前正式書稿",
+  "archivedEdition_before": "修訂前歸檔 · State {{revision}} · {{count}} 章",
+  "archivedEdition_after": "修訂後歸檔 · State {{revision}} · {{count}} 章",
+  "archivedEditionUnavailable": "歸檔待恢復",
+  "archivedEditionScope": "按歸檔時的章節順序和正文匯出整書。"
 }

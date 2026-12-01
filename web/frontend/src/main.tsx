@@ -14,4 +14,5 @@ import './visual-renaissance.css';
 import './product-evolution.css';
 import './soft-ui.css';
 import './interaction.css';
+import './studio-layout.css';
 void initializeI18n().finally(()=>createRoot(document.getElementById('root')!).render(<React.StrictMode><Studio/></React.StrictMode>));

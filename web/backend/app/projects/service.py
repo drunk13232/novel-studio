@@ -28,12 +28,22 @@ def write_yaml(path, data):
     replace(temporary,path)
 
 @lru_cache(maxsize=32)
-def committed_chapters(content):
+def committed_ledger(content):
     value=WorkspaceService.parse_yaml(content)
     if not isinstance(value,dict):
         from app.errors import WorkspaceError
         raise WorkspaceError('state/chapter-ledger.yaml 必须是 YAML 映射',422)
-    return frozenset(str(e.get('chapter')) for e in value.get('entries',[]))
+    entries=value.get('entries',[])
+    if not isinstance(entries,list) or any(not isinstance(entry,dict) for entry in entries):
+        from app.errors import WorkspaceError
+        raise WorkspaceError('chapter-ledger entries 必须是对象列表',422)
+    return tuple(entries)
+
+
+def committed_chapters(content):
+    """Legacy integer-sequence reader. Manuscript lookups use stable addresses."""
+    return frozenset(str(entry.get('chapter')) for entry in committed_ledger(content))
+
 
 class NovelWorkspace(WorkspaceService):
     def resolve(self, relative, *, allow_reviews=False):
@@ -50,32 +60,44 @@ class NovelWorkspace(WorkspaceService):
         return rows
 
     def content(self, relative, *, allow_reviews=False):
+        from app.chapter_identity import BINDINGS_PATH
         result=super().content(relative,allow_reviews=allow_reviews)
-        if relative=='project.yaml' or self.protected_body(relative): result['editable']=False
+        if relative in {'project.yaml',BINDINGS_PATH} or self.protected_body(relative):result['editable']=False
         return result
 
     def protected_body(self, relative):
         if not relative.startswith('chapters/'): return False
         name=Path(relative).stem.lower()
         if name=='final' or name.endswith('-final'): return True
-        match=re.match(r'chapters/chapter-(\d+)/',relative)
-        if match and not name.startswith('manual-'):
-            try:content=self.content('state/chapter-ledger.yaml')['content']
+        from app.chapter_identity import body_storage,committed_addresses
+        slot=body_storage(relative)
+        if slot:
+            try:ledger=self.content('state/chapter-ledger.yaml')
             except ConsoleError as error:
                 if error.status==404:return False
                 raise
             # Large ledgers are parsed without retaining their text in the cache.
-            chapters=committed_chapters(content) if len(content)<=65536 else committed_chapters.__wrapped__(content)
-            return match[1] in chapters
+            cache=getattr(self,'_protected_chapter_addresses',None)
+            if cache is None or cache[0]!=ledger['etag']:
+                content=ledger['content']
+                entries=committed_ledger(content) if len(content)<=65536 else committed_ledger.__wrapped__(content)
+                paths={entry['publication'].get('source_path') for entry in entries
+                       if isinstance(entry.get('publication'),dict)}
+                cache=ledger['etag'],set(committed_addresses(self,entries).values()),paths
+                self._protected_chapter_addresses=cache
+            return relative in cache[2] or slot in cache[1] and not name.startswith('manual-')
         return False
 
     def save(self,relative,content,etag):
+        from app.chapter_identity import BINDINGS_PATH
+        if relative==BINDINGS_PATH:raise ConsoleError('章节身份记录通过规划与迁移入口更新',403)
         if relative=='project.yaml': raise ConsoleError('Manifest 通过项目设置修改；可在外部人工编辑 YAML',403)
-        if self.protected_body(relative): raise ConsoleError('正式稿及已提交章节受保护；请先创建独立修订稿',409)
-        if relative.startswith('characters/'):
-            from app.domain.characters import normalize,validate_card
-            card=normalize(self.parse_yaml(content));validate_card(card,Path(relative).stem)
-        return super().save(relative,content,etag)
+        with self._save_lock:
+            if self.protected_body(relative): raise ConsoleError('正式稿及已提交章节受保护；请先创建独立修订稿',409)
+            if relative.startswith('characters/'):
+                from app.domain.characters import normalize,validate_card
+                card=normalize(self.parse_yaml(content));validate_card(card,Path(relative).stem)
+            return super().save(relative,content,etag)
 
 def validate_locks(proposal, idea):
     if proposal['user_locked'] != idea['locked_constraints'] or proposal['lock_verdict']!='PASS':

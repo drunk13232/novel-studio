@@ -23,7 +23,7 @@ async def serve():
             except Exception:return types.CallToolResult(isError=True,content=[types.TextContent(type='text',text='应用调用未完成；请检查会话状态，不自动重试草稿写入。')])
         server=Server('NovelStudio',version=release_info()['version'],on_list_tools=listing,on_call_tool=calling,get_tool_input_schema=schemas.get)
         async with stdio_server() as (reader,writer):await server.run(reader,writer,server.create_initialization_options())
-def main():
+def prepare_stdio():
     # Console-less PyInstaller workers still have inherited OS pipe handles.
     if sys.platform=='win32' and (sys.stdin is None or sys.stdout is None):
         # Windowed bootloaders leave Python streams None. Bind only the inherited
@@ -32,5 +32,8 @@ def main():
         if sys.stdin is None:sys.stdin=os.fdopen(msvcrt.open_osfhandle(win32api.GetStdHandle(win32api.STD_INPUT_HANDLE),os.O_RDONLY),'r',encoding='utf8')
         if sys.stdout is None:sys.stdout=os.fdopen(msvcrt.open_osfhandle(win32api.GetStdHandle(win32api.STD_OUTPUT_HANDLE),os.O_WRONLY),'w',encoding='utf8')
     if sys.stderr is None:sys.stderr=open(os.devnull,'w')
+
+def main():
+    prepare_stdio()
     asyncio.run(serve())
 if __name__=='__main__':main()

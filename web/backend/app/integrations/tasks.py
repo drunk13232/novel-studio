@@ -43,11 +43,9 @@ class WritingSpecialists:
         instruction=request.instruction or request.prompt or ''
         chapter=request.chapter
         if request.chapter_id:
-            card=self.planning.get(project,request.chapter_id,'chapter')['value']
-            chapter=card['number']
-            if request.type not in STORY_TASKS and len([c for c in self.planning.rows(project,'chapter') if c['number']==chapter])>1:
-                raise ConsoleError('跨卷重复章号尚不能唯一对应现有正文，请在写作页面指定全书章号',409)
-        internal=TaskRequest(type=request.type,chapter=chapter,prompt=instruction or request.type,
+            ref=self.planning.identities(project).resolve(chapter_id=request.chapter_id,storage_number=chapter)
+            chapter=ref.storage_number
+        internal=TaskRequest(type=request.type,chapter=chapter,chapter_id=request.chapter_id,prompt=instruction or request.type,
                              options=TaskOptions(read_only=True,resume=False,timeout_seconds=1800 if request.type=='research_topic' and request.depth=='deep' else 600))
         if request.type=='voice_preserving_revision':
             internal.prompt=instruction or None

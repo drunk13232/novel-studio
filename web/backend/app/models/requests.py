@@ -29,6 +29,7 @@ class TaskRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     type: TaskType
     chapter: int | None = Field(default=None, ge=1, le=99999)
+    chapter_id: str | None = Field(default=None,pattern=r'^(?:chapter_[0-9a-f]{32}|manual_[0-9a-f]{24})$')
     prompt: str | None = Field(default=None, max_length=12000)
     options: TaskOptions = Field(default_factory=TaskOptions)
 
@@ -39,7 +40,7 @@ class TaskRequest(BaseModel):
         elif self.type == 'custom_prompt':
             if not self.prompt or not self.prompt.strip():
                 raise ValueError('自定义任务需要自然语言指令')
-        elif self.type not in ['state_validate', 'state_commit','story_architect','story_architect_refine','world_expand','character_create','character_refine','master_outline_generate','volume_outline_generate','character_consistency_check','character_difference_check','volume_outline_refine','chapter_skeleton_generate','chapter_cards_deepen','chapter_plan_refine','chapter_plan_review','research_topic','story_continuity_check','story_knowledge_check','story_timeline_check','story_voice_check','story_context_build','story_links_check','story_doctor','story_names_check'] and self.chapter is None:
+        elif self.type not in ['state_validate', 'state_commit','story_architect','story_architect_refine','world_expand','character_create','character_refine','master_outline_generate','volume_outline_generate','character_consistency_check','character_difference_check','volume_outline_refine','chapter_skeleton_generate','chapter_cards_deepen','chapter_plan_refine','chapter_plan_review','research_topic','story_continuity_check','story_knowledge_check','story_timeline_check','story_voice_check','story_context_build','story_links_check','story_doctor','story_names_check'] and self.chapter is None and self.chapter_id is None:
             raise ValueError('请选择有效章号')
         if self.options.writing_report and self.type!='memory_extract':raise ValueError('事实候选仅可交给 Memory Keeper')
         if self.type == 'state_commit' and not self.options.confirm_state_commit:

@@ -159,6 +159,91 @@ def test_existing_entity_revision_requires_explicit_adoption_and_respects_locks(
     assert saved['entity']['locked_fields']==['name'] and saved['entity']['summary']!='原设定'
     assert adopt(s,p,d,formal=True)['reused']
 
+
+@pytest.mark.parametrize('status,canon',[('DRAFT','REFERENCE'),('FORMAL','HARD')])
+def test_targeted_revision_keeps_original_identity_access_and_template(service,monkeypatch,status,canon):
+    s,p,_=setup(service)
+    template=s.bible.category(p,{'id':'revision_scope','name':'地点细节','fields':[
+        {'id':'income','name':'收入','type':'text'},
+        {'id':'quantity','name':'数量','type':'number'},
+        {'id':'secret','name':'作者笔记','type':'text','author_only':True},
+        {'id':'old_rule','name':'锁定条目','type':'text'},
+        {'id':'storage','name':'储备','type':'group','children':[
+            {'id':'visible','name':'公开','type':'text'},
+            {'id':'hidden','name':'保密','type':'text','author_only':True},
+        ]},
+    ]})
+    original=s.bible.save(p,{
+        'name':'旧码头','category':template['id'],'status':status,'canon_level':canon,
+        'summary':'原简介','details':'原详细设定','locked_fields':['name','fields.old_rule'],
+        'fields':{'income':'装卸','quantity':9,'secret':'独有作者备注','old_rule':'私人锁定规则',
+                  'storage':{'visible':'原库房','hidden':'嵌套作者秘密'}},
+    })
+    template['fields'].append({'id':'new_field','name':'新版字段','type':'text'})
+    s.bible.category(p,template)
+    request=Design(goal='补充码头收入来源',mode='revise',categories=[template['id']],
+                   revision_target={'id':original['id'],'etag':original['etag']})
+    d=s.create(p,request)
+    assert [x['id'] for x in d['sources']]==[original['id']]
+    assert [f['id'] for f in d['templates'][template['id']]['fields']]==['income','quantity']
+    box=capture(s,p,monkeypatch)
+    s.start(p,d['id'],Start(etag=d['etag'],batch=0,confirm_send=True))
+    assert '装卸' in box['prompt'] and '新版字段' not in box['prompt']
+    assert all(value not in box['prompt'] for value in ['独有作者备注','私人锁定规则','嵌套作者秘密'])
+    assert box['schema']['$defs']['Candidate']['properties']['target_id']['enum']==[original['id']]
+
+    candidate=result(template['id'],name=original['name'])
+    proposed=candidate.entries[0]
+    proposed.details=''
+    with pytest.raises(ConsoleError,match='原条目 ID'):
+        box['complete'](candidate.model_dump_json())
+    proposed.target_id=original['id']
+    proposed.name='改写锁定名称'
+    with pytest.raises(ConsoleError,match='锁定字段'):
+        box['complete'](candidate.model_dump_json())
+    proposed.name=original['name']
+    proposed.values=[
+        FieldValue(id='income',value_json='"船只停靠费用"'),
+        FieldValue(id='quantity',value_json='null',basis='UNKNOWN'),
+    ]
+    box['complete'](candidate.model_dump_json())
+    assert s.bible.get(p,original['id'])==original
+    row=s.get(p,d['id'])
+    with pytest.raises(ConsoleError,match='保留原设定状态'):
+        adopt(s,p,row,formal=status!='FORMAL')
+    outcome=adopt(s,p,row,formal=status=='FORMAL')
+    saved=outcome['entity']
+    assert saved['id']==original['id'] and saved['version']==original['version']+1
+    assert saved['source']=='USER' and saved['status']==status and saved['canon_level']==canon
+    assert saved['details']==original['details'] and saved['template_version']==original['template_version']
+    assert saved['fields']=={**original['fields'],'income':'船只停靠费用'}
+    assert outcome['canon_changed']==(status=='FORMAL')
+    assert adopt(s,p,row,formal=status=='FORMAL')['reused']
+
+
+def test_targeted_revision_rejects_changed_or_locked_original(service):
+    s,p,_=setup(service)
+    entry=s.bible.save(p,{'name':'测试地点','category':'location'})
+    request=Design(goal='补充地形细节',mode='revise',categories=['location'],
+                   revision_target={'id':entry['id'],'etag':entry['etag']})
+    row=s.create(p,request)
+    proposal=result(category='location',name=entry['name'])
+    proposal.entries[0].target_id=entry['id']
+    row=reviewed(s,p,row,proposal)
+    current=dict(entry)
+    etag=current.pop('etag')
+    current.update(status='LOCKED')
+    locked=s.bible.save(p,current,etag,True)
+    with pytest.raises(ConsoleError,match='原设定已变化'):
+        s.create(p,request)
+    with pytest.raises(ConsoleError,match='来源设定或正文已变化'):
+        adopt(s,p,row)
+    request.revision_target.etag=locked['etag']
+    with pytest.raises(ConsoleError,match='可编辑'):
+        s.create(p,request)
+    assert s.bible.get(p,entry['id'])==locked
+
+
 def test_status_refresh_never_overwrites_a_just_completed_batch(service,monkeypatch):
     s,p,_=setup(service);d=design(s,p);d['batches'][0].update(status='RUNNING',task_id='mock-race');s.save(p,d)
     class T:status='SUCCEEDED';error=None

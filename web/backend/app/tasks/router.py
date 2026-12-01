@@ -38,15 +38,33 @@ def core_workflow(root: Path) -> Any:
 
 
 class TaskRouter:
-    def __init__(self, workspace: WorkspaceService, engine=None, research=None) -> None:
+    def __init__(self, workspace: WorkspaceService, engine=None, research=None, chapter_index=None) -> None:
         self.workspace = workspace
         self.engine = engine or workspace.root
         self.research = research
+        self.chapter_index = chapter_index
+
+    def production_plan(self, chapter, path):
+        w=core_workflow(self.engine)
+        plan=w.y.read(self.workspace.resolve(path))
+        if self.chapter_index is None:return plan
+        index=self.chapter_index()
+        if chapter not in index.by_slot:return plan
+        from app.chapter_identity import committed_addresses
+        reference=index.resolve(storage_number=chapter)
+        state=w.load_state(self.workspace.root)
+        addresses=committed_addresses(self.workspace,state['chapter-ledger.yaml']['entries'])
+        if not index.prefix_matches(reference,addresses):
+            raise ConsoleError('阅读顺序改变了已提交章节的先后，请先处理历史状态影响',409)
+        plan['chapter']['number']=index.sequence(reference,addresses)
+        return plan
 
     def availability(self, chapter: int) -> dict[str, dict[str, Any]]:
         row = self.workspace.chapter(chapter)
         has_body = bool(row['draft'] or row['final'])
-        committed={e.get('chapter') for e in self.workspace.yaml_file('state/chapter-ledger.yaml').get('entries',[])} if (self.workspace.root/'state/chapter-ledger.yaml').is_file() else set()
+        from app.chapter_identity import committed_addresses
+        ledger=self.workspace.root/'state/chapter-ledger.yaml'
+        committed=committed_addresses(self.workspace,self.workspace.yaml_file('state/chapter-ledger.yaml').get('entries',[])).values() if ledger.is_file() else ()
         result: dict[str, dict[str, Any]] = {}
         for name in ROUTES:
             reason = None
@@ -139,9 +157,13 @@ class TaskRouter:
         if request.chapter and row.get('plan') and request.type in ['chapter_plan','context_build','chapter_review','continuity_check','character_check','contract_check','scene_review','final_check']:
             w=core_workflow(self.engine)
             body_path=row.get('draft') or row.get('final')
-            packet=w.role_context(root,w.y.read(self.workspace.resolve(row['plan'])),role,
+            plan=self.production_plan(request.chapter,row['plan'])
+            packet=w.role_context(root,plan,role,
                                   body=self.workspace.content(body_path)['content'] if body_path else '')
             operation+='\n本角色专属 Context：\n'+json.dumps(packet,ensure_ascii=False)
+            if request.type=='context_build' and plan['chapter']['number']!=request.chapter:
+                writer_packet=w.context(root,plan,request.options.scene_id)
+                operation+=f'\n阅读序号为 {plan["chapter"]["number"]}。请检查应用已组好的 Writer 包，按存储地址保存到 reviews/chapter-{request.chapter}/context.yaml 和该目录的 writer-safety.yaml。\n'+json.dumps(writer_packet,ensure_ascii=False)
         if self.research and request.options.research_ids:
             reference=self.research.reference(root.name,request.options.research_ids,8000)
             operation+='\n作者为本任务选定的有限现实/原作资料（非 Canon，不意味着角色知晓）：\n'+reference

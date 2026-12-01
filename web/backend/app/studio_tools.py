@@ -21,6 +21,48 @@ def utf16_slice(text,start,end):
     except UnicodeError:raise ConsoleError('选区切断了 Unicode 字符',422)
 def utf16_index(text,index):return len(text[:index].encode('utf-16-le'))//2
 
+def append_review_revision(row, doc, original):
+    """Only selection jobs with a known original length and unchanged storage format qualify."""
+    n=row.get('source_chars')
+    if (row.get('status')!='PROPOSED' or not doc['editable'] or type(n) is not int or not 0<n<len(original)
+        or row.get('source_format')!=[doc['line_ending'],doc['bom']] or doc['line_ending']=='MIXED'):
+        return None
+    return doc['etag'] if text_hash(original[:n])==row['originalHash'] else None
+
+def selection_output(value,count):
+    # Persist only presentation fields; a provider cannot write ids, offsets or a revision.
+    def item(raw,*,label=False):
+        allowed={'candidate','advice','label'} if label else {'candidate','advice'}
+        if (not isinstance(raw,dict) or set(raw)-allowed or not isinstance(raw.get('candidate'),str)
+            or not 0<len(raw['candidate'])<=32000 or not isinstance(raw.get('advice',''),str)
+            or label and not isinstance(raw.get('label',''),str)):
+            raise ConsoleError('选段回复格式不符；未采用任何修改',422)
+        return {'candidate':raw['candidate'],'advice':raw.get('advice',''),'label':raw.get('label','') if label else ''}
+    if count==1:variants=[item(value)]
+    else:
+        if not isinstance(value,dict) or set(value)!={'candidates'} or not isinstance(value['candidates'],list) or len(value['candidates'])!=count:
+            raise ConsoleError('候选格式或数量不符',422)
+        variants=[item(v,label=True) for v in value['candidates']]
+        if len({v['candidate'] for v in variants})!=count:raise ConsoleError('多个候选文本重复，请缩小要求后重试',422)
+    return {'candidate':variants[0]['candidate'],'advice':variants[0]['advice'],'variants':variants}
+
+def accepted_location(start, before, after, revision):
+    """Return the changed span in the saved, normalized document; JS positions use UTF-16."""
+    a=0
+    while a<min(len(before),len(after)) and before[a]==after[a]:a+=1
+    b=0
+    while b<min(len(before),len(after))-a and before[-1-b]==after[-1-b]:b+=1
+    stop=len(after)-b
+    br=after.find('\n',a,stop)
+    if br>=0:
+        oldbreak=before.find('\n',a)
+        oldline=before[a:oldbreak if oldbreak>=0 else len(before)]
+        line=after[a:br];i=0
+        while i<min(len(line),len(oldline)) and line[-1-i]==oldline[-1-i]:i+=1
+        stop=br-i
+    return {'start':start+utf16_index(after,a),'end':start+utf16_index(after,stop),'exact':after[a:stop],
+            'document_revision':revision,'evidence':True,'origin':'accepted_revision'}
+
 class Strict(BaseModel):model_config=ConfigDict(extra='forbid')
 class FrontendOrigin(Strict):
     session_id:str=Field(pattern=r'^[0-9a-f]{32}$')
@@ -48,6 +90,7 @@ class Decision(Strict):
     candidate:str=Field(default='',max_length=32000)
     originalHash:str
     candidate_etag:str|None=Field(default=None,pattern=r'^[a-f0-9]{64}$')
+    reviewed_append_revision:str|None=Field(default=None,pattern=r'^[a-f0-9]{64}$')
 class CandidateDraft(Strict):
     etag:str=Field(pattern=r'^[a-f0-9]{64}$')
     variant:int=Field(default=0,ge=0,le=2)
@@ -84,19 +127,21 @@ class StudioTools:
     def root(self,p):return self.registry.workspace(p).root
     def local(self,p,name):return safe(self.root(p),'metadata/studio/'+name)
     def writable(self,p):return self.characters.writable(p)
-    def chapter(self,p,path):
+    def identity_index(self,p):
+        if hasattr(self.planning,'identities'):
+            return self.planning.identities(p)
+        from app.chapter_identity import ChapterIndex
+        return ChapterIndex(self.registry.workspace(p),self.planning.rows(p,'volume'),self.planning.rows(p,'chapter'))
+    def chapter(self,p,path,*,identities=None):
         if re.fullmatch(r'chapters/story/(draft|final|manual-[a-z0-9-]+)\.txt',path):
             from app.projects.writing_config import writing
             cid=writing(self.registry.get(p))['body_id']
             if not cid:raise ConsoleError('单篇正文没有稳定 ID',409)
             return cid,0,None
-        m=re.fullmatch(r'chapters/chapter-(\d+)/(?:draft|final|manual-[a-z0-9-]+)\.(?:txt|md)',path)
-        if not m:raise ConsoleError('请选择章节正文',422)
-        n=int(m[1]);cards=[c for c in self.planning.rows(p,'chapter') if c['number']==n]
-        if len(cards)>1:raise ConsoleError('章号在多卷中重复，无法可靠对应',409)
-        return (cards[0]['id'] if cards else 'manual_'+text_hash('chapter-'+str(n))[:24]),n,cards[0] if cards else None
-    def doc(self,p,path):
-        self.chapter(p,path)
+        entry=(identities or self.identity_index(p)).resolve(path=path)
+        return entry.chapter_id,entry.storage_number,entry.card
+    def doc(self,p,path,*,identities=None):
+        self.chapter(p,path,identities=identities)
         return self.registry.workspace(p).content(path)
     def candidate_path(self,p,id):
         if not re.fullmatch(r'[0-9a-f]{32}',id):raise ConsoleError('候选不存在',404)
@@ -111,11 +156,13 @@ class StudioTools:
         data=file.read_bytes();row=json.loads(data)
         if row.get('project_id')!=p:raise ConsoleError('候选不属于当前作品',404)
         self.chapter(p,row['path'])
+        append_revision=None
         try:
-            doc=self.doc(p,row['path']);current=doc['etag']==row['document_revision'] and text_hash(normalized(doc))==row['originalHash']
+            doc=self.doc(p,row['path']);original=normalized(doc);current=doc['etag']==row['document_revision'] and text_hash(original)==row['originalHash']
+            if not current:append_revision=append_review_revision(row,doc,original)
         except (ConsoleError,KeyError):current=False
         draft=row.get('author_draft') or {}
-        return {'id':id,'project_id':p,'path':row['path'],'document_revision':row['document_revision'],'etag':digest(data),'status':row['status'],'source_current':current,'active_variant':draft.get('active_variant',0),'draft':draft.get('variants',{}).get(str(variant)),'variant':variant}
+        return {'id':id,'project_id':p,'path':row['path'],'document_revision':row['document_revision'],'etag':digest(data),'status':row['status'],'source_current':current,'append_review_revision':append_revision,'active_variant':draft.get('active_variant',0),'draft':draft.get('variants',{}).get(str(variant)),'variant':variant}
     def save_draft(self,p,id,body):
         ws=self.writable(p)
         with self.lock,ws._save_lock:
@@ -199,7 +246,7 @@ class StudioTools:
         (capsule/'AGENTS.md').write_text(policy,encoding='utf8')
         prompt=policy+'\n现有小说写作 Skill：\n'+skill+'\n操作：'+operations[body.action]+'\nINPUT:\n'+json.dumps(payload,ensure_ascii=False)
         id=uuid.uuid4().hex
-        record={**body.model_dump(exclude={'frontend_origin'}),'id':id,'status':'RUNNING','created_at':now(),'skill_sources':proof,'context_hash':packet.get('packet_sha256'),'requires_state_revalidation':True}
+        record={**body.model_dump(exclude={'frontend_origin'}),'id':id,'status':'RUNNING','created_at':now(),'skill_sources':proof,'source_chars':len(original),'source_format':[doc['line_ending'],doc['bom']],'context_hash':packet.get('packet_sha256'),'requires_state_revalidation':True}
         manager=self.manager(p);center=getattr(manager,'ai_center',None)
         group='dialogue' if body.action=='dialogue' else 'expand' if body.action=='expand' else 'review' if body.action in {'logic','voice'} else 'polish'
         if body.writing_context_id:group='cowrite'
@@ -209,15 +256,7 @@ class StudioTools:
         def complete(output):
             v=json.loads(output);assert_no_hidden(v,hidden)
             if body.writing_context_id:self.writing_assist.check_output(p,body.writing_context_id,v)
-            if body.candidate_count>1:
-                variants=v.get('candidates',[])
-                if len(variants)!=body.candidate_count or any(not isinstance(x,dict) or not isinstance(x.get('candidate'),str) or not x['candidate'] or len(x['candidate'])>32000 for x in variants):raise ConsoleError('候选格式或数量不符',422)
-                if len({x['candidate'] for x in variants})!=len(variants):raise ConsoleError('多个候选文本重复，请缩小要求后重试',422)
-                v={**variants[0],'variants':variants}
-            else:
-                if not isinstance(v.get('candidate'),str) or not v['candidate']:raise ConsoleError('没有有效候选',422)
-                v['variants']=[{'label':'','candidate':v['candidate'],'advice':v.get('advice','')}]
-
+            v=selection_output(v,body.candidate_count)
             from app.creative.tasks import metadata
             v['ai_metadata']=metadata(selected_adapter) if selected_adapter else {'backend':'codex','observed_model':'UNKNOWN'}
             with self.lock:write(self.candidate_path(p,id),{**record,**v,'status':'PROPOSED','completed_at':now()})
@@ -233,16 +272,19 @@ class StudioTools:
             write(self.candidate_path(p,id),{**current,'task_id':task.id})
         task.private_text=True
         return {**task.public(),'candidate_id':id}
-    def stage_replacement(self,p,path,revision,start,end,quote,replacement,origin,*,allow_insert=False,limit=2000):
+    def stage_replacement(self,p,path,revision,start,end,quote,replacement,origin,*,allow_insert=False,limit=2000,candidate_id=None):
         """Stage an exact local correction in the existing Diff/decision authority."""
         ws=self.writable(p)
         with self.lock,ws._save_lock:
             doc=self.doc(p,path);text=normalized(doc);chapter,_,_=self.chapter(p,path)
             if doc['etag']!=revision or start<0 or end<start or end>utf16_index(text,len(text)) or (start==end and not allow_insert) or utf16_slice(text,start,end)!=quote:raise ConsoleError('原文已变化，请重新校审',409)
             if not 1<=limit<=32000 or not isinstance(replacement,str) or len(replacement)>limit:raise ConsoleError('最小修改候选过长或无效',422)
-            id=uuid.uuid4().hex
+            id=candidate_id or uuid.uuid4().hex
+            if self.candidate_path(p,id).exists():raise ConsoleError('候选已存在，请查看原回执',409)
             row={'id':id,'project_id':p,'chapter_id':chapter,'path':path,'document_revision':revision,'originalHash':text_hash(text),'start':start,'end':end,'selected_text':quote,'candidate':replacement,'status':'PROPOSED','created_at':now(),'action':'proofreading','advice':'最小范围校对候选；作者确认后才保存。','allow_empty':True,'review_origin':origin,'requires_state_revalidation':True}
             if allow_insert:row.update(action='custom',advice='创作指挥台候选；作者经现有 Diff 确认后才保存。',allow_empty=False)
+            if origin.get('source')=='WORKBUDDY':
+                row.update(action='custom',advice=origin.get('note') or 'WorkBuddy 提交的改稿候选。')
             write(self.candidate_path(p,id),row);return row
     def decide(self,p,id,body):
         ws=self.writable(p)
@@ -254,7 +296,10 @@ class StudioTools:
             if body.action=='reject':
                 row.update(status='REJECTED',decided_at=now());write(self.candidate_path(p,id),row);return {'status':'REJECTED'}
             doc=self.doc(p,row['path']);original=normalized(doc)
-            if body.originalHash!=row['originalHash'] or text_hash(original)!=row['originalHash'] or doc['etag']!=row['document_revision']:
+            if body.reviewed_append_revision:
+                current=(body.candidate_etag is not None and body.reviewed_append_revision==append_review_revision(row,doc,original))
+            else:current=doc['etag']==row['document_revision'] and text_hash(original)==row['originalHash']
+            if body.originalHash!=row['originalHash'] or not current:
                 raise ConsoleError('原文已变化，不能覆盖；请重新比较',409)
             if utf16_slice(original,row['start'],row['end'])!=row['selected_text']:raise ConsoleError('选区已变化',409)
             if not body.candidate and not row.get('allow_empty'):raise ConsoleError('候选为空',422)
@@ -272,11 +317,12 @@ class StudioTools:
                 path=f'{folder}/manual-{uuid.uuid4().hex}.txt'
                 from app.library.storage import write_bytes
                 write_bytes(ws.resolve(path),output.encode('utf-8-sig' if doc['bom'] else 'utf8'));saved=ws.content(path)
+            if body.reviewed_append_revision:row['reviewed_append_revision']=body.reviewed_append_revision
             row.update(status='ACCEPTED',accepted_text=body.candidate,decided_at=now(),saved_path=saved['path'],pre_revision=revision['id'])
             write(self.candidate_path(p,id),row)
             try:self.index(p)
             except Exception:pass # Index is disposable; a successful prose save stays successful.
-            return {'status':'ACCEPTED','file':saved,'requires_state_revalidation':True}
+            return {'status':'ACCEPTED','file':saved,'location':accepted_location(row['start'],row['selected_text'],replacement,saved['etag']),'requires_state_revalidation':True}
     def notes(self,p,path,author=False):
         doc=self.doc(p,path);text=normalized(doc);rows=[]
         for f in self.local(p,'annotations').glob('*.json'):
@@ -326,9 +372,10 @@ class StudioTools:
     def board(self,p):
         board=self.planning.board(p);ws=self.registry.workspace(p);pref=self.preference(p,'board');order=pref['value'].get('chapters',[]);scene_order=pref['value'].get('scenes',{})
         commits={e['chapter'] for e in ws.yaml_file('state/chapter-ledger.yaml').get('entries',[])}
-        bodies={c['number']:c for c in ws.chapters()}
+        identities=self.identity_index(p)
         for c in board['chapters']:
-            body=bodies.get(c['number'],{});c['locked']=c['status'] not in {'IDEA','PLANNED'} or c['number'] in commits or bool(body.get('draft') or body.get('final'))
+            entry=identities.by_id[c['id']]
+            c['locked']=c['status'] not in {'IDEA','PLANNED'} or entry.storage_number in commits or bool(entry.bodies)
             c['lock_reason']='已写正文 / 已提交章节' if c['locked'] else ''
             c['scenes']=sorted(c['scenes'],key=lambda s:scene_order.get(c['id'],[]).index(s['id']) if s['id'] in scene_order.get(c['id'],[]) else len(scene_order.get(c['id'],[]))+s['order'])
         board['chapters'].sort(key=lambda c:order.index(c['id']) if c['id'] in order else len(order)+c['order'])
@@ -394,23 +441,24 @@ class StudioTools:
                     for node in nodes:
                         if node['id']==link.get('id'):node['avatar']=f'/api/projects/{p}/assets/{a["id"]}/file?thumbnail=true'
         return {'nodes':nodes,'edges':edges,'preferences':self.preference(p,'graph'),'historical':historical,'note':'暂无该时期的关系记录' if historical and not edges else '关系只读；有向箭头只来自明确方向，状态人物对保持无向。'}
-    def index(self,p):
+    def index(self,p,identities=None):
         # Keep the existing FTS table; only changed bodies are read/reindexed.
-        ws=self.registry.workspace(p);specs={};planned=self.planning.rows(p,'chapter');cards={c['number']:c for c in planned}
-        if len(cards)!=len(planned):raise ConsoleError('章号重复，无法可靠建立正文索引',409)
-        for folder in safe(ws.root,'chapters').glob('chapter-*'):
-            if not re.fullmatch(r'chapter-\d+',folder.name):continue
-            n=int(folder.name.split('-')[1]);c=cards.get(n,{})
-            for f in folder.iterdir():
-                if f.name not in {'final.txt','final.md','draft.txt','draft.md'} and not re.fullmatch(r'manual-[a-z0-9-]+\.txt',f.name):continue
-                rel=f.relative_to(ws.root).as_posix();cid=c.get('id') or 'manual_'+text_hash('chapter-'+str(n))[:24]
-                specs[rel]=(cid,str(n),c.get('volume',''),c.get('title') or f'第 {n} 章')
+        identities=identities or self.identity_index(p)
+        ws=identities.workspace;specs={}
+        for entry in identities.chapters:
+            identity=(entry.chapter_id,str(entry.storage_number),str(entry.display_number),
+                      str(entry.reading_order),entry.volume_id,entry.title or f'第 {entry.display_number} 章')
+            for path in entry.bodies:specs[path]=identity
         from app.projects.writing_config import story_row
         story=story_row(ws,self.registry.get(p))
         if story:
-            for v in story['versions']:specs[v['path']]=(story['id'],'0','',story['title'])
+            for v in story['versions']:specs[v['path']]=(story['id'],'0','0','0','',story['title'])
         with self.lock,database(ws.root) as db:
-            db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS studio_body_fts USING fts5(path UNINDEXED,chapter_id UNINDEXED,number UNINDEXED,volume UNINDEXED,title UNINDEXED,revision UNINDEXED,content,tokenize='trigram')")
+            columns={r[1] for r in db.execute('PRAGMA table_info(studio_body_fts)')}
+            if columns and 'reading_order' not in columns:
+                db.execute('DROP TABLE studio_body_fts')
+                db.execute('DROP TABLE IF EXISTS studio_body_stamps')
+            db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS studio_body_fts USING fts5(path UNINDEXED,chapter_id UNINDEXED,number UNINDEXED,display_number UNINDEXED,reading_order UNINDEXED,volume UNINDEXED,title UNINDEXED,revision UNINDEXED,content,tokenize='trigram')")
             db.execute('CREATE TABLE IF NOT EXISTS studio_body_stamps (path TEXT PRIMARY KEY,stamp TEXT NOT NULL)')
             known=dict(db.execute('SELECT path,stamp FROM studio_body_stamps'));existing={r[0] for r in db.execute('SELECT path FROM studio_body_fts')}
             for rel in (set(known)|existing)-set(specs):
@@ -421,24 +469,39 @@ class StudioTools:
                 doc=ws.content(rel);after=f.stat()
                 if (after.st_mtime_ns,after.st_size)!=(stat.st_mtime_ns,stat.st_size):raise ConsoleError('建立索引期间正文改变，请重试',409)
                 db.execute('DELETE FROM studio_body_fts WHERE path=?',(rel,))
-                db.execute('INSERT INTO studio_body_fts VALUES (?,?,?,?,?,?,?)',(rel,*spec,doc['etag'],normalized(doc)))
+                db.execute('INSERT INTO studio_body_fts VALUES (?,?,?,?,?,?,?,?,?)',(rel,*spec,doc['etag'],normalized(doc)))
                 db.execute('INSERT OR REPLACE INTO studio_body_stamps VALUES (?,?)',(rel,stamp))
         return len(specs)
-    def search(self,p,q,volume='',chapter='',locked=False,before_chapter=None):
+    def search(self,p,q,volume='',chapter='',locked=False,before_chapter=None,*,literal=False,
+               before_reading_order=None,identities=None,storage_slots=None):
         if not q or len(q)>200:raise ConsoleError('请输入 1—200 字检索词',422)
         from contextlib import nullcontext
-        with (nullcontext() if locked else write_guard(self.registry.engine)):self.index(p)
+        with (nullcontext() if locked else write_guard(self.registry.engine)):
+            if identities is None:self.index(p)
+            else:self.index(p,identities)
         hits=[]
         with database(self.root(p)) as db:
-            predicate='content MATCH ?' if len(q)>=3 else 'instr(content,?)>0'
-            query='"'+q.replace('"','""')+'"' if len(q)>=3 else q
-            temporal=' AND CAST(number AS INTEGER) < ?' if before_chapter is not None else ''
-            ordering=' ORDER BY bm25(studio_body_fts),CAST(number AS INTEGER) DESC,path' if len(q)>=3 else ' ORDER BY CAST(number AS INTEGER) DESC,path'
-            parameters=(volume,'',volume,chapter,'',chapter,query)+((before_chapter,) if before_chapter is not None else ())
-            for row in db.execute('SELECT path,chapter_id,number,volume,title,revision,content FROM studio_body_fts WHERE (? = ? OR volume=?) AND (? = ? OR chapter_id=?) AND '+predicate+temporal+ordering+' LIMIT 100',parameters):
-                path,cid,n,vid,title,revision,text=row
+            use_fts=len(q)>=3 and not literal
+            predicate='content MATCH ?' if use_fts else 'instr(content,?)>0'
+            query='"'+q.replace('"','""')+'"' if use_fts else q
+            bounds=[]
+            if before_chapter is not None:bounds.append(('number',before_chapter))
+            if before_reading_order is not None:bounds.append(('reading_order',before_reading_order))
+            temporal=''.join(' AND CAST('+column+' AS INTEGER) < ?' for column,_ in bounds)
+            if storage_slots is not None:
+                temporal+=' AND CAST(number AS INTEGER) IN (SELECT value FROM json_each(?))'
+            ranking='bm25(studio_body_fts),' if use_fts else ''
+            ordering=' ORDER BY '+ranking+'CAST(reading_order AS INTEGER) DESC,path'
+            parameters=(volume,'',volume,chapter,'',chapter,query)+tuple(value for _,value in bounds)
+            if storage_slots is not None:parameters+=(json.dumps(sorted(storage_slots)),)
+            for row in db.execute('SELECT path,chapter_id,number,display_number,reading_order,volume,title,revision,content FROM studio_body_fts WHERE (? = ? OR volume=?) AND (? = ? OR chapter_id=?) AND '+predicate+temporal+ordering+' LIMIT 100',parameters):
+                path,cid,n,display,position,vid,title,revision,text=row
                 for m in list(re.finditer(re.escape(q),text))[:10]:
-                    hits.append({'path':path,'chapter_id':cid,'number':n,'title':title,'revision':revision,'exact':q,'start':utf16_index(text,m.start()),'end':utf16_index(text,m.end()),'excerpt':text[max(0,m.start()-35):m.end()+65],'prefix':text[max(0,m.start()-32):m.start()],'suffix':text[m.end():m.end()+32]})
+                    hits.append({'path':path,'chapter_id':cid,'number':n,'display_number':int(display),
+                                 'reading_order':int(position),'volume_id':vid,'title':title,'revision':revision,
+                                 'exact':q,'start':utf16_index(text,m.start()),'end':utf16_index(text,m.end()),
+                                 'excerpt':text[max(0,m.start()-35):m.end()+65],'prefix':text[max(0,m.start()-32):m.start()],
+                                 'suffix':text[m.end():m.end()+32]})
         return hits
 
 def studio_tool_routes(tools):

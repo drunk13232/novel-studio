@@ -4,11 +4,13 @@ Checkers audit evidence-bound claims, not unrestricted natural language. Final
 requires separate semantic reviews of the exact final bytes.
 """
 import argparse
+import base64
 import copy
 import hashlib
 import json
 import os
 import re
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import yaml_io as y
@@ -16,6 +18,7 @@ from model import SCHEMAS, FILE_SCHEMAS, MEMORY_KEYS, validate
 
 ROOT = Path(__file__).resolve().parents[1]
 REVIEW_KINDS = ['contract', 'continuity', 'character', 'scene_plot', 'style']
+TRANSACTION_MARKER = b'NOVEL_STATE_TRANSACTION_2\n'
 
 
 def digest(value):
@@ -295,6 +298,46 @@ def role_context(root, plan, audience='WRITER', scene_id=None, materials=None, b
     return author if audience=='AUTHOR' else checker_packet(author,body)
 
 
+def review_source_paths(root, plan_path):
+    paths = ['settings/canon-contract.yaml']
+    if plan_path:
+        if not re.fullmatch(r'outlines/chapters/chapter_[0-9a-f]{32}\.yaml', plan_path):
+            raise ValueError('Invalid chapter plan source')
+        paths.append(plan_path)
+    characters = safe_path(root, 'characters')
+    paths.extend('characters/' + file.name for file in sorted(characters.glob('*.yaml')))
+    return paths
+
+
+def checker_inputs(root, plan_path, body, state):
+    """Read exactly the static files sent to the semantic Checker."""
+    from knowledge_isolation import author_packet, checker_packet
+    sources, content = [], {}
+    for relative in review_source_paths(root, plan_path):
+        data = safe_path(root, relative).read_bytes()
+        sources.append({'path': relative, 'sha256': digest(data)})
+        content[relative] = y.loads(data.decode('utf-8-sig'))
+    plan = content.get(plan_path, {})
+    characters = {Path(path).stem: value for path, value in content.items() if path.startswith('characters/')}
+    knowledge = {fid: fact.get('reader_known_since_chapter')
+                 for fid, fact in state['knowledge-state.yaml']['facts'].items()}
+    author = author_packet(root, state, plan, content['settings/canon-contract.yaml'], characters, knowledge)
+    return checker_packet(author, body), sources
+
+
+def changed_review_sources(root, inputs):
+    captured = {source['path']: source['sha256'] for source in inputs['sources']}
+    paths = set(review_source_paths(root, inputs['plan_path']))
+    changed = paths.symmetric_difference(captured)
+    for path in paths.intersection(captured):
+        try:
+            if digest(safe_path(root, path).read_bytes()) != captured[path]:
+                changed.add(path)
+        except OSError:
+            changed.add(path)
+    return sorted(changed)
+
+
 def check(root, body_path, claims, kind, plan=None):
     state = load_state(root)
     body = Path(body_path).read_bytes()
@@ -428,24 +471,113 @@ def authority_digest(root):
     return digest(files)
 
 
-def final_witness(root, body_relative, chapter, reviews, locked=False):
-    body_hash = digest(safe_path(root, body_relative).read_bytes())
+def review_evidence(root, body_hash, reviews):
     if set(reviews) != set(REVIEW_KINDS):
         raise ValueError('All five final semantic reviews required')
-    evidence = {}
+    evidence, reports = {}, {}
     for kind, relative in reviews.items():
         path = safe_path(root, relative)
-        report = y.read(path)
+        blob = path.read_bytes()
+        report = y.loads(blob.decode('utf-8-sig'))
         if (report.get('body_sha256') != body_hash or report.get('result') != 'PASS'
                 or report.get('coverage') != 'SEMANTIC_REVIEW' or not report.get('reviewer')
                 or not report.get('reviewed_rules') or not report.get('findings_resolved')):
             raise ValueError('Final review missing, stale, failed or only mechanical: ' + kind)
-        evidence[kind] = {'path': relative, 'sha256': digest(path.read_bytes())}
+        evidence[kind] = {'path': relative, 'sha256': digest(blob)}
+        reports[kind] = report
+    return evidence, reports
+
+
+def read_manuscript_snapshot(root, source_path, version_id, body_hash, limit=2*1024*1024):
+    """Read the existing chapter revision archive without following journal redirects."""
+    if not re.fullmatch(r'revision_[0-9a-f]{32}', version_id or ''):
+        raise ValueError('Invalid formal manuscript version')
+    source = safe_path(root, source_path)
+    if not source_path.startswith('chapters/') or source.suffix not in {'.txt', '.md'}:
+        raise ValueError('Invalid formal manuscript source')
+    stem = f'history/revisions/{version_id}'
+    file = safe_path(root, stem + '/revision.json')
+    if file.stat().st_size > 65536:
+        raise ValueError('Invalid manuscript archive metadata')
+    row = json.loads(file.read_bytes())
+    blob = version_id + '/content' + source.suffix
+    if (row['id'], row['path'], row['sha256'], row['blob']) != (version_id, source_path, body_hash, blob):
+        raise ValueError('Formal manuscript archive does not match its source')
+    with safe_path(root, 'history/revisions/' + blob).open('rb') as stream:
+        data = stream.read(limit + 1)
+    if len(data) > limit or row['size'] != len(data) or digest(data) != body_hash:
+        raise ValueError('Formal manuscript archive checksum failed')
+    return data
+
+
+def final_witness(root, body_relative, chapter, reviews, locked=False, *, chapter_id=None,
+                  version_id=None, inputs=None, baseline=None, archived_sha256=None):
+    if baseline is not None and (inputs is None or archived_sha256 is None):
+        raise ValueError('Historical Final requires a frozen manuscript and checker input')
+    body_hash = archived_sha256 if baseline is not None else digest(safe_path(root, body_relative).read_bytes())
+    state = baseline if baseline is not None else load_state(root, locked=locked)
+    evidence, _ = review_evidence(root, body_hash, reviews)
+    if inputs is not None:
+        witness = {'result': 'PASS', 'chapter': chapter, 'chapter_id': chapter_id,
+                   'body_path': body_relative, 'body_sha256': body_hash, 'version_id': version_id,
+                   'reviews': evidence, 'state_sha256': digest(state), 'inputs': inputs}
+        verify_final(root, witness, locked=locked, baseline=baseline)
+        return witness
     return {'result': 'PASS', 'chapter': chapter, 'body_path': body_relative, 'body_sha256': body_hash, 'reviews': evidence,
-            'state_sha256': digest(load_state(root, locked=locked)), 'authority_sha256': authority_digest(root)}
+            'state_sha256': digest(state), 'authority_sha256': authority_digest(root)}
 
 
-def verify_final(root, witness, locked=False, check_state=True):
+def verify_final(root, witness, locked=False, check_state=True, *, historical=False, baseline=None):
+    if baseline is not None and 'inputs' not in witness:
+        raise ValueError('Historical review requires modern Final inputs')
+    if historical or 'inputs' in witness:
+        path, body_hash = witness['body_path'], witness['body_sha256']
+        inputs = witness.get('inputs')
+        data = None
+        if inputs is not None:
+            if not re.fullmatch(r'(chapter_[0-9a-f]{32}|manual_[0-9a-f]{24})', witness['chapter_id']):
+                raise ValueError('Invalid formal chapter identity')
+            read_manuscript_snapshot(root, path, witness['version_id'], body_hash)
+            snapshot_path = inputs['snapshot_path']
+            if not re.fullmatch(r'reviews/chapter-[1-9][0-9]{0,4}/final-versions/[0-9a-f]{32}/checker\.json', snapshot_path):
+                raise ValueError('Invalid Final input snapshot address')
+            folder = snapshot_path.rsplit('/', 1)[0]
+            if any(row['path'] != f'{folder}/{key}.yaml' for key, row in witness['reviews'].items()):
+                raise ValueError('Final reports do not belong to the captured inputs')
+            packet_file = safe_path(root, snapshot_path)
+            with packet_file.open('rb') as stream:
+                packet = stream.read(2*1024*1024 + 1)
+            if len(packet) > 2*1024*1024 or digest(packet) != inputs['snapshot_sha256']:
+                raise ValueError('Final input snapshot checksum failed')
+            data = json.loads(packet)
+            state = data['checker_view']['state']
+            previous = state['current-story-state.yaml']
+            if (data['chapter_id'] != witness['chapter_id'] or data['source_path'] != path
+                    or data['source_revision'] != body_hash or data['chapter'] != witness['chapter']
+                    or digest(state) != witness['state_sha256']
+                    or previous['revision'] != inputs['state_revision']
+                    or previous['project']['current_chapter'] != inputs['prior_chapter']
+                    or witness['chapter'] != inputs['prior_chapter'] + 1
+                    or data['sources'] != inputs['sources'] or data['plan_path'] != inputs['plan_path']):
+                raise ValueError('Final input snapshot does not match the witness')
+        if inputs is None or (not historical and baseline is None):
+            live_hash = digest(safe_path(root, path).read_bytes())
+        else:
+            live_hash = body_hash
+        if live_hash != body_hash:
+            raise ValueError('Final manuscript bytes changed')
+        evidence, reports = review_evidence(root, body_hash, {key: value['path'] for key, value in witness['reviews'].items()})
+        if witness['result'] != 'PASS' or evidence != witness['reviews']:
+            raise ValueError('Final review checksum failed')
+        if historical:
+            return {'checker_input': data, 'reports': reports}
+        if changed_review_sources(root, inputs):
+            raise ValueError('Final review sources changed')
+        if check_state:
+            actual = baseline if baseline is not None else load_state(root, locked=locked)
+            if digest(actual) != witness['state_sha256']:
+                raise ValueError('Final State baseline changed')
+        return
     actual = final_witness(root, witness['body_path'], witness['chapter'],
                            {k: v['path'] for k, v in witness['reviews'].items()}, locked=locked)
     if not check_state:
@@ -454,11 +586,16 @@ def verify_final(root, witness, locked=False, check_state=True):
         raise ValueError('Final witness no longer matches body/reviews')
 
 
-def extract(root, witness, observations, locked=False):
-    verify_final(root, witness, locked=locked)
+def extract(root, witness, observations, locked=False, *, baseline=None, historical=False):
+    verify_final(root, witness, locked=locked, baseline=baseline, historical=historical)
     if set(observations) != set(MEMORY_KEYS + ['operations']):
         raise ValueError('Memory categories/operations incomplete')
-    body = safe_path(root, witness['body_path']).read_text(encoding='utf-8-sig')
+    if (baseline is not None or historical) and 'inputs' in witness:
+        body = read_manuscript_snapshot(root, witness['body_path'], witness['version_id'],
+                                        witness['body_sha256']).decode('utf-8-sig')
+    else:
+        body = safe_path(root, witness['body_path']).read_text(encoding='utf-8-sig')
+    body = body.replace('\r\n', '\n')
     for rows in observations.values():
         if not isinstance(rows, list):
             raise ValueError('Memory records must be lists')
@@ -472,6 +609,13 @@ def allowed_target(relative):
     if relative in FILE_SCHEMAS and relative != 'chapter-ledger.yaml':
         return True
     return bool(re.fullmatch(r'characters/[A-Za-z0-9_-]+\.yaml', relative))
+
+
+class PatchConflict(ValueError):
+    def __init__(self, operation, actual):
+        self.operation = operation
+        self.actual = actual
+        super().__init__('Patch before-value mismatch: ' + operation['file'] + operation['pointer'])
 
 
 def apply_operations(state, operations):
@@ -504,21 +648,22 @@ def apply_operations(state, operations):
         if isinstance(cursor,list) and (key < 0 or key > len(cursor)):
             raise ValueError('List patch index out of bounds')
         present = key in cursor if isinstance(cursor, dict) else 0 <= key < len(cursor)
-        if (cursor[key] if present else None) != operation.get('before'):
-            raise ValueError('Patch before-value mismatch')
+        actual = cursor[key] if present else None
+        if actual != operation.get('before'):
+            raise PatchConflict(operation, actual)
         if isinstance(cursor,list) and key == len(cursor):cursor.append(copy.deepcopy(operation['after']))
         else:cursor[key] = copy.deepcopy(operation['after'])
     return state
 
 
-def propose(root, witness, extraction, proposal_id):
-    verify_final(root, witness)
+def propose(root, witness, extraction, proposal_id, *, baseline=None):
     if not re.fullmatch(r'[A-Za-z0-9_-]+', proposal_id):
         raise ValueError('Invalid proposal ID')
-    state = load_state(root)
+    state = baseline if baseline is not None else load_state(root)
     if extraction['chapter'] != witness['chapter'] or extraction['body_sha256'] != witness['body_sha256']:
         raise ValueError('Extraction is not from this final chapter')
-    validated_extraction = extract(root, witness, {k: extraction[k] for k in MEMORY_KEYS + ['operations']})
+    validated_extraction = extract(root, witness, {k: extraction[k] for k in MEMORY_KEYS + ['operations']},
+                                   baseline=baseline)
     if extraction != validated_extraction:
         raise ValueError('Unexpected extraction fields')
     proposal = {'proposal_id': proposal_id, 'base_sha256': digest(state), 'final': witness, 'extraction': extraction}
@@ -529,18 +674,28 @@ def propose(root, witness, extraction, proposal_id):
     return proposal
 
 
-def candidate(root, proposal, locked=False):
-    verify_final(root, proposal['final'], locked=locked)
-    state = load_state(root, locked=locked)
+def candidate(root, proposal, locked=False, *, baseline=None, historical=False):
+    if historical and baseline is None:
+        raise ValueError('Historical proposal verification requires a frozen baseline')
+    state = baseline if baseline is not None else load_state(root, locked=locked)
     if digest(state) != proposal['base_sha256']:
         raise ValueError('Stale proposal: committed state changed')
     chapter = proposal['final']['chapter']
     if chapter != state['current-story-state.yaml']['project']['current_chapter'] + 1:
         raise ValueError('State commit must be next chapter')
     extraction = proposal['extraction']
-    extract(root, proposal['final'], {k: extraction[k] for k in MEMORY_KEYS + ['operations']}, locked=locked)
+    verified = extract(root, proposal['final'], {k: extraction[k] for k in MEMORY_KEYS + ['operations']},
+                       locked=locked, baseline=baseline, historical=historical)
     if extraction['body_sha256'] != proposal['final']['body_sha256'] or extraction['chapter'] != chapter:
         raise ValueError('Wrong extraction provenance')
+    if extraction != verified:
+        raise ValueError('Unexpected extraction fields')
+    return apply_extraction(state, extraction, chapter)
+
+
+def apply_extraction(state, extraction, chapter):
+    if chapter != state['current-story-state.yaml']['project']['current_chapter'] + 1:
+        raise ValueError('State commit must be next chapter')
     updated = apply_operations(state, extraction['operations'])
     old_current = state['current-story-state.yaml']
     current = updated['current-story-state.yaml']
@@ -568,13 +723,33 @@ def verify_diff_review(root, proposal):
     return {'path': relative, 'sha256': digest(path.read_bytes())}
 
 
-def validate_proposal(root, proposal):
-    updated = candidate(root, proposal)
-    review = verify_diff_review(root, proposal)
-    receipt = {'result': 'PASS', 'proposal_sha256': digest(proposal), 'base_sha256': proposal['base_sha256'],
-               'candidate_sha256': digest(updated), 'final_sha256': digest(proposal['final']), 'diff_review': review}
+def validation_receipt(root, proposal, updated):
+    return {'result': 'PASS', 'proposal_sha256': digest(proposal), 'base_sha256': proposal['base_sha256'],
+            'candidate_sha256': digest(updated), 'final_sha256': digest(proposal['final']),
+            'diff_review': verify_diff_review(root, proposal)}
+
+
+def validate_proposal(root, proposal, *, baseline=None):
+    updated = candidate(root, proposal, baseline=baseline)
+    receipt = validation_receipt(root, proposal, updated)
     y.write(root / 'state/proposed' / (proposal['proposal_id'] + '.validation.yaml'), receipt)
     return receipt
+
+
+def record_commit(updated, proposal, committed_at):
+    ledger = updated['chapter-ledger.yaml']
+    ledger['last_commit'] = committed_at
+    final = proposal['final']
+    entry = {'chapter': final['chapter'], 'body_sha256': final['body_sha256'],
+             'proposal_id': proposal['proposal_id'], 'proposal_sha256': digest(proposal),
+             'committed_at': committed_at, 'revision': updated['current-story-state.yaml']['revision']}
+    if 'inputs' in final:
+        entry['publication'] = {'chapter_id': final['chapter_id'], 'version_id': final['version_id'],
+                                'source_path': final['body_path'], 'final_sha256': digest(final),
+                                'base_sha256': proposal['base_sha256']}
+    ledger['entries'].append(entry)
+    validate_state(updated)
+    return updated
 
 
 def commit(root, proposal, receipt, fail_after=None):
@@ -586,77 +761,190 @@ def commit(root, proposal, receipt, fail_after=None):
                 and existing[0]['chapter'] == proposal['final']['chapter']
                 and existing[0]['proposal_sha256'] == digest(proposal)
                 and receipt.get('proposal_sha256') == digest(proposal)):
-            verify_final(root, proposal['final'], check_state=False)
+            verify_final(root, proposal['final'], historical=True)
             if receipt.get('diff_review') != verify_diff_review(root, proposal):
                 raise ValueError('Repeated commit review changed')
             return {'result': 'PASS', 'action': 'ALREADY_COMMITTED'}
         raise ValueError('Proposal ID reused with different chapter')
-    lock = root / 'state/.commit.lock'
-    descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    os.close(descriptor)
-    journal = root / 'state/proposed/transaction.json'
-    try:
+    with state_transaction(root):
         updated = candidate(root, proposal, locked=True)
-        expected = {'result': 'PASS', 'proposal_sha256': digest(proposal), 'base_sha256': proposal['base_sha256'],
-                    'candidate_sha256': digest(updated), 'final_sha256': digest(proposal['final']),
-                    'diff_review': verify_diff_review(root, proposal)}
-        if expected != receipt:
+        if validation_receipt(root, proposal, updated) != receipt:
             raise ValueError('Validation receipt missing/tampered/stale')
-        now = datetime.now(timezone.utc).isoformat()
-        updated['chapter-ledger.yaml']['last_commit'] = now
-        updated['chapter-ledger.yaml']['entries'].append({'chapter': proposal['final']['chapter'],
-            'body_sha256': proposal['final']['body_sha256'], 'proposal_id': proposal['proposal_id'],
-            'proposal_sha256': digest(proposal),
-            'committed_at': now, 'revision': updated['current-story-state.yaml']['revision']})
-        validate_state(updated)
-        # Prepare a write-ahead rollback journal. Ledger is installed last.
-        originals = {relative: (safe_path(root, 'state/' + relative).read_text(encoding='utf-8')
-                               if safe_path(root, 'state/' + relative).exists() else None) for relative in updated}
-        journal.write_text(json.dumps({'originals': originals}, ensure_ascii=False, indent=2), encoding='utf-8')
-        order = sorted(k for k in updated if k != 'chapter-ledger.yaml') + ['chapter-ledger.yaml']
-        for index, relative in enumerate(order, 1):
-            path = safe_path(root, 'state/' + relative)
-            temporary = path.with_suffix('.yaml.next')
-            y.write(temporary, updated[relative])
-            os.replace(temporary, path)
-            if fail_after == index:
-                raise OSError('Injected interrupted commit')
-        journal.unlink()
-        return {'result': 'PASS', 'action': 'COMMITTED', 'chapter': proposal['final']['chapter']}
-    except BaseException:
+        record_commit(updated, proposal, datetime.now(timezone.utc).isoformat())
+        write_transaction(root, updated, fail_after=fail_after)
+    return {'result': 'PASS', 'action': 'COMMITTED', 'chapter': proposal['final']['chapter']}
+
+
+@contextmanager
+def state_lease(root):
+    """Keep a process-held lease across replacement or crash recovery."""
+    file = safe_path(root, 'state/.commit-lease')
+    with file.open('a+b') as stream:
+        if file.stat().st_size == 0:
+            stream.write(b'0')
+            stream.flush()
+        stream.seek(0)
+        if os.name == 'nt':
+            import msvcrt
+            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield  # Closing the handle releases the lease, including after a crash.
+
+
+@contextmanager
+def state_transaction(root):
+    with state_lease(root):
+        lock = safe_path(root, 'state/.commit.lock')
+        journal = safe_path(root, 'state/proposed/transaction.json')
         if journal.exists():
-            rollback(root)
-        raise
+            raise ValueError('State journal pending; recover before writing')
+        with lock.open('xb') as handle:
+            handle.write(TRANSACTION_MARKER)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            yield
+        except BaseException:
+            if journal.exists():
+                rollback(root, release_lock=False)
+            raise
+        finally:
+            if not journal.exists():
+                lock.unlink(missing_ok=True)
+
+
+def write_transaction(root, updated, *, fail_after=None):
+    """Install validated State with the same journal and ledger-last order for every commit."""
+    validate_state(updated)
+    journal = safe_path(root, 'state/proposed/transaction.json')
+    pending = safe_path(root, 'state/proposed/transaction.json.next')
+    # Include old files absent in the new State, such as a character first
+    # introduced by the superseded edition.
+    order = sorted((set(state_paths(root)) | updated.keys()) - {'chapter-ledger.yaml'}) + ['chapter-ledger.yaml']
+    paths = {relative: safe_path(root, 'state/' + relative) for relative in order}
+    originals = {relative: path.read_bytes() if path.exists() else None for relative, path in paths.items()}
+    outputs = {relative: (y.dumps(updated[relative]) + '\n').encode('utf-8') if relative in updated else None
+               for relative in order}
+    record = {'encoding': 'base64',
+              'originals': {key: base64.b64encode(data).decode('ascii') if data is not None else None
+                            for key, data in originals.items()},
+              'outputs_sha256': {key: digest(data) if data is not None else None for key, data in outputs.items()}}
+    try:
+        with pending.open('wb') as handle:
+            handle.write(json.dumps(record).encode('utf-8'))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(pending, journal)
     finally:
-        if lock.exists():
-            lock.unlink()
+        pending.unlink(missing_ok=True)
+    for index, (relative, path) in enumerate(paths.items(), 1):
+        data = outputs[relative]
+        if data is not None:
+            temporary = safe_path(root, 'state/' + relative + '.next')
+            with temporary.open('wb') as handle:
+                handle.write(data)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, path)
+        else:
+            path.unlink(missing_ok=True)
+        if fail_after == index:
+            raise OSError('Injected interrupted commit')
+    journal.unlink()
 
 
-def rollback(root):
+def replace_state(root, updated, expected_sha256, *, fail_after=None):
+    with state_transaction(root):
+        if digest(load_state(root, locked=True)) != expected_sha256:
+            raise ValueError('State changed before the edition switch')
+        write_transaction(root, updated, fail_after=fail_after)
+
+
+def journal_originals(record):
+    decoded = {}
+    for relative, contents in record['originals'].items():
+        if not (relative in FILE_SCHEMAS or re.fullmatch(r'characters/[A-Za-z0-9_-]+\.yaml', relative)):
+            raise ValueError('Invalid rollback target')
+        if contents is None:
+            decoded[relative] = None
+        elif record.get('encoding') == 'base64':
+            decoded[relative] = base64.b64decode(contents, validate=True)
+        else:
+            decoded[relative] = contents.encode('utf-8')
+    return decoded
+
+
+def recovery_plan(root):
+    lock = safe_path(root, 'state/.commit.lock')
+    journal = safe_path(root, 'state/proposed/transaction.json')
+    if not lock.exists() and not journal.exists():
+        return None
+    marker = lock.read_bytes() if lock.is_file() else b''
+    if marker != TRANSACTION_MARKER:
+        raise ValueError('Legacy or unrecognized State transaction; inspect the original workspace and backup')
+    if not journal.exists():
+        state = load_state(root, locked=True)
+        return {'sha256': digest([digest(marker), digest(state)]), 'action': 'UNLOCK',
+                'state_revision': state['current-story-state.yaml']['revision']}
+    blob = journal.read_bytes()
+    record = json.loads(blob)
+    originals = journal_originals(record)
+    outputs = record['outputs_sha256']
+    state = {key: y.loads(data.decode('utf-8-sig')) for key, data in originals.items() if data is not None}
+    validate_state(state)
+    if originals.keys() != outputs.keys() or set(state_paths(root)) - originals.keys():
+        raise ValueError('State journal coverage changed')
+    current = {}
+    for key, data in originals.items():
+        path = safe_path(root, 'state/' + key)
+        actual = digest(path.read_bytes()) if path.is_file() else None
+        if actual not in (digest(data) if data is not None else None, outputs[key]):
+            raise ValueError('A State file changed outside the interrupted transaction: ' + key)
+        current[key] = actual
+    return {'sha256': digest([digest(marker), digest(blob), current]), 'action': 'ROLL_BACK',
+            'state_revision': state['current-story-state.yaml']['revision']}
+
+
+def recover_pending(root, expected_sha256):
+    with state_lease(root):
+        plan = recovery_plan(root)
+        if not plan:
+            return 'ALREADY_RECOVERED'
+        if plan['sha256'] != expected_sha256:
+            raise ValueError('State recovery preview changed')
+        if plan['action'] == 'ROLL_BACK':
+            rollback(root, release_lock=False)
+        safe_path(root, 'state/proposed/transaction.json.next').unlink(missing_ok=True)
+        safe_path(root, 'state/.commit.lock').unlink(missing_ok=True)
+    return 'RECOVERED'
+
+
+def rollback(root, *, release_lock=True):
     root = Path(root)
-    journal = root / 'state/proposed/transaction.json'
+    journal = safe_path(root, 'state/proposed/transaction.json')
     if not journal.exists():
         raise ValueError('No journal; inspect stale lock manually before removal')
-    originals = json.loads(journal.read_text(encoding='utf-8'))['originals']
-    for relative, contents in originals.items():
-        if relative not in FILE_SCHEMAS and not allowed_target(relative):
-            raise ValueError('Invalid rollback target')
+    for relative, contents in journal_originals(json.loads(journal.read_text(encoding='utf-8'))).items():
         path = safe_path(root, 'state/' + relative)
         if contents is None:
             if path.exists():
                 path.unlink()
         else:
-            temporary = path.with_suffix('.yaml.rollback')
+            temporary = safe_path(root, 'state/' + relative + '.rollback')
             temporary.parent.mkdir(parents=True, exist_ok=True)
-            temporary.write_text(contents, encoding='utf-8')
+            with temporary.open('wb') as handle:
+                handle.write(contents)
+                handle.flush()
+                os.fsync(handle.fileno())
             os.replace(temporary, path)
         leftover = path.with_suffix('.yaml.next')
         if leftover.exists():
             leftover.unlink()
     journal.unlink()
-    lock = root / 'state/.commit.lock'
-    if lock.exists():
-        lock.unlink()
+    if release_lock:
+        safe_path(root, 'state/.commit.lock').unlink(missing_ok=True)
 
 
 def status(root):
@@ -709,7 +997,15 @@ def main():
         for key, value in result.items(): print(f'{key}: {value}')
         return
     elif args.command == 'validate-state': load_state(root); result = {'result': 'PASS'}
-    elif args.command == 'recover': rollback(root); result = {'result': 'PASS', 'action': 'ROLLED_BACK'}
+    elif args.command == 'recover':
+        lock=safe_path(root, 'state/.commit.lock')
+        if lock.is_file() and lock.read_bytes()==TRANSACTION_MARKER:
+            plan=recovery_plan(root)
+            result={'result':'PASS','action':recover_pending(root,plan['sha256'])}
+        else:
+            with state_lease(root):
+                rollback(root)
+            result={'result':'PASS','action':'ROLLED_BACK'}
     elif args.command == 'context': result = role_context(root, read(args.plan), args.audience,args.scene,
         read(args.materials) if args.materials else None,safe_path(root,args.body).read_text(encoding='utf-8-sig') if args.body else '')
     elif args.command == 'check': result = check(root, safe_path(root, args.body), read(args.claims), args.kind, read(args.plan) if args.plan else None)

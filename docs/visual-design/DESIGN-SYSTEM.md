@@ -41,6 +41,14 @@ The art is not Canon, a novel cover replacement, or a character resource. Existi
 
 Use logical inline/block properties for new spacing and alignment. Existing graph/chart coordinate canvases remain LTR where required. Viewport emulation, browser zoom and real Windows system DPI are different evidence categories. Never change system DPI unattended.
 
+### Desktop layout in 2.25.10
+
+The desktop layout applies ui-ux-pro-max guidance for restrained decoration, readable hierarchy, keyboard focus and content reflow to the existing literary themes. Keep the theme and author typography tokens as the source of color and type. The bookshelf uses a compact welcome with a resume card beside the creation actions. The app header keeps the library, commands, AI console and settings visible at narrow widths. Secondary app actions sit in the More menu.
+
+Use available panel width for responsive decisions. The writing toolbar shares one row where space allows, and labeled icons keep common actions reachable when their text does not fit. A reference split moves below the manuscript when the workbench is narrower than 720 CSS pixels and returns to the saved side when there is room. Preserve the active editor and the layout preference across the transition. Settings use a category picker when the sidebar and content cannot fit side by side. The knowledge library dialog gives the reading surface the remaining height.
+
+The shared layout rules are in `web/frontend/src/studio-layout.css`. Check the native minimum window, a standard desktop window, and a scaled interface. Exercise the real toolbar and pane controls, verify chapter navigation and modal keyboard focus, and report packaged WebView2 verification separately from browser measurements.
+
 ## Development sequence and verification
 
 Foundation and shelf → actual page check → writing and evaluation → actual component interaction → complex existing workbenches → final packaged WebView screenshots. The stage run found a fixed-height review heading overlapping tabs; it was changed to grow with translated text rather than forcing the click.

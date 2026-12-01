@@ -81,6 +81,7 @@ class ClueBoardService:
                 continue  # Never traverse another novel through anthology membership.
             path = chapter.get('final') or chapter.get('draft') or chapter.get('path') or ''
             rows.append({'id': chapter['id'], 'number': chapter.get('number'),
+                         'storage_number': chapter.get('storage_number'),
                          'title': chapter.get('title') or '', 'volume': chapter.get('volume', ''),
                          'path': path, 'position': i,
                          'has_prose': bool(path and (chapter.get('characters', 0) > 0 or chapter.get('han', 0) > 0)),
@@ -183,11 +184,17 @@ class ClueBoardService:
             by_number.setdefault(chapter['number'], []).append(chapter)
         resolve = lambda value: self._resolve(value, by_id, by_number)
         ledger = ws.yaml_file('state/chapter-ledger.yaml').get('entries', [])
+        from app.chapter_identity import committed_addresses
+        addresses=committed_addresses(ws,ledger)
+        by_slot={chapter['storage_number']:chapter for chapter in chapters if chapter.get('storage_number')}
+        known_committed={n:by_slot.get(slot) or resolve(n) for n,slot in addresses.items()}
+        def witnessed(value):
+            return (known_committed.get(value) if type(value) is int else None) or resolve(value)
         committed = set()
         for entry in ledger:
             if not isinstance(entry, dict):
                 continue
-            chapter = resolve(entry.get('chapter_id') or entry.get('chapter'))
+            chapter = by_id.get(entry.get('chapter_id')) or known_committed.get(entry.get('chapter'))
             if chapter:
                 committed.add(chapter['id'])
         anchors = wb.knowledge.anchors(p)
@@ -220,7 +227,7 @@ class ClueBoardService:
             literary_record = literary.get(clue_id, {})
             linked_anchors = [a for a in anchors if a.get('target_id') == clue_id and a.get('target_type') == 'clue']
             intro_ref = value.get('introduced_chapter_id') or value.get('introduced_chapter')
-            introduced = resolve(intro_ref)
+            introduced = witnessed(intro_ref)
             background = intro_ref == 0 and any(isinstance(x, dict) and x.get('chapter') == 0 for x in ledger)
             intro_verified = bool(introduced and introduced['id'] in committed)
             valid_anchors = [a for a in linked_anchors if a.get('located') and a.get('chapter_id') in by_id]
@@ -232,7 +239,8 @@ class ClueBoardService:
                 if not intro_verified or introduced['position'] > literary_intro['position']:
                     introduced = literary_intro
                 intro_verified = True
-            resolved = resolve(value.get('resolved_chapter_id') or value.get('resolved_chapter'))
+            resolved_ref=value.get('resolved_chapter_id') or value.get('resolved_chapter')
+            resolved=witnessed(resolved_ref)
             source_status = str(value.get('status', 'UNKNOWN')).upper()
             resolved_verified = bool(source_status in {'RESOLVED', 'PAID_OFF'} and resolved and resolved['id'] in committed)
             if literary_record.get('resolved') and intro_verified and literary_record.get('phases', [])[-1:] == ['RESOLVED']:

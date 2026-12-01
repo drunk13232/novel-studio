@@ -89,7 +89,8 @@ def describe_candidate(s,p,id):
         doc=s.tools.doc(p,row['path']);text=normalized(doc)
         current=doc['etag']==row['document_revision'] and text_hash(text)==row['originalHash'] and utf16_slice(text,row['start'],row['end'])==row['selected_text']
     except (ConsoleError,KeyError):current=False
-    return {**row,'source_current':current,'can_accept':current and row['status']=='PROPOSED','read_only_history':row['status']!='PROPOSED' or not current}
+    can_compare=False if current or not row.get('source_chars') else s.tools.draft_view(p,id).get('append_review_revision') is not None
+    return {**row,'source_current':current,'can_accept':current and row['status']=='PROPOSED','read_only_history':row['status']!='PROPOSED' or not (current or can_compare)}
 
 def candidate_history(s,p,path,offset=0,limit=30):
     doc=s.tools.doc(p,path);text=normalized(doc)

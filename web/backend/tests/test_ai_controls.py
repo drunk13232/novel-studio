@@ -190,6 +190,32 @@ def test_specific_codex_routes_persist_and_agent_work_stays_codex(center):
     assert center.settings().model_dump()==before
 
 
+def test_creative_codex_binding_uses_the_already_resolved_selection(center,monkeypatch):
+    from app.creative.tasks import adapter
+    previous=center.settings()
+    previous.default='codex::original'
+    center.save(previous)
+    real_resolve=center.controls_for
+
+    def resolve_then_change_settings(*args,**kwargs):
+        controls=real_resolve(*args,**kwargs)
+        following=center.settings()
+        following.default='local::model-b'
+        center.save(following)
+        return controls
+
+    monkeypatch.setattr(center,'controls_for',resolve_then_change_settings)
+    selected=adapter(center,'test-project','fact_extract','synthetic checker input',role='CHECKER')
+    assert selected.model_id=='original'
+    assert selected.request_controls.model=='codex::original'
+    assert selected.bound_ai_selection and selected.capsule
+
+
+def test_missing_explicit_codex_model_does_not_become_login_default(center):
+    with pytest.raises(ConsoleError,match='模型选择格式'):
+        center.choose('','fact_extract','codex::')
+
+
 def test_empty_codex_discovery_keeps_saved_models(center,monkeypatch):
     settings=center.settings();settings.codex_models=[{'id':'kept-model','reasoning_levels':['low'],'favorite':True}];center.save(settings)
     monkeypatch.setattr('app.codex.adapter.CodexAdapter.models',lambda self:{'data':[]})

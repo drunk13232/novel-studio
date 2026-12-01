@@ -52,5 +52,16 @@
   "chapterRange": "Chapter range",
   "selectedManuscriptsOrPieces": "Selected manuscripts / pieces",
   "selectedPieceVolume": "Volume",
-  "selectVolume": "Select volume"
+  "selectVolume": "Select volume",
+  "selectManuscriptVersions": "Choose preview versions",
+  "currentFormalVersion": "Current approved manuscript",
+  "defaultManuscriptVersion": "Use the default manuscript",
+  "trialRevisionVersion": "Working revision {{number}}",
+  "trialDraftVersion": "Draft {{number}}",
+  "formalEdition": "Formal edition",
+  "activeFormalEdition": "Current formal manuscript",
+  "archivedEdition_before": "Prior edition · State {{revision}} · {{count}} chapters",
+  "archivedEdition_after": "Revised edition · State {{revision}} · {{count}} chapters",
+  "archivedEditionUnavailable": "Edition archive unavailable",
+  "archivedEditionScope": "Export the whole book with its archived chapter order and text."
 }

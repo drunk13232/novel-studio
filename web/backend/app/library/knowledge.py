@@ -90,9 +90,18 @@ class Knowledge:
             if isinstance(values,dict):
                 for id,value in values.items():
                     if isinstance(value,dict) and (kind,str(id)) not in nodes:node(kind,id,value.get('name') or value.get('title'),path,'；'.join(v.get('text','') for v in value.get('writer_view',[]) if v.get('visibility')=='PUBLIC'),'COMMITTED')
-        chapters=self.registry.book_center.catalog(p)['chapters'];chapter_by_number={c['number']:c for c in chapters}
-        ledger=ws.yaml_file('state/chapter-ledger.yaml').get('entries',[]);committed={r['chapter'] for r in ledger}
-        for c in chapters:node('chapter',c['id'],c['title'] or '未命名章节',c.get('final') or c.get('draft') or '',c.get('purpose',''),'COMMITTED' if c['number'] in committed else 'PLANNED',number=c['number'])
+        from app.chapter_identity import committed_addresses
+        chapters=self.registry.book_center.catalog(p)['chapters']
+        chapter_by_id={c['id']:c for c in chapters}
+        chapter_by_slot={c['storage_number']:c for c in chapters if c.get('storage_number')}
+        ledger=ws.yaml_file('state/chapter-ledger.yaml').get('entries',[])
+        addresses=committed_addresses(ws,ledger)
+        committed=set(addresses)
+        chapter_by_number={number:chapter_by_slot.get(slot) for number,slot in addresses.items()}
+        for c in chapters:
+            node('chapter',c['id'],c['title'] or '未命名章节',c.get('final') or c.get('draft') or '',
+                 c.get('purpose',''),'COMMITTED' if c.get('storage_number') in addresses.values() else 'PLANNED',
+                 number=c['number'],reading_order=c.get('reading_order'),volume=c.get('volume'))
         timeline=ws.yaml_file('state/timeline.yaml').get('events',[])
         if isinstance(timeline,dict):timeline=[{'id':id,**e} for id,e in timeline.items() if isinstance(e,dict)]
         for e in timeline:
@@ -135,7 +144,9 @@ class Knowledge:
             source_type=row.pop('source_type');source_id=row.pop('source_id');target_type=row.pop('target_type');target_id=row.pop('target_id');label=row.pop('relation_type');evidence=row.pop('evidence','bible/relations.json' if not row.get('derived') else 'bible/entities/'+source_id+'.json')
             edge(source_type,source_id,target_type,target_id,label,evidence,status,**row)
         for e in timeline:
-            eid=e.get('id');status=nodes.get(('event',str(eid)),{}).get('status','UNKNOWN');c=chapter_by_number.get(e.get('chapter'));evidence='state/timeline.yaml#'+str(eid)
+            eid=e.get('id');status=nodes.get(('event',str(eid)),{}).get('status','UNKNOWN')
+            c=chapter_by_id.get(e.get('chapter_id')) or chapter_by_number.get(e.get('chapter'))
+            evidence='state/timeline.yaml#'+str(eid)
             if c:edge('event',eid,'chapter',c['id'],'发生于章节',evidence,status,story_time=e.get('story_time',''))
             for cid in e.get('characters',[]):edge('event',eid,'character',cid,'涉及人物',evidence,status)
             for tid in e.get('plot_threads',[]):edge('event',eid,'entity',tid,'关联剧情线',evidence,status)
@@ -144,7 +155,7 @@ class Knowledge:
             for clue in values:
                 if not isinstance(clue,dict):continue
                 for key in ['introduced_chapter','resolved_chapter']:
-                    n=clue.get(key);c=chapter_by_number.get(n)
+                    n=clue.get(key);c=chapter_by_id.get(clue.get(key+'_id')) or chapter_by_number.get(n)
                     if c and n in committed:edge('clue',clue.get('id'),'chapter',c['id'],'已提交引入' if key=='introduced_chapter' else '已提交回收','state/foreshadowing.yaml','COMMITTED')
         for c in self.tools.planning.rows(p,'chapter'):
             for tid in [x for group in c.get('plot_threads',{}).values() for x in group]:edge('chapter',c['id'],'entity',tid,'计划剧情线','outlines/chapters','PLANNED')

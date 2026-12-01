@@ -165,12 +165,13 @@ class AssistantCenter:
         with self.lock:atomic_json(self.root/'assistant-actions.json',([log]+read(self.root/'assistant-actions.json',[]))[:2000])
     def start_local_action(self,body,name,args):
         # Reuse the same typed registry, confirmation and frontend receipt protocol.
-        allowed={'open_chapter','search_characters','get_project_status','navigate_to_page','open_character','open_entity','open_document','search_world_bible','search_references','set_theme','set_editor_font_size','open_settings_section','show_character_reference','start_literary_review','propose_chapter_revision'}
+        allowed={'open_chapter','search_characters','get_project_status','navigate_to_page','open_character','open_entity','open_document','search_world_bible','search_references','set_theme','set_editor_font_size','open_settings_section','show_character_reference','start_literary_review','propose_chapter_revision','open_writing_tool'}
         if name not in allowed:raise ConsoleError('操作未开放给角色快捷入口',403)
         args=TOOLS[name].schema.model_validate(args).model_dump()
         if TOOLS[name].scope=='project' and not body.context.project:raise ConsoleError('请先打开小说再请求作品操作',409)
         if body.context.project:self.app.state.registry.get(body.context.project)
         s=Session(self,body,self.settings(body.persona,body.context.project));s.manager=self.manager(s.project) if s.project else self.app.state.manager
+        s.ai_controls=body.ai_controls
         # Review/candidate buttons always require approval, even under draft mode.
         if TOOLS[name].level>=2:s.settings=s.settings.model_copy(update={'mode':'suggest'})
         if not s.settings.selection:
@@ -186,9 +187,13 @@ class AssistantCenter:
         req=TaskRequest(type='custom_prompt',prompt='用户主动请求的受控应用操作',options=TaskOptions(read_only=True,resume=False,timeout_seconds=90))
         def execute(emit,cancel):
             result=s.call(name,args)
-            s.output='等待作者确认，尚未执行。' if result.get('pending_confirmation') else ('已提交评审任务；结果以评审报告为准。' if name=='start_literary_review' else '本地操作收到真实执行回执；请查看下方结果。') if result.get('ok') else '操作失败；请查看错误详情。'
+            proposal_pending=bool(result.get('pending_confirmation') and s.pending and s.pending['kind']=='confirm')
+            s.output='等待作者确认，尚未执行。' if proposal_pending else ('已提交评审任务；结果以评审报告为准。' if name=='start_literary_review' else '本地操作收到真实执行回执；请查看下方结果。') if result.get('ok') else '操作失败；请查看错误详情。'
             s.ended=True
-            return {'status':'completed' if result.get('ok') else 'failed','output':json.dumps(result,ensure_ascii=False),'error':None if result.get('ok') else '操作未完成；请查看确认或错误卡片'}
+            # Finishing proposal preparation is not an execution failure. The
+            # independent confirmation remains authoritative and unexecuted.
+            prepared=bool(result.get('ok') or proposal_pending)
+            return {'status':'completed' if prepared else 'failed','output':json.dumps(result,ensure_ascii=False),'error':None if prepared else '操作未完成；请查看错误卡片'}
         s.task=s.manager.prepared(req,'',True,'assistant-'+s.id,execute=lambda emit,cancel:self.finish(s,lambda:execute(emit,cancel)),provider=s.provider.display_name,skill='角色提出候选；用户点击后调用原有 Action',application_actions=True)
         s.task.private_text=True
         return s.view()
@@ -236,8 +241,8 @@ class AssistantCenter:
         discussion=payload.pop('previous_discussion',[])
         sources=[item('task','task','助手指令与明确授权的页面范围',json.dumps(payload,ensure_ascii=False),required=True)]
         for r in discussion:
-            for role,key in [('user','instruction'),('assistant','reply')]:
-                sources.append(item(r['id']+':'+role,'history','讨论 · '+str(r.get('model') or 'UNKNOWN'),r[key],source=r.get('model') or 'UNKNOWN',revision=r.get('at') or '',role=role))
+            for role,field in [('user','instruction'),('assistant','reply')]:
+                sources.append(item(r['id']+':'+role,'history','讨论 · '+str(r.get('model') or 'UNKNOWN'),r[field],source=r.get('model') or 'UNKNOWN',revision=r.get('at') or '',role=role))
         packet=build(sources,controls.context,getattr(m,'context_length',None),getattr(getattr(m,'parameters',None),'max_output_tokens',None))
         if preview:return {**packet,'model':controls.model,'parameters':controls.parameters,'local_only':True}
         payload={'response_language':payload['response_language'],'request_sources':packet['prompt']}

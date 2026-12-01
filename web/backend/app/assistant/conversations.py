@@ -13,6 +13,7 @@ class ChatStep(BaseModel):
     model_config=ConfigDict(extra='forbid')
     tool:str=Field(max_length=100)
     status:str=Field(max_length=100)
+    review_id:str|None=Field(default=None,pattern=r'^review_[0-9a-f]{32}$')
     record_id:str|None=Field(default=None,pattern=r'^director_[0-9a-f]{32}$')
     record_path:str|None=Field(default=None,pattern=r'^chapters/(?:story|chapter-[0-9]+)/(?:draft|final|manual-[a-z0-9-]+)\.(?:txt|md)$')
     candidate_id:str|None=Field(default=None,pattern=r'^[0-9a-f]{32}$')
@@ -121,6 +122,9 @@ class Conversations:
                 except ValueError:pass
             if r['status']=='已完成' and result.get('record_id') and result.get('path'):
                 try:step=ChatStep(**{**step,'record_id':result['record_id'],'record_path':result['path']}).model_dump(exclude_none=True)
+                except ValueError:pass
+            if r['status']=='已完成' and result.get('review_id'):
+                try:step=ChatStep(**{**step,'review_id':result['review_id']}).model_dump(exclude_none=True)
                 except ValueError:pass
             steps.append(step)
         row={'id':s.id,'at':s.chat_at,'instruction':clean(s.instruction),'output':clean(s.output),

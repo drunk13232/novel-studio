@@ -57,6 +57,8 @@ class Chapter(Strict):number:int=Field(ge=0,le=99999)
 class Page(Strict):
     page:str=Field(pattern='^(write|characters|world|references|styles|knowledge|timeline|data|book|search|notes|outline|gallery|images|history|worldlogic|roleplay|literary|python)$')
     report_id:str|None=Field(default=None,pattern=r'^review_[0-9a-f]{32}$')
+class WritingTool(Strict):
+    tool:Literal['director','context','candidates']
 class Document(Strict):id:str=Field(min_length=1,max_length=120)
 class CharacterDraft(Strict):
     name:str=Field(min_length=1,max_length=100)

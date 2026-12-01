@@ -146,6 +146,39 @@ def test_factory_keeps_global_policy_and_actual_subprocess_pipes():
     assert asyncio.get_event_loop_policy() is policy
 
 
+@pytest.mark.parametrize('desktop', [False, True])
+def test_external_connector_config_uses_stdio_and_preserves_dsh(tmp_path, monkeypatch, desktop):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    import yaml
+    from app.workbuddy.service import routes
+
+    app = FastAPI()
+    bridge = SimpleNamespace(connection_directory=tmp_path / 'Novel Studio 数据')
+    app.include_router(routes(bridge))
+    monkeypatch.setattr(sys, 'frozen', desktop, raising=False)
+    with TestClient(app) as client:
+        url = '/api/studio/workbuddy/mcp.json'
+        reply = client.get(url)
+        assert reply.status_code == 200
+        assert reply.headers['cache-control'] == 'no-store'
+        assert 'novel-studio-mcp.json' in reply.headers['content-disposition']
+        worker = reply.json()['mcpServers']['novel_studio']
+        assert worker['command'] == sys.executable
+        assert worker['args'][-2:] == ['--studio-data', str(bridge.connection_directory)]
+        if desktop:
+            assert worker['args'][0] == '--workbuddy-mcp'
+            assert 'env' not in worker
+        else:
+            assert worker['args'][:2] == ['-m', 'app.workbuddy.mcp_server']
+            assert 'PYTHONPATH' in worker['env']
+
+        patch = yaml.safe_load(client.get('/api/studio/workbuddy/dsh.patch.yml').text)
+        config = patch[0]['insert'][0]['config']
+        assert config['serverName'] == 'novel_studio' and config['transport'] == 'stdio'
+        assert config['args'] == worker['args']
+
+
 def test_official_mcp_stdio_roundtrip_on_scoped_loop(tmp_path):
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client

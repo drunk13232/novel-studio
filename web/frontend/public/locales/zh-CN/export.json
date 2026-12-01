@@ -6,7 +6,7 @@
   "font": "字体",
   "indentation": "缩进",
   "scope": "导出范围",
-  "allowDraftsWithoutFinal": "允许加入没有 Final 的草稿（主动选择）",
+  "allowDraftsWithoutFinal": "允许试读和导出草稿（主动选择）",
   "utfEightBomCompatibility": "UTF-8 BOM（兼容部分旧阅读软件）",
   "useOfficialCover": "使用正式封面",
   "useNoCover": "不使用封面",
@@ -52,5 +52,16 @@
   "chapterRange": "章节范围",
   "selectedManuscriptsOrPieces": "选中的正文 / 篇目",
   "selectedPieceVolume": "所属卷",
-  "selectVolume": "选择卷"
+  "selectVolume": "选择卷",
+  "selectManuscriptVersions": "选择试读版本",
+  "currentFormalVersion": "当前正式稿",
+  "defaultManuscriptVersion": "按默认稿件",
+  "trialRevisionVersion": "修订稿 {{number}}",
+  "trialDraftVersion": "草稿 {{number}}",
+  "formalEdition": "正式书稿版本",
+  "activeFormalEdition": "当前正式书稿",
+  "archivedEdition_before": "修订前归档 · State {{revision}} · {{count}} 章",
+  "archivedEdition_after": "修订后归档 · State {{revision}} · {{count}} 章",
+  "archivedEditionUnavailable": "归档待恢复",
+  "archivedEditionScope": "按归档时的章节顺序和正文导出整书。"
 }

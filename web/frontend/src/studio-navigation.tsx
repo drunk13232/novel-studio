@@ -21,18 +21,21 @@ export function studioToolsFor(form:string):Tool[]{
 }
 
 /** Application navigation only. Every destination uses Studio's existing guarded router. */
-export function StudioNavigation({page,form,simple,onSimple,onNavigate,onSettings}:{page:string;form:string;simple:boolean;onSimple:(value:boolean)=>void;onNavigate:(page:string)=>void;onSettings:()=>void}){
- useUiTranslation(['navigation','creative','common']);
+export function StudioNavigation({page,form,simple,quickTools,onCustomize,onSimple,onNavigate,onSettings}:{page:string;form:string;simple:boolean;quickTools?:string[]|null;onCustomize:()=>void;onSimple:(value:boolean)=>void;onNavigate:(page:string)=>void;onSettings:()=>void}){
+ useUiTranslation(['navigation','creative','common','interaction']);
  const [drawer,setDrawer]=useState(false),[query,setQuery]=useState(''),[expanded,setExpanded]=useState<string|null>(null);
  const tools=studioToolsFor(form),active=tools.find(tool=>tool.id===page);
  useEffect(()=>{setExpanded(active?.group||null);},[page]);
- const primaryIds=['write',['short','undecided'].includes(form)?'concept':form==='anthology'?'collection':'outline','characters','world','references'];
+ const primaryIds=quickTools??['write',['short','undecided'].includes(form)?'concept':form==='anthology'?'collection':'outline','characters','world','references'];
  const primary=primaryIds.map(id=>tools.find(tool=>tool.id===id)).filter((tool):tool is Tool=>!!tool);
  const groups=['writing','world','analysis','reference','manage'];
  const matches=tools.filter(tool=>(tool.label+' '+tool.id+' '+(aliases[tool.id]||'')+' '+t('navigation:toolGroup_'+tool.group)).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
- const renderTool=(tool:Tool,close=false)=><button key={tool.id} data-studio-page={tool.id} className={page===tool.id?'selected':''} aria-current={page===tool.id?'page':undefined} onClick={()=>{if(close)setDrawer(false);onNavigate(tool.id);}}><tool.icon size={17}/><span>{!close&&tool.id==='references'?t('navigation:referenceShort'):tool.label}</span>{close&&<ArrowUpRight size={13}/>}</button>;
+ const renderTool=(tool:Tool,close=false)=><button key={tool.id} data-studio-page={tool.id} className={page===tool.id?'selected':''} aria-current={page===tool.id?'page':undefined} aria-label={tool.label} title={tool.label} onClick={()=>{if(close)setDrawer(false);onNavigate(tool.id);}}><tool.icon size={17} aria-hidden="true"/><span>{!close&&tool.id==='references'?t('navigation:referenceShort'):tool.label}</span>{close&&<ArrowUpRight size={13} aria-hidden="true"/>}</button>;
  return <>
-  <div className="navigation-mode" role="group" aria-label={t('navigation:navigationDensity')}><button aria-pressed={simple} onClick={()=>onSimple(true)}>{t('navigation:writingNavigation')}</button><button aria-pressed={!simple} onClick={()=>onSimple(false)}>{t('navigation:fullNavigation')}</button></div>
+  <div className="navigation-options">
+   <div className="navigation-mode" role="group" aria-label={t('navigation:navigationDensity')}><button aria-pressed={simple} onClick={()=>onSimple(true)}>{t('navigation:writingNavigation')}</button><button aria-pressed={!simple} onClick={()=>onSimple(false)}>{t('navigation:fullNavigation')}</button></div>
+   <button className="navigation-customize" aria-label={t('interaction:customizeQuickTools')} title={t('interaction:customizeQuickTools')} onClick={onCustomize}><Settings size={15} aria-hidden="true"/><span>{t('interaction:customizeQuickTools')}</span></button>
+  </div>
   <nav className="project-navigation" aria-label={t('navigation:projectTools')}>
    <div className="navigation-primary">{primary.map(tool=>renderTool(tool))}</div>
    {simple&&active&&!primaryIds.includes(active.id)&&<div className="navigation-current"><small>{t('navigation:currentTool')}</small>{renderTool(active)}</div>}

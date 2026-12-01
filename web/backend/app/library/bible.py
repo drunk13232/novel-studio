@@ -152,16 +152,15 @@ class Bible:
         from app.domain.planning import Planning
         from app.domain.characters import CharacterService
         from app.domain.proposals import Proposals
-        plan=Planning(self.registry,CharacterService(self.registry),Proposals(self.registry))
-        for c in plan.rows(project,'chapter'):rows.append({'id':c['id'],'type':'chapter','name':f"第 {c['number']} 章 · {c['title']}"})
+        planning=getattr(self.registry,'planning',None) or Planning(self.registry,CharacterService(self.registry),Proposals(self.registry))
+        index=planning.identities(project)
+        volumes={v['id']:v.get('title') for v in index.volumes}
+        for chapter in index.chapters:
+            label=' · '.join(x for x in (volumes.get(chapter.volume_id),f'第 {chapter.display_number} 章',chapter.title) if x)
+            rows.append({'id':chapter.chapter_id,'type':'chapter','name':label})
         from app.projects.writing_config import story_row
         story=story_row(ws,self.registry.get(project))
         if story:rows.append({'id':story['id'],'type':'chapter','name':story['title']})
-        planned={c['number'] for c in plan.rows(project,'chapter')}
-        manual=read(safe(ws.root,'metadata/manual-chapters.json'),{})
-        for chapter in ws.chapters():
-            if chapter['number'] not in planned:
-                n=chapter['number'];rows.append({'id':'manual_'+digest(('chapter-'+str(n)).encode())[:24],'type':'chapter','name':manual.get(str(n),{}).get('title') or f'第 {n} 章'})
         return rows
     def check_target(self,project,type,id):
         if not any(r['id']==id and r['type']==type for r in self.targets(project)):raise ConsoleError('关联对象不属于当前小说或已移除',422)

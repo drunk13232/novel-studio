@@ -1,0 +1,48 @@
+.studio .studio-dialog.writing-knowledge-dialog {
+  inline-size: min(1480px, calc(100dvw / var(--ui-scale, 1) - 24px));
+  block-size: calc(100dvh / var(--ui-scale, 1) - 24px);
+  max-inline-size: none;
+  max-block-size: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.studio .writing-knowledge-dialog > .dialog-heading {
+  padding: 8px 16px;
+  margin: 0;
+  border-block-end: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.writing-knowledge-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  padding: 5px 16px;
+  flex-shrink: 0;
+  border-block-end: 1px solid var(--line);
+}
+.writing-knowledge-summary { min-inline-size: 0; margin-inline-end: auto; }
+.writing-knowledge-summary p { margin: 0; font-size: 13px; }
+.writing-knowledge-summary small { font-size: 11px; color: var(--app-quiet, var(--muted)); }
+.writing-knowledge-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.writing-knowledge-actions > [role=status] { font-size: 11px; color: var(--app-quiet, var(--muted)); }
+.writing-knowledge-import { position: relative; font-size: 12px; color: var(--app-quiet, var(--muted)); }
+.writing-knowledge-import summary { padding: 6px 0; cursor: pointer; }
+.writing-knowledge-import p { margin: 0; padding: 4px 0 8px; line-height: 1.55; }
+.writing-knowledge-import[open] { flex: 1 0 100%; }
+.writing-knowledge-content { position: relative; flex: 1; min-block-size: 0; }
+.writing-knowledge-content iframe { display: block; border: 0; inline-size: 100%; block-size: 100%; background: var(--surface); }
+.writing-knowledge-loading { padding: 12px 16px; }
+.writing-knowledge-content > .writing-knowledge-loading { position: absolute; inset: 0; z-index: 1; background: var(--surface); margin: 0; pointer-events: none; }
+.writing-knowledge-error { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 8px 16px; background: var(--wash); color: var(--ink); border-block-end: 1px solid var(--line); font-size: 13px; flex-shrink: 0; }
+.writing-knowledge-error span { flex: 1; }
+.writing-knowledge-missing { display: grid; gap: 12px; justify-items: start; padding: 20px; }
+.writing-knowledge-missing code { overflow-wrap: anywhere; }
+
+@media (max-height: 560px) {
+  .studio .studio-dialog.writing-knowledge-dialog { block-size: calc(100dvh / var(--ui-scale, 1) - 12px); }
+  .studio .writing-knowledge-dialog > .dialog-heading { padding-block: 5px; }
+  .writing-knowledge-import[open] > p { max-block-size: 20dvh; overflow: auto; }
+}

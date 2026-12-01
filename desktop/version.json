@@ -1,16 +1,13 @@
 {
-  "version": "2.25.2",
-  "release_date": "2026-11-03",
+  "version": "2.25.11",
+  "release_date": "2026-12-01",
   "changes": [
-    "Guide preparation, proposal editing, review and live use with clear workflow status.",
-    "Keep save, discard, preview and save-then-preview together in a persistent command bar.",
-    "Edit one selected category or draft record at a time without losing unsaved values.",
-    "Scroll and clear history search independently; expose source counts, selected-source removal and local goal examples.",
-    "Initialize AI model controls only after explicit expansion, retaining controls while switching editors.",
-    "Preserve existing revision-bound confirmation, pending authority, backup formats and all previous features."
+    "Keep manuscript, scene, anchor and State references bound to stable chapter identities across volumes.",
+    "Preserve the configured Writer and Checker routes, model receipts and author-confirmed manuscript versions.",
+    "Review historical revisions against their original State, recover interrupted commits and export archived formal editions."
   ],
-  "runtime_validation": "Preview: scoped local/browser and packaged startup checks are recorded separately. No new remote-AI, native IME or DPI acceptance is implied.",
-  "edition": "Data Organization Usability Preview",
+  "runtime_validation": "Preview with separate source, model and Windows installation evidence. See the accompanying verification report for coverage.",
+  "edition": "Long-form Creative Loop Preview",
   "features": [
     "Character assistants, Python SDK and Codex MCP reuse one typed Action Registry and existing domain services.",
     "On-demand Python Control uses genuine CPython WASI in a bounded owned subprocess, without host project mounts, network or shell.",

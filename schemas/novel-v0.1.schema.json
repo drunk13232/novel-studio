@@ -1629,6 +1629,34 @@
               },
               "revision": {
                 "type": "integer"
+              },
+              "publication": {
+                "type": "object",
+                "properties": {
+                  "chapter_id": {
+                    "type": "string"
+                  },
+                  "version_id": {
+                    "type": "string"
+                  },
+                  "source_path": {
+                    "type": "string"
+                  },
+                  "final_sha256": {
+                    "type": "string"
+                  },
+                  "base_sha256": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "chapter_id",
+                  "version_id",
+                  "source_path",
+                  "final_sha256",
+                  "base_sha256"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -1638,6 +1666,32 @@
               "proposal_sha256",
               "committed_at",
               "revision"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "editions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string"
+              },
+              "action": {
+                "enum": [
+                  "ACTIVATED",
+                  "REVERTED"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "sha256",
+              "action"
             ],
             "additionalProperties": false
           }

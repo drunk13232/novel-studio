@@ -1,6 +1,6 @@
 import {ArrowLeft,Search,Network,X,TextSearch} from 'lucide-react';
 import {t,useUiTranslation} from './i18n';
-export type WritingToolReturn={project:string;path:string;page:'replace'|'clues'|'knowledge'|'plans'};
+export type WritingToolReturn={project:string;path:string;page:'replace'|'clues'|'knowledge'|'plans'|'literary'};
 export function matchingToolReturn(source:WritingToolReturn|null,project:string,path:string):WritingToolReturn|null{
  return source?.project===project&&source.path===path?source:null;
 }

@@ -90,6 +90,7 @@ def private_record(rel):
 
 def backup_member(name):
     if name.split('/')[0] not in TOPS or any(x in {'.env','auth.json','credentials.json','.codex','.agents','.git','node_modules','__pycache__'} for x in name.split('/')):return False
+    if name == 'state/.commit-lease':return False
     return not name.startswith('.research/library/storage/') and not name.endswith(('.sqlite-wal','.sqlite-shm')) and '.pending-' not in name and '.web-save-' not in name
 
 class DataCenter:
@@ -234,6 +235,8 @@ class DataCenter:
         from app.tasks.lease import acquire,release
         ai=acquire(self.registry.engine)
         directory=Path(self.config()['directory']).resolve();root=self.root(p)
+        if note!='PRE_RESTORE' and any((root/'state'/name).exists() for name in ('.commit.lock','proposed/transaction.json')):
+            release(ai);raise ConsoleError('State 事务尚未恢复，请在数据中心恢复后重新备份',409,code='STATE_TRANSACTION_PENDING')
         if directory.is_relative_to(self.registry.root):release(ai);raise ConsoleError('备份目录不能位于项目中',403)
         directory.mkdir(parents=True,exist_ok=True)
         id=uid('backup');target=directory/(datetime.now().strftime('%Y%m%d-%H%M%S')+'-'+p[-8:]+'-'+id[-8:]+'.zip');temp=target.with_suffix('.pending')
@@ -311,20 +314,49 @@ class DataCenter:
         p=self.registry.engine/'web/.runtime/backup-imports'/(token+'.zip')
         if not p.exists():raise ConsoleError('待恢复备份不存在，请重新导入',404)
         return p
-    def restore(self,token,mode='new',target=None,confirm='',chapter=None,expected_hash=None,personal=False):
+    def restore(self,token,mode='new',target=None,confirm='',chapter=None,expected_hash=None,personal=False,*,chapter_id=None):
         path=self.staged(token)
         if digest(path.read_bytes())!=expected_hash:raise ConsoleError('备份与已查看的校验信息不一致，请重新验证',409)
         m=self.inspect(path)
         if mode=='history':
-            if not target or not isinstance(chapter,int) or not 1<=chapter<=99999:raise ConsoleError('请选择目标小说与章号',422)
+            if (not target or chapter is not None and (type(chapter) is not int or not 1<=chapter<=99999)
+                    or chapter_id is not None and not isinstance(chapter_id,str) or not chapter_id and chapter is None):
+                raise ConsoleError('请选择目标小说与章节',422)
+            from app.chapter_identity import BINDINGS_PATH,body_storage,parse_bindings
             root=self.root(target);count=0
+            planning=getattr(self.registry,'planning',None)
+            index=planning.identities(target) if planning else None
+            if chapter_id or index and (chapter in index.by_slot or chapter in index.blocked_slots):
+                if index is None:raise ConsoleError('当前小说无法解析章节 ID',409)
+                ref=index.resolve(chapter_id=chapter_id,storage_number=chapter)
+            else:ref=None
+            destination_slot=ref.storage_number if ref else chapter
+            source_slot=destination_slot
             with zipfile.ZipFile(path) as z:
+                binding_name='project/'+BINDINGS_PATH
+                if binding_name in z.namelist():
+                    try:bindings=parse_bindings(json.loads(z.read(binding_name).decode('utf-8-sig')))
+                    except (TypeError,KeyError,ValueError):raise ConsoleError('备份章节身份记录无效',422) from None
+                    if ref and ref.chapter_id in bindings:
+                        source_slot=bindings[ref.chapter_id]
+                    elif destination_slot in bindings.values() or chapter_id and ref and ref.card:
+                        raise ConsoleError('备份正文的稳定章节 ID 和目标不一致',409)
+                elif chapter_id and ref and ref.card:
+                    archive_card='project/outlines/chapters/'+ref.chapter_id+'.yaml'
+                    if archive_card not in z.namelist():raise ConsoleError('备份中没有对应章卡',409)
+                    candidates=[yaml.safe_load(z.read(r['path'])) for r in m['files']
+                                if r['path'].startswith('project/outlines/chapters/') and r['path'].endswith('.yaml')]
+                    source_slot=yaml.safe_load(z.read(archive_card))['number']
+                    if sum(card.get('number')==source_slot for card in candidates if isinstance(card,dict))!=1:
+                        raise ConsoleError('旧备份中的正文归属有歧义，请先恢复为独立副本核对',409)
                 for r in m['files']:
-                    prefix=f'project/chapters/chapter-{chapter}/'
-                    if r['path'].startswith(prefix) and r['path'].endswith(('.md','.txt')):
-                        relative=r['path'][8:];data=z.read(r['path']);id=uid('revision');base=safe(root,'history/revisions/'+id);suffix=Path(relative).suffix
+                    relative=r['path'].removeprefix('project/')
+                    if r['path'].startswith('project/') and body_storage(relative)==source_slot:
+                        if ref and relative not in ref.bodies:
+                            relative=f'{ref.body_directory}/{Path(relative).name}'
+                        data=z.read(r['path']);id=uid('revision');base=safe(root,'history/revisions/'+id);suffix=Path(relative).suffix
                         write_bytes(base/('content'+suffix),data);write(base/'revision.json',{'id':id,'path':relative,'created_at':now(),'source':'BACKUP_IMPORT','note':'从备份导入为历史，未覆盖正文','sha256':digest(data),'size':len(data),'blob':id+'/content'+suffix});count+=1
-            return {'imported_versions':count,'project_id':target}
+            return {'imported_versions':count,'project_id':target,'chapter_id':ref.chapter_id if ref else None}
         if mode not in {'new','overwrite'}:raise ConsoleError('无效恢复模式',422)
         if mode=='overwrite':
             if target!=m['project_id'] or confirm!='覆盖 '+target:raise ConsoleError('覆盖需同一项目且明确输入“覆盖 项目ID”',409)
@@ -343,13 +375,18 @@ class DataCenter:
                     relative=name[8:] if name.startswith('project/') else 'metadata/restored-task-history/'+name[12:]
                     write_bytes(safe(staging,relative),z.read(name))
             manifest=yaml.safe_load((staging/'project.yaml').read_text(encoding='utf-8-sig'))
+            from app.chapter_identity import load_bindings
+            from app.projects.service import NovelWorkspace
+            load_bindings(NovelWorkspace(staging))
             if mode=='new':
                 manifest['id']=id;manifest['title']+='（恢复副本）';manifest['status']['updated_at']=now()
                 manifest['codex']={k:v for k,v in manifest.get('codex',{}).items() if 'thread' not in k.lower() and 'session' not in k.lower()}
                 write_bytes(staging/'project.yaml',yaml.safe_dump(manifest,allow_unicode=True,sort_keys=False).encode('utf8'))
             rebuild(staging) # Validate the derived SQLite index before publishing a new project.
             mapped=remap_restored_records(staging,m['project_id'],id)
-            write(staging/'metadata/restore-receipt.json',{'source_project':m['project_id'],'project_id':id,'id_map':{m['project_id']:id},'remapped_control_records':mapped,'restored_at':now(),'backup_id':m['id'],'tasks':'historical only; no resumable threads','includes_images':m['includes_images']})
+            from app.state_editions import source_projects
+            history_sources=sorted(source_projects(staging,m['project_id'])-{m['project_id']})
+            write(staging/'metadata/restore-receipt.json',{'source_project':m['project_id'],'project_id':id,'id_map':{m['project_id']:id},'remapped_control_records':mapped,'restored_at':now(),'backup_id':m['id'],'tasks':'historical only; no resumable threads','includes_images':m['includes_images'],'historical_source_projects':history_sources})
             if destination.exists():
                 if mode!='overwrite':raise ConsoleError('目标项目已存在',409)
                 os.replace(destination,old)

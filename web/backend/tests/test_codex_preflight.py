@@ -10,7 +10,7 @@ from app.errors import CodexUnavailable
 class Result(BaseModel):
     model_config=ConfigDict(extra='allow')
 class Client:
-    def __init__(self,root,fail=None):self.root=root;self.calls=[];self.fail=fail;self.closed=False
+    def __init__(self,root,fail=None):self.root=root;self.calls=[];self.fail=fail;self.closed=False;self.reported_model=None
     def start(self):self.calls.append('process_start')
     def initialize(self):self.calls.append('initialize')
     def account_read(self):raise AssertionError('Redundant account discovery must not block a real task')
@@ -24,12 +24,13 @@ class Client:
             assert params['approvalPolicy']=='never' and params['permissions']=='novel_isolated'
             assert params['config']['permissions']['novel_isolated']['filesystem'][str(self.root)]=='read'
             assert params['config']['features']['shell_tool'] is False
-            return Result(cwd=str(self.root),thread={'id':'00000000-0000-0000-0000-000000000001'},activePermissionProfile={'id':'novel_isolated'})
+            return Result(cwd=str(self.root),thread={'id':'00000000-0000-0000-0000-000000000001'},activePermissionProfile={'id':'novel_isolated'},model=self.reported_model)
         raise AssertionError(method)
     def turn_start(self,thread,prompt,params):
         self.calls.append('turn/start')
         assert params['permissions']=='novel_isolated' and params['approvalPolicy']=='never'
         if self.fail=='turn/start':raise RuntimeError('Authentication required; please log in')
+        self.turn_params=params
         return SimpleNamespace(turn=SimpleNamespace(id='turn-test'))
     def next_turn_notification(self,turn):
         return SimpleNamespace(method='turn/completed',payload=Result(turn={'status':'completed'}))
@@ -48,6 +49,17 @@ def test_actual_request_without_account_preflight_keeps_permissions(tmp_path,mon
     assert all(r['phase_status']=='completed' and r['duration_ms']>=0 for r in a.timings)
     assert 'public test' not in str(a.timings)
     assert not any('已登录' in x[1] for x in events)
+
+@pytest.mark.parametrize(('requested','reported'),[(None,'runtime-view'),('pinned',None),('pinned','served')])
+def test_receipt_distinguishes_requested_model_from_sdk_observation(tmp_path,monkeypatch,requested,reported):
+    a,c=adapter(tmp_path,monkeypatch)
+    a.model_id=requested
+    c.reported_model=reported
+    v=a.start_task('synthetic text',lambda *args:None,read_only=True)
+    assert c.turn_params.get('model')==requested
+    assert v['ai_metadata']['request_model']==requested
+    assert v['ai_metadata']['observed_model']==reported
+
 
 def test_exact_failed_stage_and_no_automatic_retry(tmp_path,monkeypatch):
     a,c=adapter(tmp_path,monkeypatch,'thread/start')

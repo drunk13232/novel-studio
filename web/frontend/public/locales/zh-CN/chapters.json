@@ -24,6 +24,7 @@
   "expandSelectedChaptersFragment": "深化所选",
   "chapterCountUnit": "章",
   "addChapter": "+ 增加章节",
+  "insertBeforeChapter": "在选中章节前插入",
   "checkChapterDensityAndPacing": "检查章节密度 / 节奏",
   "skeletonExpansionPlanningLimitNotice": "先接受 Skeleton，再通常按 5–10 章深化；小型 fixture 与最后一批可少于 5。此处最多 PLANNED。",
   "planningStatisticsAuthorJudgment": "规划统计 · 供作者判断",

@@ -305,7 +305,6 @@ class CodexAdapter:
                     'network': {'enabled': allow_web}}}, 'memories': {'use_memories': False, 'generate_memories': False}}
                 if allow_web: params['config']['web_search']='live'
                 effective=self._step('config_read', '读取任务配置', emit, lambda: client.request('config/read',{},response_model=RPCResult)).model_dump()['config']
-                self.actual_model=self.model_id or effective.get('model')
                 servers=effective.get('mcp_servers') or {}
                 params['config']['mcp_servers']={name:{'enabled':False} for name in servers}
                 params['config']['features']={'apps':False,'js_repl':False,'multi_agent':False,'memories':False,'memory_tool':False}
@@ -334,8 +333,10 @@ class CodexAdapter:
             # SDK 0.160.1's typed response drops experimental profile provenance.
             # Use its public request API with an extra-preserving response model.
             observed=response.model_dump(mode='json',by_alias=True)
-            self.actual_model=observed.get('model') or self.actual_model
-            self.selected_ai.update(request_model=self.model_id or self.actual_model,observed_model=self.actual_model,reasoning_effort=self.reasoning_effort)
+            self.actual_model=observed.get('model') or None
+            self.selected_ai.update(observed_model=self.actual_model,
+                                    observed_model_source='SDK_THREAD_RESPONSE' if self.actual_model else None,
+                                    reasoning_effort=self.reasoning_effort)
             actual_cwd = observed['cwd']
             if Path(actual_cwd).resolve() != self.workspace:
                 raise CodexUnavailable('Codex 返回的工作目录不匹配，任务已拒绝')
@@ -364,7 +365,8 @@ class CodexAdapter:
             if output_schema: turn_params['outputSchema'] = output_schema
             if self.model_id:turn_params['model']=self.model_id
             if self.reasoning_effort:turn_params['effort']=self.reasoning_effort
-            self.selected_ai['effective_parameters']={k:turn_params[k] for k in ['model','effort'] if k in turn_params}
+            self.selected_ai.update(request_model=turn_params.get('model'),
+                                    effective_parameters={k:turn_params[k] for k in ['model','effort'] if k in turn_params})
             emit('ai_request','本轮模型与参数已固定',self.selected_ai)
             turn = self._step('turn_start', '启动模型回合', emit, lambda: client.turn_start(self.thread_id, prompt, turn_params))
             self.turn_id = turn.turn.id

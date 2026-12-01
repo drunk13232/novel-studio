@@ -145,9 +145,17 @@ def schemas():
     definitions['location']['properties']['travel_minutes'] = {'type': 'object', 'additionalProperties': {'type': 'number', 'minimum': 0}}
     for key in ['check']:
         definitions['rule']['properties'][key] = {'enum': [None, 'injury', 'knowledge', 'alive', 'time', 'location', 'age', 'item', 'ability', 'sequence', 'manual']}
-    definitions['ledger'] = obj({'last_commit': {'type': ['string', 'null']}, 'entries': array(obj({
+    publication = obj({key: {'type': 'string'} for key in
+                       ('chapter_id', 'version_id', 'source_path', 'final_sha256', 'base_sha256')})
+    ledger_entry = {
         'chapter': {'type': 'integer', 'minimum': 1}, 'body_sha256': {'type': 'string'},
-        'proposal_id': {'type': 'string'}, 'proposal_sha256': {'type': 'string'}, 'committed_at': {'type': 'string'}, 'revision': {'type': 'integer'}}))})
+        'proposal_id': {'type': 'string'}, 'proposal_sha256': {'type': 'string'},
+        'committed_at': {'type': 'string'}, 'revision': {'type': 'integer'}}
+    edition = obj({'id': {'type': 'string'}, 'sha256': {'type': 'string'},
+                   'action': {'enum': ['ACTIVATED', 'REVERTED']}})
+    definitions['ledger'] = obj({'last_commit': {'type': ['string', 'null']},
+                                 'entries': array(obj({**ledger_entry, 'publication': publication}, required=list(ledger_entry))),
+                                 'editions': array(edition)}, required=['last_commit', 'entries'])
     definitions['timeline'] = obj({'events': array(ref('event'))})
     for filename, field, row in [('relationships', 'relationships', 'relationship'), ('knowledge-state', 'facts', 'fact'),
                                   ('foreshadowing', 'foreshadowing', 'foreshadow'), ('plot-threads', 'threads', 'thread'),

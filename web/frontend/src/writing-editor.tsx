@@ -1,14 +1,21 @@
 import React,{memo,useEffect,useMemo,useRef} from 'react';
 import {t,useUiTranslation} from './i18n';
 import CodeMirror from '@uiw/react-codemirror';
-import {EditorView,keymap,ViewPlugin,type ViewUpdate} from '@codemirror/view';
-import {EditorState,Compartment} from '@codemirror/state';
+import {EditorView,keymap,ViewPlugin,Decoration,type DecorationSet,type ViewUpdate} from '@codemirror/view';
+import {EditorState,Compartment,StateEffect,StateField} from '@codemirror/state';
 import {openSearchPanel} from '@codemirror/search';
 import {indentWithTab,undo,redo,historyField} from '@codemirror/commands';
 import {TypingAudio,notifyEditorActivity,type ActivityScope} from './focus-runtime';
 // CodeMirror owns Undo/Redo. Keep at most eight small document states in this process.
 const editorStates=new Map<string,{json:any;top:number;size:number}>();
 function retainEditor(key:string,view:EditorView){if(view.state.doc.length>120000)return;const json=view.state.toJSON({history:historyField}),size=JSON.stringify(json).length;if(size>500000)return;editorStates.delete(key);editorStates.set(key,{json,top:view.scrollDOM.scrollTop,size});while(editorStates.size>8||Array.from(editorStates.values()).reduce((n,v)=>n+v.size,0)>1500000)editorStates.delete(editorStates.keys().next().value!);}
+const reviewMark=StateEffect.define<{from:number;to:number}|null>();
+const reviewMarks=StateField.define<DecorationSet>({
+ create:()=>Decoration.none,
+ update(value,tr){let next=tr.docChanged||tr.selection?Decoration.none:value;for(const e of tr.effects)if(e.is(reviewMark))next=e.value&&e.value.to>e.value.from?Decoration.set([Decoration.mark({class:'cm-revision-return'}).range(e.value.from,e.value.to)]):Decoration.none;return next;},
+ provide:f=>EditorView.decorations.from(f)
+});
+export type RevisionLocate=(from:number,to:number,expectedBody?:string)=>boolean;
 export type EditorPosition={anchor:number;head:number;top:number;revision?:string};
 /** A stable compartment changes presentation without replacing the editor/history. */
 const typewriterTheme=EditorView.theme({'.cm-content':{paddingTop:'var(--novel-typewriter-pad,4px)',paddingBottom:'var(--novel-typewriter-pad,4px)'}});
@@ -19,10 +26,11 @@ const typewriterPadding=ViewPlugin.fromClass(class {
  destroy(){this.view.dom.style.removeProperty('--novel-typewriter-pad');}
 });
 export function userTyped(update:Pick<ViewUpdate,'docChanged'|'transactions'>){return update.docChanged&&update.transactions.some(transaction=>transaction.isUserEvent('input')||transaction.isUserEvent('delete'));}
-function WritingEditor({documentKey='',value,editable,theme,onChange,onSave,onSelection,onComposition,onReady,onLocate,initialPosition,onPosition,onRestore,typewriter=false,typingSound=false,typingVolume=0.25,onActivity,activityScope}:{documentKey?:string;value:string;editable:boolean;theme:'light'|'dark';onChange:(s:string)=>void;onSave:()=>void;onSelection:(s:{text:string;from:number;to:number;userInitiated?:boolean})=>void;onComposition:(v:boolean)=>void;onReady:(search:()=>void)=>void;onLocate?:(locate:(from:number,to:number)=>void)=>void;initialPosition?:EditorPosition;onPosition?:(position:EditorPosition)=>void;onRestore?:(restore:()=>void)=>void;typewriter?:boolean;typingSound?:boolean;typingVolume?:number;onActivity?:(scope?:ActivityScope)=>void;activityScope?:ActivityScope;}){
+function WritingEditor({documentKey='',value,editable,theme,onChange,onSave,onSelection,onComposition,onReady,onLocate,initialPosition,onPosition,onRestore,typewriter=false,typingSound=false,typingVolume=0.25,onActivity,activityScope}:{documentKey?:string;value:string;editable:boolean;theme:'light'|'dark';onChange:(s:string)=>void;onSave:()=>void;onSelection:(s:{text:string;from:number;to:number;userInitiated?:boolean})=>void;onComposition:(v:boolean)=>void;onReady:(search:()=>void)=>void;onLocate?:(locate:RevisionLocate)=>void;initialPosition?:EditorPosition;onPosition?:(position:EditorPosition)=>void;onRestore?:(restore:()=>void)=>void;typewriter?:boolean;typingSound?:boolean;typingVolume?:number;onActivity?:(scope?:ActivityScope)=>void;activityScope?:ActivityScope;}){
  const {i18n,ready}=useUiTranslation('editor');
  const editorRef=useRef<EditorView|null>(null);
  const attributes=useMemo(()=>new Compartment(),[]),typewriterCompartment=useMemo(()=>new Compartment(),[]);
+ const clearMark=useRef<number|undefined>(undefined);
  const typingFrame=useRef<number|null>(null),compositionEdited=useRef(false);
  const audio=useRef<TypingAudio|null>(null);
  const restoring=useRef(false);
@@ -31,7 +39,7 @@ function WritingEditor({documentKey='',value,editable,theme,onChange,onSave,onSe
  useEffect(()=>{editorRef.current?.dispatch({effects:typewriterCompartment.reconfigure(typewriter?[typewriterTheme,typewriterPadding]:[])});},[typewriter,typewriterCompartment]);
  useEffect(()=>{audio.current?.configure(typingSound,typingVolume);},[typingSound,typingVolume]);
  const cached=useMemo(()=>{const entry=editorStates.get(documentKey);return entry?.json.doc===value?entry:undefined;},[documentKey]);
- useEffect(()=>()=>{if(documentKey&&editorRef.current)retainEditor(documentKey,editorRef.current);if(typingFrame.current!==null)cancelAnimationFrame(typingFrame.current);audio.current?.dispose();audio.current=null;},[documentKey]);
+ useEffect(()=>()=>{window.clearTimeout(clearMark.current);if(documentKey&&editorRef.current)retainEditor(documentKey,editorRef.current);if(typingFrame.current!==null)cancelAnimationFrame(typingFrame.current);audio.current?.dispose();audio.current=null;},[documentKey]);
  const presentTyping=(view:EditorView)=>{
   if(typingFrame.current!==null)return;
   typingFrame.current=requestAnimationFrame(()=>{
@@ -42,7 +50,7 @@ function WritingEditor({documentKey='',value,editable,theme,onChange,onSave,onSe
    if(options.typingSound){if(!audio.current)audio.current=new TypingAudio(import.meta.env.BASE_URL+'sounds/typewriter-soft.wav');audio.current.configure(options.typingSound,options.typingVolume);audio.current.play();}
   });
  };
- const extensions=useMemo(()=>[EditorView.lineWrapping,EditorState.lineSeparator.of('\n'),keymap.of([
+ const extensions=useMemo(()=>[reviewMarks,EditorView.lineWrapping,EditorState.lineSeparator.of('\n'),keymap.of([
   {key:'Mod-s',run:view=>{if(!view.composing)callbacks.current.onSave();return true;}},{key:'Mod-z',run:undo},{key:'Mod-y',run:redo},{key:'Mod-Shift-z',run:redo},{key:'Mod-f',run:openSearchPanel},{key:'Mod-h',run:openSearchPanel},indentWithTab]),
   attributes.of(EditorView.contentAttributes.of({'aria-label':t('editor:manuscript'),spellcheck:'false',dir:'auto'})),
   typewriterCompartment.of(typewriter?[typewriterTheme,typewriterPadding]:[]),
@@ -55,6 +63,6 @@ function WritingEditor({documentKey='',value,editable,theme,onChange,onSave,onSe
     else if(callbacks.current.typewriter||callbacks.current.typingSound)presentTyping(update.view);
    }
   })],[]);
- return <CodeMirror initialState={cached?{json:cached.json,fields:{history:historyField}}:undefined} value={value} height="100%" editable={editable} theme={theme} extensions={extensions} onChange={onChange} onCreateEditor={view=>{editorRef.current=view;callbacks.current.onReady(()=>openSearchPanel(view));const restore=()=>{const position=cached?{anchor:view.state.selection.main.anchor,head:view.state.selection.main.head,top:initialPosition?.top??cached.top}:initialPosition;if(!position)return;restoring.current=true;const clamp=(number:number)=>Math.min(view.state.doc.length,Math.max(0,number));view.dispatch({selection:{anchor:clamp(position.anchor),head:clamp(position.head)}});requestAnimationFrame(()=>{if(editorRef.current===view&&view.dom.isConnected)view.scrollDOM.scrollTop=position.top;restoring.current=false;});};onRestore?.(restore);restore();onLocate?.((from,to)=>{const clamp=(number:number)=>Math.min(view.state.doc.length,Math.max(0,number));view.dispatch({selection:{anchor:clamp(from),head:clamp(to)},effects:EditorView.scrollIntoView(clamp(from),{y:'center'})});view.focus();});}} basicSetup={{lineNumbers:false,foldGutter:false,highlightActiveLine:false,highlightActiveLineGutter:false,autocompletion:false,closeBrackets:false,bracketMatching:false,highlightSelectionMatches:false}}/>;
+ return <CodeMirror initialState={cached?{json:cached.json,fields:{history:historyField}}:undefined} value={value} height="100%" editable={editable} theme={theme} extensions={extensions} onChange={onChange} onCreateEditor={view=>{editorRef.current=view;callbacks.current.onReady(()=>openSearchPanel(view));const restore=()=>{const position=cached?{anchor:view.state.selection.main.anchor,head:view.state.selection.main.head,top:initialPosition?.top??cached.top}:initialPosition;if(!position)return;restoring.current=true;const clamp=(number:number)=>Math.min(view.state.doc.length,Math.max(0,number));view.dispatch({selection:{anchor:clamp(position.anchor),head:clamp(position.head)}});requestAnimationFrame(()=>{if(editorRef.current===view&&view.dom.isConnected)view.scrollDOM.scrollTop=position.top;restoring.current=false;});};onRestore?.(restore);restore();onLocate?.((from,to,expectedBody)=>{if(!view.dom.isConnected||view.composing||expectedBody!==undefined&&view.state.doc.toString()!==expectedBody)return false;const clamp=(number:number)=>Math.min(view.state.doc.length,Math.max(0,number));view.dispatch({selection:{anchor:clamp(expectedBody!==undefined?to:from),head:clamp(to)},effects:[EditorView.scrollIntoView(clamp(from),{y:'center'}),reviewMark.of(expectedBody!==undefined?{from:clamp(from),to:clamp(to)}:null)]});view.focus();window.clearTimeout(clearMark.current);if(expectedBody!==undefined)clearMark.current=window.setTimeout(()=>{if(view.dom.isConnected)view.dispatch({effects:reviewMark.of(null)});},2500);return true;});}} basicSetup={{lineNumbers:false,foldGutter:false,highlightActiveLine:false,highlightActiveLineGutter:false,autocompletion:false,closeBrackets:false,bracketMatching:false,highlightSelectionMatches:false}}/>;
 }
 export default memo(WritingEditor);

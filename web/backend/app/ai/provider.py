@@ -154,10 +154,13 @@ class LLMProviderAdapter:
                 self.stream.close()
                 if not self.cancelled.is_set() and not stream_finished:raise ConsoleError('流式连接提前结束，未收到完整结束状态，请手动检查',502)
             elif m.protocol=='responses':
+                if response.status not in {'completed','incomplete'}:raise ConsoleError('服务未返回已完成状态，本次结果未采纳',502)
                 append(response.output_text);usage=response.usage;truncated=response.status=='incomplete'
-                if response.status=='failed':raise ConsoleError('服务返回失败状态',502)
             else:
-                append(response.choices[0].message.content or '');usage=response.usage;truncated=response.choices[0].finish_reason=='length'
+                choice=response.choices[0]
+                if choice.message.refusal or choice.finish_reason not in {'stop','length'}:
+                    raise ConsoleError('服务拒绝或未返回完整文本，结果未采纳',502)
+                append(choice.message.content or '');usage=response.usage;truncated=choice.finish_reason=='length'
             if self.cancelled.is_set():status='interrupted'
             elif truncated:raise ConsoleError('内容被截断；请提高已支持的输出上限或缩小任务。未自动采纳结果。',422)
             elif not output.strip():raise ConsoleError('服务没有返回有效文本',502)

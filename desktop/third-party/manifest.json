@@ -2963,6 +2963,11 @@
     "license": "MIT"
   },
   {
+    "name": "ruff",
+    "version": "0.17.5",
+    "license": "MIT"
+  },
+  {
     "name": "setuptools",
     "version": "84.0.0",
     "license": "MIT"

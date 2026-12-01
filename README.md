@@ -1,4 +1,21 @@
-# Novel Studio · 2.25.2 Data Organization Usability Preview
+# Novel Studio · 2.25.11 Long-form Creative Loop Preview
+
+两卷可以分别保留自己的第 1 章。正文、场景与引用按稳定章 ID 定位。通过语义定稿、Memory、验证和作者确认的正文会进入正式书稿。早章修订可以先预览后续影响，再重放 State，并保留修订前后的书稿供 TXT 和 DOCX 导出。
+
+两卷六章的确定性和真实 Codex 流程、Windows 隔离安装及重启已经实测。中文输入法、系统 DPI 和百万字规模仍待实测。见[使用说明](docs/authoring-guide.md)和[版本记录](CHANGELOG.md)。
+
+## 2.25.10 Desktop Layout Preview
+
+本地 Windows 预览版。小窗口写作时，低频操作收进工具栏菜单，参考区可移到正文下方，编辑器保留未保存的文字和撤销历史。从书架或工作台打开词间，可查写作资料、收藏文章和记录练习，关闭后返回原来的页面。
+
+词间的内容来自引擎同级的 `novel-knowledge/index.html`，阅读记录保存在当前桌面工作区。打包版已用演示作品验证打开书架、恢复书稿、进入词间和返回正文。中文输入法、Windows 系统 DPI 和长时间写作体验仍待人工验收。见[词间使用说明](docs/writing-knowledge/README.md)和[版本记录](CHANGELOG.md)。
+
+## 2.25.6 Workspace Freedom Preview
+
+**本地 Preview / PARTIAL。** 本轮聚焦界面自由度：章节导航左右换位、参考区上下分栏、控制台左右停靠与浮层、可排序的常用入口，以及每部作品多套命名布局。沿用已有编辑器、受控操作和项目偏好。见 [布局与快捷入口](docs/experience-optimization/WORKSPACE-FREEDOM.md)。本轮未公开发布；原生点击、输入法与系统 DPI 不以浏览器检查代替。
+
+## 2.25.2 Data Organization Usability Preview
+
 
 **Preview / PARTIAL。** 本次更新资料整理功能与操作界面：集中保存和预览、按分类/资料逐项编辑、历史独立滚动、来源选择提示与按需 AI 设置。沿用既有确认和待审流程。见 [使用说明](docs/data-organization/README.md)。Windows 安装程序和便携包请见 [Releases](https://github.com/drunk13232/novel-studio/releases)。原生输入法、DPI 与第三方 AI 仍按实际验证边界标注。
 
@@ -10,7 +27,7 @@
 
 本地开发版 **Preview**：新增“世界设定 → AI 世界创作工作台 → 资料整理”。可让所选 AI 设计分类与字段，手动编辑数值表，预览后保存待审资料；对比表实时读取原字段。不会自动修改正文、Canon、State 或正式人物。使用方法、数据格式与验证边界见 [AI 资料整理](docs/data-organization/README.md)。本轮没有公开发布 2.25.0。
 
-## 上一个公开版本：2.24.31
+## 历史公开版本记录：2.24.31
 
 当前公开更新将 2.24.29–2.24.31 合并交付为 **Preview / PARTIAL**。下载请见 [2.24.31 Preview](https://github.com/drunk13232/novel-studio/releases/tag/v2.24.31-preview)。下方各版说明保留最初本地交付时的验证边界；本次发布不代表新增远端 AI、中文输入法或 DPI 验收。
 

@@ -24,6 +24,7 @@
   "expandSelectedChaptersFragment": "Expand the selected",
   "chapterCountUnit": "chapters",
   "addChapter": "+ Add chapter",
+  "insertBeforeChapter": "Insert before selected chapter",
   "checkChapterDensityAndPacing": "Check chapter density / pacing",
   "skeletonExpansionPlanningLimitNotice": "Accept the Skeleton first, then usually expand 5–10 chapters at a time; small fixtures and the final batch may contain fewer than 5. The maximum status here is PLANNED.",
   "planningStatisticsAuthorJudgment": "Planning statistics · For the author's judgment",

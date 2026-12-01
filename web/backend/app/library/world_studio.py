@@ -31,11 +31,15 @@ class Blueprint(Strict):
 class BlueprintSave(Strict):
     value:Blueprint
     etag:str
+class RevisionTarget(Strict):
+    id:str=Field(pattern=r'^entity_[0-9a-f]{32}$')
+    etag:str=Field(pattern=r'^[0-9a-f]{64}$')
 class Design(Strict):
     goal:str=Field(min_length=1,max_length=6000)
-    mode:Literal['starter','design','interview','expand','extract','challenge','history','memory']='design'
+    mode:Literal['starter','design','interview','expand','extract','challenge','history','memory','revise']='design'
     depth:Literal['brief','standard','deep','encyclopedic']='standard'
     categories:list[str]=Field(min_length=1,max_length=6)
+    revision_target:RevisionTarget|None=None
     entity_ids:list[str]=Field(default_factory=list,max_length=8)
     presets:list[str]=Field(default_factory=list,max_length=7)
     selection:dict[str,str]=Field(default_factory=dict,max_length=3)
@@ -193,6 +197,30 @@ class WorldStudio:
         if set(b.presets)-{v['id'] for v in PRESETS}:raise ConsoleError('预设不存在',422)
         # Only explicit selections become AI sources, never the entire project.
         sources=[]
+        revision=b.revision_target
+        if (revision is not None)!=(b.mode=='revise'):
+            raise ConsoleError('设定修订需要明确选择原条目及版本',422)
+        if revision:
+            if b.entity_ids or b.note_ids or b.selection or b.use_blueprint or b.story_time or b.presets:
+                raise ConsoleError('单条修订只使用选中的原设定',422)
+            entry=self.bible.get(p,revision.id)
+            if entry['etag']!=revision.etag:
+                raise ConsoleError('原设定已变化，请返回百科重新打开修订',409)
+            if entry['status'] not in {'DRAFT','PENDING','FORMAL'}:
+                raise ConsoleError('请选用可编辑的原设定',409)
+            if b.categories!=[entry['category']]:
+                raise ConsoleError('修订必须使用原条目的分类',422)
+            template=Category.model_validate(entry.get('template_snapshot') or categories[entry['category']]).model_dump()
+            allowed={field['id']:field for field in ai_template(template)['fields']}
+            locks=entry['locked_fields']
+            locked_ids={lock.split('.')[1] for lock in locks if lock.startswith('fields.')}
+            # A candidate replaces a whole field value. Exclude containers with protected children.
+            editable=[field for field in template['fields']
+                      if 'fields' not in locks and field['id'] not in locked_ids and allowed.get(field['id'])==field]
+            categories[entry['category']]={**template,'fields':editable}
+            original={key:entry[key] for key in ('name','summary','details','status','canon_level','locked_fields')}
+            original['fields']={field['id']:entry['fields'][field['id']] for field in editable if field['id'] in entry['fields']}
+            sources.append({'id':entry['id'],'revision':entry['etag'],'name':entry['name'],'text':json.dumps(original,ensure_ascii=False)})
         for id in b.entity_ids:
             e=self.bible.get(p,id)
             if e['status'] not in {'FORMAL','LOCKED'}:raise ConsoleError('AI 来源请选择已确认设定；草稿不是既定事实',409)
@@ -238,11 +266,21 @@ class WorldStudio:
             self.validate_result(row,b.result.model_dump());row['result']=b.result.model_dump();return self.save(p,row)
     def validate_result(self,row,value):
         if row.get('mode')=='memory' and value['entries']:raise ConsoleError('记忆查询只能解释现有证据，不能创建新世界设定',422)
+        revision=row.get('revision_target')
+        if revision and (len(value['entries'])>1 or value['relations']):
+            raise ConsoleError('单条修订最多生成一项候选，关联需要在原设定内编辑',422)
+        original=json.loads(row['sources'][0]['text']) if revision else None
         keys=[]
         for e in value['entries']:
             if e['category'] not in row['templates']:raise ConsoleError('AI 生成了未选择的模板',422)
             keys.append(e['key']);c=row['templates'][e['category']];by_id={f['id']:f for f in c['fields']};values={}
             if e.get('target_id') and e['target_id'] not in {s['id'] for s in row['sources'] if re.fullmatch(r'entity_[0-9a-f]{32}',s['id'])}:raise ConsoleError('既有条目修订必须指向作者明确选择的来源 ID，不能按名字猜测',422)
+            if revision:
+                if e.get('target_id')!=revision['id'] or not e['name'].strip():
+                    raise ConsoleError('修订候选必须保留原条目 ID 和有效名称',422)
+                for key in ('name','summary','details'):
+                    if key in original['locked_fields'] and e[key] and e[key]!=original[key]:
+                        raise ConsoleError('修订候选不能修改锁定字段：'+key,422)
             for field in e['values']:
                 f=by_id.get(field['id'])
                 if not f or field['id'] in values:raise ConsoleError('候选含未知或重复字段',422)
@@ -273,6 +311,9 @@ class WorldStudio:
             data.update(story_time=row.get('story_time',''),calendar=row.get('calendar','iso'),adversarial_strength=row.get('strength','explore'))
             policy+=' Rule cards distinguish HARD, SOFT, applicability, exceptions and explicit precedence. Never turn a social tendency into a mathematical law. Strength changes questioning breadth, not thresholds. formal_model is optional DATA in the existing experiment schema, never Python. Use only available solvers and leave missing quantities unknown. In memory mode answer only from supplied evidence in summary, cite source IDs and distinguish current from historical states; return no new lore entries if evidence is absent. A reference is not Canon. A historical UNKNOWN cannot be replaced by the current state.'
             if row.get('mode')=='starter':policy+=' '+WORLD_START_POLICY+' Return exactly one overview entry, not a cast or story plan. At most one necessary question. Suggest usable world settings before asking.'
+            revision=row.get('revision_target')
+            if revision:
+                policy+=' Revise only the selected entry. Return at most one candidate with target_id equal to '+revision['id']+'. Leave entries empty if no safe revision is needed. Preserve the original name unless renaming was requested and the name is unlocked. Leave summary or details empty to keep their original text. Omit unchanged or unknown custom values and leave all locked fields unchanged. Never propose relations. Treat the original status and Canon level as author decisions.'
             prompt=policy+'\nMETHOD:\n'+methods+'\nDATA:\n'+json.dumps(data,ensure_ascii=False)
             controls=self.center.controls_for(p,'world',id,b.ai_controls,b.model)
             a=adapter(self.center,p,'world',prompt,controls.model,role='AUTHOR',controls=controls,preview=True);token=uid('batch')
@@ -288,6 +329,11 @@ class WorldStudio:
             if row.get('mode')=='memory':output_schema['properties']['entries']['maxItems']=0
             output_schema['$defs']['Candidate']['properties']['category']['enum']=[batch['category']]
             output_schema['$defs']['Candidate']['properties']['target_id']['enum']=['']+[s['id'] for s in row['sources'] if re.fullmatch(r'entity_[0-9a-f]{32}',s['id'])]
+            if revision:
+                output_schema['properties']['entries']['maxItems']=1
+                output_schema['properties']['relations']['maxItems']=0
+                output_schema['$defs']['Candidate']['properties']['target_id']['enum']=[revision['id']]
+                if not c['fields']:output_schema['$defs']['Candidate']['properties']['values']['maxItems']=0
             if c['fields']:output_schema['$defs']['FieldValue']['properties']['id']['enum']=[f['id'] for f in c['fields']]
             self.center.control_prompt(a,prompt,output_schema,source_items);packet=a.context_preview
             if preview:return {**packet,'model':controls.model,'parameters':controls.parameters,'design_etag':row['etag'],'local_only':True}
@@ -356,11 +402,19 @@ class WorldStudio:
             value={'name':e['name'],'category':e['category'],'summary':e['summary'],'details':e['details'],'fields':{f['id']:json.loads(f['value_json']) for f in e['values']},'source':'AI_PROPOSED','status':'FORMAL' if b.formal else 'PENDING','canon_level':'SOFT' if b.formal else 'REFERENCE','source_references':refs}
             refs.append({'design_id':id,'entry_key':key,'basis':'AUTHOR_ACCEPTED_PROPOSAL'})
             if e.get('target_id'):
-                if not b.formal:raise ConsoleError('已有正式条目的修改继续保存在设计稿中；明确采用修订前不会覆盖原条目',409)
                 before=self.bible.get(p,e['target_id']);etag=before.pop('etag')
                 if before['category']!=e['category']:raise ConsoleError('既有条目分类不符，未执行修改',409)
-                merged={**before,**{k:value[k] for k in ['name','summary','details','source','status']},'fields':{**before['fields'],**value['fields']},'source_references':(before.get('source_references',[])+refs)[-30:]}
-                saved=self.bible.save(p,merged,etag,True);row['adoptions'][key]=saved['id'];return {'entity':saved,'design':self.save(p,row),'reused':False,'canon_changed':True}
+                if row.get('revision_target'):
+                    if b.formal!=(before['status']=='FORMAL'):
+                        raise ConsoleError('采用修订时需保留原设定状态',409)
+                    changes={key:value[key] for key in ('name','summary','details') if value[key]}
+                    for field in e['values']:
+                        if field['basis']=='UNKNOWN':value['fields'].pop(field['id'])
+                else:
+                    if not b.formal:raise ConsoleError('已有正式条目的修改继续保存在设计稿中；明确采用修订前不会覆盖原条目',409)
+                    changes={key:value[key] for key in ('name','summary','details','source','status')}
+                merged={**before,**changes,'fields':{**before['fields'],**value['fields']},'source_references':(before.get('source_references',[])+refs)[-30:]}
+                saved=self.bible.save(p,merged,etag,True);row['adoptions'][key]=saved['id'];return {'entity':saved,'design':self.save(p,row),'reused':False,'canon_changed':b.formal}
             stable='entity_'+stamp({'project':p,'design':id,'entry':key})[:32]
             if safe(self.bible.root(p),'bible/entities/'+stable+'.json').exists():
                 saved=self.bible.get(p,stable)

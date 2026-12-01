@@ -1,0 +1,171 @@
+.studio .studio-dialog.state-review-dialog {
+  box-sizing: border-box;
+  width: min(1040px, calc(100dvw / var(--ui-scale, 1) - 24px));
+  max-height: calc(100dvh / var(--ui-scale, 1) - 28px);
+  min-width: 0;
+  padding: clamp(16px, 2.4vw, 26px);
+  display: block;
+  overflow: auto;
+  scroll-padding-block: 16px;
+}
+.state-review-dialog .dialog-heading { margin-block-end: 14px; }
+.state-workflow {
+  display: grid;
+  gap: 14px;
+  color: var(--ink);
+  font-size: .9rem;
+  line-height: 1.6;
+}
+.state-workflow :is(h3, h4, p, dl) { margin: 0; }
+.state-workflow h3 { font-size: 1.22rem; line-height: 1.35; }
+.state-workflow h4 { font-size: 1rem; line-height: 1.4; }
+.studio .state-workflow p { font-size: .86rem; line-height: 1.65; overflow-wrap: anywhere; }
+.state-workflow :is(button, summary) { cursor: pointer; }
+.state-workflow button { min-height: 36px; }
+.state-workflow button:disabled { cursor: default; }
+.state-workflow :is(button, summary, input, select, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.state-overview, .state-phase-heading, .state-reviewed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.state-overview {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--wash);
+  padding: 12px 15px;
+}
+.state-overview p, .state-note, .state-phase-heading p { color: var(--muted); }
+.state-steps {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  padding: 0;
+  margin: 0;
+}
+.state-steps li {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: .55rem .65rem;
+  color: var(--muted);
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  font-size: .8rem;
+}
+.state-steps svg, .state-reviewed svg { flex: none; }
+.state-steps li[aria-current='step'] { background: var(--wash); color: var(--accent); border-color: var(--accent); font-weight: 650; }
+.state-steps li[data-done='true'] { color: var(--ink); }
+.studio .state-review-dialog .state-workflow label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  margin: 0;
+  font-size: .84rem;
+  line-height: 1.45;
+}
+.studio .state-review-dialog .state-workflow :is(select, input:not([type='checkbox']), textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  font-size: .88rem;
+}
+.studio .state-review-dialog textarea { resize: vertical; min-height: 64px; }
+.state-report-chooser, .state-phase, .state-focus-card, .state-history, .state-task {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 13px 15px;
+}
+.state-phase, .state-focus-card { display: grid; gap: 12px; }
+.history-impact, .history-state-changes { display: grid; gap: 8px; }
+.history-impact details {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 11px;
+  overflow-wrap: anywhere;
+}
+.history-revision blockquote {
+  margin: 4px 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--line);
+}
+.history-revision :is(ul, dl) { margin-block: 6px; }
+.history-state-changes dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.state-focus-card { background: var(--wash); }
+.state-focus-card > button, .state-confirm > button { justify-self: start; }
+.state-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.state-controls button, .state-focus-card > button { display: inline-flex; align-items: center; gap: 6px; }
+.state-controls button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); background: var(--wash); }
+.state-observation-nav { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.state-observation-nav > label { flex: 1 1 250px; }
+.state-observation { display: grid; gap: 10px; min-width: 0; border: 1px solid var(--line); border-radius: 11px; padding: 12px; }
+.studio .state-review-dialog .state-observation > header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.studio .state-workflow .state-observation-text { font-size: .94rem; white-space: pre-wrap; }
+.state-observation-details > summary { color: var(--muted); }
+.state-observation-details[open] > :not(summary) { margin-block-start: 9px; }
+.state-status {
+  padding: .18rem .52rem;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  color: var(--muted);
+  font-size: .76rem;
+  overflow-wrap: anywhere;
+}
+.state-workflow blockquote {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: .6rem .8rem;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--wash);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.state-workflow blockquote cite { font-size: .76rem; font-style: normal; color: var(--muted); }
+.state-workflow blockquote button { justify-self: start; min-height: 28px; padding: .22rem .5rem; font-size: .78rem; }
+.state-fields, .state-diff-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.state-fields > :only-child { grid-column: 1 / -1; }
+.state-reviewed { justify-content: start; padding: .45rem .7rem; border-radius: 9px; background: var(--wash); }
+.state-reviewed button { margin-inline-start: auto; }
+.state-confirm { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-block-start: 12px; }
+.studio .state-review-dialog .state-confirm label { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; }
+.studio .state-review-dialog .state-confirm input { width: auto; flex: none; margin-block-start: 4px; }
+.state-changes { display: grid; gap: 9px; min-width: 0; }
+.state-changes > details { border: 1px solid var(--line); padding: 8px 11px; border-radius: 8px; }
+.state-changes > details[open] > summary { margin-block-end: 8px; }
+.state-workflow code, .state-workflow pre { overflow-wrap: anywhere; word-break: break-word; }
+.state-workflow summary code { font-size: .78rem; margin-inline-start: .35rem; }
+.state-diff-values strong { font-size: .79rem; }
+.state-diff-values pre {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  margin-block: .25rem 0;
+  padding: 8px;
+  white-space: pre-wrap;
+  line-height: 1.5;
+  font-size: .78rem;
+  max-height: 260px;
+  overflow: auto;
+}
+.state-history .state-fields, .state-history .state-controls { margin-block-start: 9px; }
+.state-task { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .state-steps, .state-diff-values, .state-fields { grid-template-columns: 1fr 1fr; }
+  .state-diff-values { grid-template-columns: 1fr; }
+}
+

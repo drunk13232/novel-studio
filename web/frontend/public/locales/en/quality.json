@@ -55,5 +55,11 @@
   "state_ignore": "Ignored",
   "state_reject": "Rejected",
   "state_accept": "Accepted",
-  "handlingHistory": "Handling history"
+  "handlingHistory": "Handling history",
+  "chooseWork": "Choose a manuscript to review",
+  "do_proofread": "Proofread this chapter",
+  "do_chapter_logic": "Check chapter logic",
+  "otherTools": "More review tools",
+  "resumeReview": "Resume the last review of this chapter",
+  "pendingFirst": "Go to pending feedback"
 }

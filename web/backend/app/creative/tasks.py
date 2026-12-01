@@ -13,21 +13,15 @@ Unknown facts remain unknown. Findings and simulations are not Canon.
 """
 
 def adapter(center,project,group,prompt,model=None,role='WRITER',parameters=None,controls=None,preview=False):
-    selected=center.adapter(project,group,prompt,model,parameters,role=role,controls=controls,preview=preview)
-    if selected:
-        selected.bound_ai_selection=True
-        return selected
-    engine=center.registry.engine
-    capsule=safe(center.root,'creative-runs/'+project+'/'+uuid.uuid4().hex)
-    capsule.mkdir(parents=True);(capsule/'AGENTS.md').write_text(POLICY,encoding='utf8')
-    overrides=controls.model_dump(exclude_unset=True) if hasattr(controls,'model_dump') else controls or {}
-    if parameters:
-        from app.ai.controls import merge
-        overrides=merge(overrides,{'parameters':parameters.model_dump(exclude_unset=True)})
-    result=CodexAdapter(capsule,engine,role=role,capsule=True)
-    center.configure_codex(result,project,group,overrides,model)
-    result.bound_ai_selection=True
-    return result
+    def codex_capsule():
+        capsule=safe(center.root,'creative-runs/'+project+'/'+uuid.uuid4().hex)
+        capsule.mkdir(parents=True)
+        (capsule/'AGENTS.md').write_text(POLICY,encoding='utf8')
+        return CodexAdapter(capsule,center.registry.engine,role=role,capsule=True)
+    selected=center.adapter(project,group,prompt,model,parameters,role=role,controls=controls,
+                            preview=preview,codex_factory=codex_capsule)
+    selected.bound_ai_selection=True
+    return selected
 
 def metadata(a):
     value=dict(getattr(a,'metadata',None) or getattr(a,'selected_ai',{}))

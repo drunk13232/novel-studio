@@ -1,5 +1,65 @@
 # Changelog / 更新记录
 
+## 2.25.11 — Long-form Creative Loop Preview (2026-12-01)
+
+- Keep chapter, manuscript, scene and anchor identities stable when volumes share display numbers or chapters move.
+- Bind approved manuscript revisions and model receipts to formal State. Scope semantic review to its complete saved chapter and consumed inputs.
+- Preview and replay historical changes before author approval, recover interrupted State writes, and export current, trial and archived book editions.
+- Verify six chapters across two volumes with deterministic and real Codex runs, and exercise a clean Windows installation and restart.
+
+## 2.25.10 — Desktop Layout Preview (2026-11-17, local)
+
+- Group less-used commands in keyboard-accessible toolbar menus and adapt the bookshelf, writing desk and reference panels to smaller windows.
+- At the tested 820 × 460 CSS-pixel viewport, the writing toolbar height fell from 124 to 43 pixels and the integrated knowledge reader grew from 148 to 340 pixels in height.
+
+## 2.25.9 — Cijian Writing Knowledge Preview (2026-11-17, local)
+
+- Open the existing Cijian library from the bookshelf or writing desk. Refresh the reader to load the latest locally built edition.
+- Save bookmarks, reading status and exercise notes in the desktop workspace. Importing older browser records preserves existing notes when entries conflict. See the [Cijian guide](docs/writing-knowledge/README.md).
+
+## 2.25.8 — Conversation Models Preview (2026-11-12, local)
+
+- Choose the next message model directly beside the conversation input, grouped by provider.
+- Add multiple model IDs or select models from the provider catalog while sharing the same saved API key.
+- Preserve existing model settings, current generation snapshots, discussion history and unsent input; clear incompatible model parameters on switching.
+- Refresh available choices after provider changes and block removed models without silently falling back.
+- Fix an existing assistant authentication bug where replaying conversation history overwrote the saved request key variable.
+- Reuse existing provider credentials, request controls and storage. No new dependency or automatic publication.
+
+## 2.25.7 · WorkBuddy Preview (2026-11-11)
+
+- Connect WorkBuddy to the authorized writing window via local MCP.
+- Read saved chapters, exact selections and chapter-scoped evidence.
+- Submit revision and continuation candidates to the existing Diff and version history.
+
+## 2.25.6 — Workspace Freedom Preview (2026-11-09, local)
+
+- Move chapter navigation to either logical side and arrange references/writing tools beside or below the manuscript.
+- Adjust AI Console side, width and automatic docking versus overlay without resetting its current input or task.
+- Choose and reorder up to twelve quick tools; keep the full existing tool index available.
+- Save, restore, rename, update and remove up to twelve named layouts per novel, retaining the original personal layout slot.
+- Persist through the original validated preferences and scoped backup flow, with save feedback and retry.
+- Retain editor identity, unsaved manuscript input and undo history during layout changes. No added dependency, provider call, database migration or automatic publication.
+
+## 2.25.5 — Console Interaction Preview (2026-11-08, local)
+
+- Separate model/access controls, task results, history and actual capabilities into readable, independently scrolling views.
+- Focus instructions on entry, restore focus on Escape and support keyboard tab navigation, nested dialogs and RTL.
+- Reserve manuscript space beside the console on wide logical viewports, with compact and application-scaling fallbacks.
+- Open archived search results, distinguish past results from active confirmations and present human-readable receipt states.
+- Treat valid proposal preparation as waiting for author approval rather than an execution failure.
+- Make idle speech stop idempotent without initializing native audio; retain active-owner protection.
+- Serve bundled theme textures and offline typing sound from their dedicated public resource directories.
+- Reuse all current providers, storage, Action Registry and safeguards. No added dependency or data migration; no automatic publication.
+
+## 2.25.4 — AI Console Preview (2026-11-07, local)
+
+- Add a permanent task-first console entry with existing controlled actions, current context, permissions and results.
+- Hand off to the existing Creative Director and candidate tools while retaining source approval.
+- Carry author model controls into shortcut reviews, retain validated report pointers in history and fix focus-toolbar overlap.
+- Preserve separate local, browser, real-Codex and packaged-startup evidence in the versioned delivery.
+
+
 ## 2.25.2 — Data Organization Usability Preview (2026-11-03, local)
 
 - Guide the workflow with steps, saved/unsaved states and a persistent save/discard/review bar.

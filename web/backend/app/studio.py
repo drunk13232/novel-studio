@@ -40,7 +40,8 @@ class Strict(BaseModel):
     model_config=ConfigDict(extra='forbid')
 
 class DraftRequest(Strict):
-    number:int=Field(ge=0,le=99999)
+    number:int|None=Field(default=None,ge=0,le=99999)
+    chapter_id:str|None=Field(default=None,max_length=80)
     title:str=Field(default='',max_length=200)
     volume_id:str|None=None
     source:str|None=None
@@ -72,6 +73,18 @@ class WorkspaceView(Strict):
     nav_open:bool=True
     ai_open:bool=False
     focus_mode:bool=False
+    nav_side:Literal['start','end']='start'
+    reference_position:Literal['end','bottom']='end'
+    console_side:Literal['start','end']='end'
+    console_display:Literal['auto','overlay']='auto'
+    console_width:int=Field(default=480,ge=360,le=720)
+    quick_tools:list[Literal['plans','write','concept','outline','board','collection','mode','characters','world','knowledge','graph','timeline','worldlogic','emotionCurve','readerPersonas','chapterVersions','worldmap','annual','ritual','finishWriting','audioExport','clues','focusTools','literary','roleplay','statistics','references','styles','research','gallery','images','plugins','python','search','recent','notes','book','data','overview','todos','inspiration','revision','replace','snapshots','import']]|None=Field(default=None,max_length=12)
+
+    @field_validator('quick_tools')
+    @classmethod
+    def unique_quick_tools(cls,value):
+        if value is not None and len(set(value))!=len(value):raise ValueError('常用入口不能重复')
+        return value
     nav_width:int=Field(default=248,ge=190,le=340)
     ai_width:int=Field(default=330,ge=280,le=460)
     reference_width:int=Field(default=420,ge=320,le=640)
@@ -83,6 +96,11 @@ class WorkspaceView(Strict):
     def valid_layout(cls,value):
         if not 25<=value.get('reference',0)<=60 or not 40<=value.get('manuscript',0)<=75 or abs(sum(value.values())-100)>.1:raise ValueError('参考分栏比例必须合计 100%')
         return value
+
+class SavedWorkspaceLayout(Strict):
+    id:str=Field(pattern=r'^[0-9a-f]{32}$')
+    name:str=Field(min_length=1,max_length=40,pattern=r'\S')
+    view:WorkspaceView
 
 class Preferences(Strict):
     ui_language:UiLocale|None=None
@@ -132,6 +150,12 @@ class Preferences(Strict):
         # Preferences is also used by backup import and restore. Keep the
         # whitelist here, rather than only at the HTTP save entry point.
         for workspace in workspaces.values():
+            if 'saved_layouts' in workspace:
+                values=workspace['saved_layouts']
+                if not isinstance(values,list) or len(values)>12:raise ValueError('最多保存12套个人布局')
+                workspace['saved_layouts']=[SavedWorkspaceLayout.model_validate(value).model_dump() for value in values]
+                ids=[value['id'] for value in workspace['saved_layouts']]
+                if len(set(ids))!=len(ids):raise ValueError('布局标识不能重复')
             for field in ('view','personal_layout'):
                 if field in workspace:workspace[field]=WorkspaceView.model_validate(workspace[field]).model_dump()
             if 'appearance' in workspace and (not isinstance(workspace['appearance'],str) or workspace['appearance'] not in THEME_IDS):raise ValueError('作品主题设置无效')
@@ -307,53 +331,53 @@ def studio_routes(registry,planning,settings):
         try:return json.loads(path.read_text(encoding='utf8'))
         except (OSError,ValueError):return default
 
-    def chapter_rows(project):
-        ws=registry.workspace(project)
-        volumes=planning.rows(project,'volume')
-        cards=planning.rows(project,'chapter')
-        manual=read_json(ws.root/'metadata/manual-chapters.json',{})
-        index={}
-        for c in cards:
-            # Existing production files use full-book numbers. Do not guess a
-            # file's volume if a legacy plan repeats a number across volumes.
-            n=c['number']
-            if n in index: index[n]['ambiguous']=True;continue
-            index[n]={'number':n,'title':c.get('title') or '未命名章节','volume_id':c['volume'],
-                      'card_id':c['id'],'plan_status':c['status'],'order':c['order']}
-        chapter_dir=ws.root/'chapters'
-        if chapter_dir.is_dir():
-            for folder in chapter_dir.iterdir():
-                match=re.fullmatch(r'chapter-(\d+)',folder.name)
-                if match and folder.is_dir() and not folder.is_symlink() and not folder.is_junction():
-                    n=int(match[1]);index.setdefault(n,{'number':n,'title':'未命名章节','order':n,**manual.get(str(n),{})})
-        for n,row in index.items():
-            candidates=[]
-            folder=ws.root/f'chapters/chapter-{n}'
-            if folder.is_dir():
-                for p in folder.iterdir():
-                    if p.is_file() and p.suffix in {'.txt','.md'} and p.stem in {'draft','final'} or (p.is_file() and p.name.startswith('manual-') and p.suffix=='.txt'):
-                        try:
-                            rel=p.relative_to(ws.root).as_posix();ws.resolve(rel)
-                            candidates.append((rel,p.stat().st_mtime,p.stem))
-                        except (OSError,ConsoleError):continue
-            finals=[r for r in candidates if r[2]=='final']
-            revisions=sorted([r for r in candidates if r[2].startswith('manual-')],key=lambda r:r[1],reverse=True)
-            drafts=[r for r in candidates if r[2]=='draft']
-            preferred=(revisions or finals or drafts)
-            row.update(path=preferred[0][0] if preferred else None, final_path=finals[0][0] if finals else None,
-                       status='修订中' if revisions else '正式稿' if finals else '草稿' if drafts else '待写',
-                       versions=[{'path':r[0],'label':'正式稿' if r[2]=='final' else '原草稿' if r[2]=='draft' else '修订稿 · '+datetime.fromtimestamp(r[1]).strftime('%m-%d %H:%M')} for r in revisions+finals+drafts])
+    def chapter_rows(project,index=None):
+        from app.formal_manuscript import FormalManuscripts
+        index=index or planning.identities(project)
+        ws=index.workspace
+        manuscripts=FormalManuscripts(ws,registry.engine)
+        rows=[]
+        for entry in index.chapters:
+            row={**entry.public(),'number':entry.storage_number or entry.display_number,
+                 'title':entry.title or '未命名章节','card_id':entry.chapter_id if entry.card else None,
+                 'plan_status':(entry.card or {}).get('status'),'order':entry.reading_order,
+                 'ambiguous':entry.storage_number is None}
+            formal=manuscripts.resolve(entry)
+            final_path=formal['source_path'] if formal else None
+            revisions=[];drafts=[];finals=[]
+            for rel in entry.bodies:
+                file=ws.resolve(rel);stem=file.stem
+                if rel==final_path:
+                    finals.append((rel,file.stat().st_mtime,'final'))
+                elif stem.startswith('manual-'):
+                    revisions.append((rel,file.stat().st_mtime,'revision'))
+                elif stem=='final' or stem.endswith(('-final','_final')):
+                    revisions.append((rel,file.stat().st_mtime,'older_file'))
+                else:
+                    drafts.append((rel,file.stat().st_mtime,'draft'))
+            revisions.sort(key=lambda row:row[1],reverse=True)
+            working=[r for r in revisions if r[2]=='revision']
+            preferred=working or finals or drafts
+            state='修订中' if working else '正式稿' if final_path else '草稿' if drafts else '待写'
+            if formal and formal['source']=='STATE_CONFLICT':state='正式稿需核对'
+            row.update(path=preferred[0][0] if preferred else None, final_path=final_path,
+                       status=state,formal_version=formal,
+                       versions=[{'path':r[0],'label':{'final':'正式稿','draft':'原草稿','older_file':'历史定稿文件'}.get(r[2]) or '修订稿 · '+datetime.fromtimestamp(r[1]).strftime('%m-%d %H:%M')} for r in revisions+finals+drafts])
             row['han']=row['characters']=0;row['modified_at']=None
             if preferred:
                 relative=preferred[0][0];stat=ws.resolve(relative).stat()
                 summary=manuscript_summary(str(ws.root),relative,stat.st_mtime_ns,stat.st_ctime_ns,stat.st_size)
                 row.update({k:v for k,v in summary.items() if k!='heading_title'})
                 if summary['heading_title']:row['title']=summary['heading_title']
-            row['volume_id']=row.get('volume_id') or (volumes[0]['id'] if volumes else None)
+            if final_path and formal.get('body_sha256') and not working:
+                approved=manuscripts.document(formal)
+                row.update(body_counts(approved['content']))
+                if not finals or ws.content(final_path)['etag']!=approved['etag']:
+                    row['status']='正式稿归档可读，原文件需核对'
+            rows.append(row)
         from app.projects.writing_config import story_row
         single=story_row(ws,registry.get(project))
-        ordered=sorted(index.values(),key=lambda r:(next((v['number'] for v in volumes if v['id']==r['volume_id']),999),r['order']))
-        return volumes,([single] if single else [])+ordered
+        return index.volumes,([single] if single else [])+rows
 
     @router.get('/api/studio/fonts')
     def fonts(refresh:bool=False):
@@ -388,7 +412,7 @@ def studio_routes(registry,planning,settings):
             raise ConsoleError('无效写作设置',422)
         for project,value in body.workspaces.items():
             registry.get(project)
-            if set(value)-{'tabs','closed','active','layout','reference','referenceOpen','simple_navigation','appearance','appearance_customizations','view','personal_layout'}:raise ConsoleError('工作区恢复字段不受支持',422)
+            if set(value)-{'tabs','closed','active','layout','reference','referenceOpen','simple_navigation','appearance','appearance_customizations','view','personal_layout','saved_layouts'}:raise ConsoleError('工作区恢复字段不受支持',422)
             if 'simple_navigation' in value and not isinstance(value['simple_navigation'],bool):raise ConsoleError('个人写作布局设置无效',422)
             tabs=value.get('tabs',[]);closed=value.get('closed',[])
             if not isinstance(tabs,list) or not isinstance(closed,list) or len(tabs)>40 or len(closed)>12:raise ConsoleError('工作区标签过多',422)
@@ -473,48 +497,75 @@ def studio_routes(registry,planning,settings):
                 rows.append({'writing':writing_config(m),'phase':m['status']['phase'],'goals':writing.get('goals',{}),'writing_progress':compact_progress(writing,id),'id':id,'title':m['title'],'genre':m['genre']['primary'],'author':read(safe(registry.workspace(id).root,'metadata/studio/export.json'),{}).get('author',''),'cover_url':f'/api/projects/{id}/covers/assets/{cover["asset_id"]}' if cover.get('asset_id') else None,
                              'volumes':volumes,'chapter_count':len(written),'collection_count':len(anthology['chapters']) if anthology else None,'han':sum(c['han'] for c in anthology['chapters']) if anthology else sum(c['han'] for c in written),
                              'continue_chapter':continuing,'updated_at':max([c['modified_at'] for c in written if c['modified_at']]+[m['status']['updated_at']])})
-            except ConsoleError as error:rows.append({'id':id,'title':m['title'],'error':str(error)})
+            except ConsoleError as error:rows.append({'id':id,'title':m['title'],'error':str(error),'error_code':error.code})
         return {'projects':rows,'errors':registry.errors}
 
     @router.get('/api/projects/{project}/studio')
     def workspace(project:str):
-        volumes,chapters=chapter_rows(project)
+        index=planning.identities(project)
+        volumes,chapters=chapter_rows(project,index)
         from app.projects.writing_config import writing
         m=registry.get(project)
-        return {'title':m['title'],'writing':writing(m),'volumes':volumes,'chapters':chapters,'continue_chapter':continuation(chapters,read_json(root/'preferences.json',{}),project)}
+        return {'title':m['title'],'writing':writing(m),'volumes':volumes,'chapters':chapters,'identity_conflicts':index.conflicts,'continue_chapter':continuation(chapters,read_json(root/'preferences.json',{}),project)}
 
     @router.post('/api/projects/{project}/studio/drafts',status_code=201)
     def new_draft(project:str,body:DraftRequest):
         if registry.get(project)['status']['phase']=='ARCHIVED':raise ConsoleError('归档小说只读',409)
         ws=registry.workspace(project)
-        with lock,ws._save_lock:
-            volumes,chapters=chapter_rows(project)
-            row=next((c for c in chapters if c['number']==body.number),None)
-            if row and row.get('ambiguous'):raise ConsoleError('多卷存在重复章号，请先在现有规划中明确全书章号',409)
+        with lock,registry.lock,ws._save_lock:
+            index=planning.identities(project)
+            entry=None
             if body.source:
-                if body.number==0 and (not row or row.get('kind')!='story'):raise ConsoleError('当前作品没有单篇正文',422)
-                prefix='chapters/story' if body.number==0 and row and row.get('kind')=='story' else f'chapters/chapter-{body.number}'
-                if not re.fullmatch(re.escape(prefix)+r'/(?:final|draft|manual-[a-z0-9-]+)\.(?:txt|md)',body.source):raise ConsoleError('修订来源须为所选正文',403)
-                original=ws.content(body.source)
+                if body.number==0:
+                    from app.projects.writing_config import story_row
+                    if not story_row(ws,registry.get(project)) or not re.fullmatch(r'chapters/story/(?:final|draft|manual-[a-z0-9-]+)\.txt',body.source):
+                        raise ConsoleError('修订来源须为所选正文',403)
+                    prefix='chapters/story'
+                else:
+                    entry=index.resolve(chapter_id=body.chapter_id,storage_number=body.number,path=body.source)
+                    prefix=entry.body_directory
+                from app.formal_manuscript import FormalManuscripts
+                manuscripts=FormalManuscripts(ws,registry.engine) if entry else None
+                formal=manuscripts.resolve(entry) if manuscripts else None
+                original=(manuscripts.document(formal) if formal and formal['source_path']==body.source
+                          else ws.content(body.source))
                 if original['etag']!=body.etag:raise ConsoleError('来源已更新，请重新加载后创建修订稿',409)
                 content=original['content'];relative=f'{prefix}/manual-{uuid.uuid4().hex}.txt'
             else:
                 from app.projects.writing_config import writing
+                if body.number is None and not body.chapter_id:raise ConsoleError('请选择章 ID 或编号',422)
                 if body.number==0:raise ConsoleError('单篇正文在创建作品时初始化；请直接打开正文',422)
-                if body.volume_id not in {v['id'] for v in volumes} and not (not body.volume_id and writing(registry.get(project))['form']!='novel'):raise ConsoleError('请选择已有卷',422)
-                if row and row['volume_id']!=body.volume_id:raise ConsoleError('该章号属于其他卷；不会移动既有章节',409)
-                if row and row['path']:raise ConsoleError('该章已有正文，请打开或创建独立修订稿',409)
-                title=body.title.strip() or (row['title'] if row else '未命名章节')
+                if body.chapter_id:
+                    entry=index.resolve(chapter_id=body.chapter_id,storage_number=body.number)
+                elif body.volume_id:
+                    matches=[row for row in index.chapters if row.volume_id==body.volume_id and row.display_number==body.number]
+                    if len(matches)>1:raise ConsoleError('此卷内有多个候选，请按章 ID 打开',409)
+                    if matches:entry=index.resolve(chapter_id=matches[0].chapter_id)
+                elif body.number in index.by_slot or body.number in index.blocked_slots:
+                    entry=index.resolve(storage_number=body.number)
+                if entry and body.volume_id is not None and body.volume_id!=entry.volume_id:
+                    raise ConsoleError('章节 ID 和所选卷不一致',409)
+                volume=entry.volume_id if entry else body.volume_id
+                if volume not in {v['id'] for v in index.volumes} and not (not volume and writing(registry.get(project))['form']!='novel'):
+                    raise ConsoleError('请选择已有卷',422)
+                if entry and entry.bodies:raise ConsoleError('该章已有正文，请打开或创建独立修订稿',409)
+                number=entry.display_number if entry else body.number
+                storage=entry.storage_number if entry else index.free_slot(number)
+                prefix=entry.body_directory if entry else f'chapters/chapter-{storage}'
+                title=body.title.strip() or (entry.title if entry else None) or '未命名章节'
                 if any(c in title for c in '\r\n'):raise ConsoleError('章节标题不能换行',422)
-                content=f'第{body.number}章　{title}\n\n'
-                relative=f'chapters/chapter-{body.number}/draft.txt'
+                content=f'第{number}章　{title}\n\n'
+                relative=f'{prefix}/draft.txt'
+            if entry and entry.card and index.bindings!=index.stored:
+                from app.chapter_identity import BINDINGS_PATH,payload
+                atomic_json(ws.resolve(BINDINGS_PATH),payload(index.bindings))
             path=ws.resolve(relative);path.parent.mkdir(parents=True,exist_ok=True)
             ws.resolve(relative)
             with path.open('xb') as f:f.write(content.encode('utf8'));f.flush();os.fsync(f.fileno())
-            if not body.source and not row:
-                catalog=ws.root/'metadata/manual-chapters.json'
+            if not body.source and not entry:
+                catalog=ws.resolve('metadata/manual-chapters.json')
                 entries=read_json(catalog,{})
-                entries[str(body.number)]={'title':title,'volume_id':body.volume_id,'order':body.number}
+                entries[str(storage)]={'title':title,'volume_id':volume,'order':number,'display_number':number}
                 atomic_json(catalog,entries)
             return ws.content(relative)
 

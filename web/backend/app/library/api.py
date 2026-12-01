@@ -47,7 +47,7 @@ def library_routes(registry,settings,drafts=None):
     @router.post('/studio/backups/inspect')
     async def inspect_backup(request:Request):return data.stage(await limited(request,MAX_ARCHIVE))
     @router.post('/studio/backups/restore')
-    def restore_backup(body:dict):return data.restore(body.get('token'),body.get('mode','new'),body.get('target'),body.get('confirm',''),body.get('chapter'),body.get('sha256'),body.get('personal_settings') is True)
+    def restore_backup(body:dict):return data.restore(body.get('token'),body.get('mode','new'),body.get('target'),body.get('confirm',''),body.get('chapter'),body.get('sha256'),body.get('personal_settings') is True,chapter_id=body.get('chapter_id'))
 
     @router.get('/projects/{p}/bible')
     def get_bible(p:str):
@@ -156,9 +156,27 @@ def library_routes(registry,settings,drafts=None):
         blob,mime,name=data.export(p,kind,format);return Response(blob,media_type=mime,headers={'Content-Disposition':'attachment; filename="'+name+'"'})
     @router.post('/projects/{p}/data/import-text')
     def import_text(p:str,body:dict):
-        text=body.get('content');n=body.get('chapter')
-        if not isinstance(n,int) or not 1<=n<=99999 or not isinstance(text,str) or len(text.encode('utf8'))>2*1024*1024:raise ConsoleError('请选择章号及 UTF-8 正文（2 MiB 以内）',422)
-        rel=f'chapters/chapter-{n}/manual-{uuid.uuid4().hex}.txt';write_bytes(safe(data.root(p),rel),text.encode('utf8'));return {'path':rel}
+        from app.chapter_identity import BINDINGS_PATH,payload
+        from app.tasks.storage import atomic_json
+        text=body.get('content');n=body.get('chapter');chapter_id=body.get('chapter_id')
+        if n is not None and (type(n) is not int or not 1<=n<=99999) or chapter_id is not None and not isinstance(chapter_id,str) or not isinstance(text,str) or len(text.encode('utf8'))>2*1024*1024 or n is None and not chapter_id:
+            raise ConsoleError('请选择章节及 UTF-8 正文（2 MiB 以内）',422)
+        if registry.get(p)['status']['phase']=='ARCHIVED':raise ConsoleError('归档项目只读',409)
+        ws=registry.workspace(p)
+        with registry.lock,ws._save_lock:
+            index=registry.planning.identities(p)
+            if chapter_id or n in index.by_slot or n in index.blocked_slots:
+                ref=index.resolve(chapter_id=chapter_id,storage_number=n)
+                if ref.card and index.bindings!=index.stored:
+                    atomic_json(ws.resolve(BINDINGS_PATH),payload(index.bindings))
+                directory=ref.body_directory
+            else:
+                if index.free_slot(n)!=n:raise ConsoleError('存储号已保留，请选择当前章 ID',409)
+                directory=f'chapters/chapter-{n}'
+            rel=f'{directory}/manual-{uuid.uuid4().hex}.txt'
+            write_bytes(ws.resolve(rel),text.encode('utf8'))
+            ref=registry.planning.identities(p).resolve(path=rel)
+            return {'path':rel,**ref.public()}
     @router.post('/projects/{p}/data/import-settings')
     def import_settings(p:str,body:dict):
         # Imported sources become independent draft entries; no replacing legacy Canon.

@@ -16,7 +16,7 @@ export type LocalReadOptions=LocalRequestOptions;
 /** Ephemeral local operation proof. Never persist it or include it in model prompts. */
 export type FrontendOrigin={session_id:string;token:string};
 /** These authenticated local requests never edit manuscript or authoritative story data. */
-const independentLocalOperation=(url:string,method:string)=>method==='POST'&&(url==='/api/studio/codex/check'||/^\/api\/projects\/[^/?#]+\/(?:workbench\/replace\/search|experience\/focus-summary|book\/print-preview(?:\/[0-9a-f]{32}\/cancel)?|audio-export\/audio_[0-9a-f]{32}\/cancel)$/.test(url));
+const independentLocalOperation=(url:string,method:string)=>method==='POST'&&(url==='/api/studio/codex/check'||url==='/api/studio/workbuddy/editor'||/^\/api\/projects\/[^/?#]+\/(?:workbench\/replace\/search|experience\/focus-summary|book\/print-preview(?:\/[0-9a-f]{32}\/cancel)?|audio-export\/audio_[0-9a-f]{32}\/cancel)$/.test(url));
 async function request<T>(url:string,body:unknown,method:string,signal?:AbortSignal,beforeSend?:()=>void,recoveryRevision?:string):Promise<T>{
   if(signal?.aborted)throw new DOMException('Request cancelled','AbortError');
   const mutation=method!=='GET';
