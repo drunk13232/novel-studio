@@ -276,5 +276,19 @@
   "followParagraph": "Absätzen folgen",
   "chineseVoiceUnavailable": "Auf dem System ist keine chinesische Stimme vorhanden. Vorlesen ist nicht verfügbar.",
   "windowsLocalSpeech": "Lokale Windows-Sprachausgabe",
-  "createChapter": "Neues Kapitel"
+  "createChapter": "Neues Kapitel",
+  "searchingManuscript": "Manuskripte werden durchsucht…",
+  "searchTermLimit": "Gib höchstens 200 Zeichen ein.",
+  "searchHitCount": "{{matches}} Treffer · {{documents}} Manuskripte",
+  "searchOrder": "Suchergebnisse sortieren",
+  "searchDefaultOrder": "Standardsortierung",
+  "searchReadingOrder": "Kapitelreihenfolge",
+  "previousSearchHit": "Vorheriger Treffer",
+  "nextSearchHit": "Nächster Treffer",
+  "firstSearchPage": "Erste Seite",
+  "lastSearchPage": "Letzte Seite",
+  "jumpSearchPage": "Gehe zu Seite",
+  "jumpSearchHint": "Seitenzahl eingeben und Eingabetaste drücken",
+  "previousSearchPage": "Vorherige Seite",
+  "nextSearchPage": "Nächste Seite"
 }

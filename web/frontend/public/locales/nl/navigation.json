@@ -266,5 +266,8 @@
   "groupRecent": "Recent gebruikt",
   "groupLocations": "Locatie",
   "groupChapters": "Gekoppeld hoofdstuk",
-  "ordinalPrefix": "Hoofdstuk"
+  "ordinalPrefix": "Hoofdstuk",
+  "writingPoint": "Naar laatste bewerking",
+  "writingPointChanged": "De tekst is gewijzigd. De vorige schrijfpositie komt niet meer overeen met deze versie.",
+  "returnToTool_search": "Terug naar zoekresultaten"
 }

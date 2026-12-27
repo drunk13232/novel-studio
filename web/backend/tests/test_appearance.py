@@ -58,6 +58,38 @@ def test_unknown_saved_skin_falls_back_without_rewriting_disk(tmp_path,monkeypat
     assert path.read_bytes()==before
 
 
+@pytest.mark.parametrize('raw', [b'{"font_size":25,', b'[]', b'{"workspaces":null}', b'{"font_size":999}', b'\xff'])
+def test_unreadable_preferences_are_never_replaced_with_defaults(tmp_path,monkeypatch,raw):
+    client,path=client_for(tmp_path,monkeypatch)
+    assert client.get('/api/studio/preferences').status_code==200
+    assert not path.exists()
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_bytes(raw)
+    for response in [client.get('/api/studio/preferences'),
+                     client.put('/api/studio/preferences',json=Preferences().model_dump())]:
+        assert response.status_code==503
+        assert response.json()['code']=='PREFERENCES_UNREADABLE'
+        assert path.read_bytes()==raw
+    path.write_text('{"font_size":25,"autosave":false}',encoding='utf8')
+    prefs=client.get('/api/studio/preferences').json()['preferences']
+    assert prefs['font_size']==25 and not prefs['autosave']
+
+
+def test_transient_preferences_io_error_preserves_file(tmp_path,monkeypatch):
+    client,path=client_for(tmp_path,monkeypatch)
+    assert client.put('/api/studio/preferences',json={'font_size':25}).status_code==200
+    original=path.read_bytes()
+    real_open=Path.open
+    def blocked(item,*args,**kwargs):
+        if item==path:raise PermissionError('busy')
+        return real_open(item,*args,**kwargs)
+    with monkeypatch.context() as patch:
+        patch.setattr(Path,'open',blocked)
+        assert client.get('/api/studio/preferences').status_code==503
+        assert client.put('/api/studio/preferences',json={'font_size':19}).status_code==503
+    assert path.read_bytes()==original
+
+
 @pytest.mark.parametrize('bad',[{'accent':'url(https://example.org/private)'},{'background':'red;display:none'},{'radius':500},{'motion':-1},{'asset_url':'https://example.org/model'},{'script':'alert(1)'},{'name':'bad\nname'},{'density':'invisible'}])
 def test_untrusted_customization_is_rejected(bad):
     with pytest.raises(ValidationError):ThemeCustomization.model_validate(bad)

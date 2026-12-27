@@ -276,5 +276,19 @@
   "followParagraph": "تتبّع الفقرة",
   "chineseVoiceUnavailable": "لا تتوفر أصوات صينية في النظام، لذا لا تتاح القراءة الصوتية.",
   "windowsLocalSpeech": "أصوات Windows المحلية",
-  "createChapter": "فصل جديد"
+  "createChapter": "فصل جديد",
+  "searchingManuscript": "جارٍ البحث في النص…",
+  "searchTermLimit": "أدخل 200 حرف على الأكثر.",
+  "searchHitCount": "عدد النتائج {{matches}} · عدد المخطوطات {{documents}}",
+  "searchOrder": "ترتيب نتائج البحث",
+  "searchDefaultOrder": "الترتيب الافتراضي",
+  "searchReadingOrder": "ترتيب الفصول",
+  "previousSearchHit": "التطابق السابق",
+  "nextSearchHit": "التطابق التالي",
+  "firstSearchPage": "الصفحة الأولى",
+  "lastSearchPage": "الصفحة الأخيرة",
+  "jumpSearchPage": "انتقل إلى صفحة",
+  "jumpSearchHint": "أدخل رقم الصفحة واضغط على Enter",
+  "previousSearchPage": "الصفحة السابقة",
+  "nextSearchPage": "الصفحة التالية"
 }

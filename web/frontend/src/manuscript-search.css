@@ -1,0 +1,147 @@
+.studio .manuscript-search {
+  container: manuscript-search / inline-size;
+  max-inline-size: 1020px;
+  margin-inline: auto;
+  color: var(--ink);
+}
+.studio .manuscript-search h1 { margin: 0; }
+.studio .manuscript-search .search-scope {
+  margin: 6px 0 18px;
+  color: var(--app-quiet);
+  font-size: var(--ui-meta, 13px);
+  line-height: 1.7;
+}
+.studio .manuscript-search form[role=search] {
+  display: grid;
+  grid-template-columns: minmax(12em, 1.5fr) minmax(0, .78fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: stretch;
+}
+.studio .manuscript-search .search-query { position: relative; display: flex; align-items: center; margin: 0; }
+.studio .manuscript-search .search-query svg { position: absolute; inset-inline-start: 12px; color: var(--app-quiet); pointer-events: none; }
+.studio .manuscript-search form[role=search] :is(input, select, button, label) { min-width: 0; width: 100%; }
+.studio .manuscript-search form[role=search] :is(input, select, button) { min-height: 37px; margin: 0; }
+.studio .manuscript-search form[role=search] select { text-overflow: ellipsis; }
+.studio .manuscript-search .search-query input { padding-inline-start: 38px; }
+.studio .manuscript-search form[role=search] button { padding-inline: 17px; }
+.studio .manuscript-search :is(.search-empty, .search-busy, [role=alert]) {
+  padding-block: 20px;
+  margin: 18px 0 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.studio .manuscript-search .search-problem,
+.studio .manuscript-search .search-busy,
+.studio .manuscript-search .search-summary,
+.studio .manuscript-search .search-pager,
+.studio .manuscript-search .search-source {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.studio .manuscript-search .search-summary {
+  margin-block: 18px 5px;
+  min-height: 32px;
+  font-size: var(--ui-meta, 13px);
+  color: var(--app-quiet);
+}
+.studio .manuscript-search .search-summary strong { color: var(--ink); font-weight: 600; }
+.studio .manuscript-search .search-problem { color: var(--ink); }
+.studio .manuscript-search .search-summary > select {
+  width: auto;
+  max-width: 100%;
+  min-height: 30px;
+  margin: 0;
+  font-size: inherit;
+}
+.studio .manuscript-search .search-pager {
+  margin: 0;
+  margin-inline-start: auto;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+}
+.studio .manuscript-search .search-page-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 4px;
+  color: var(--app-quiet);
+  white-space: nowrap;
+  font: inherit;
+}
+.studio .manuscript-search .search-page-input input {
+  appearance: textfield;
+  min-width: 36px;
+  max-width: 12ch;
+  min-height: 30px;
+  padding: 3px 5px;
+  text-align: center;
+  font: inherit;
+  margin: 0;
+}
+.studio .manuscript-search .search-page-input input::-webkit-inner-spin-button,
+.studio .manuscript-search .search-page-input input::-webkit-outer-spin-button { appearance: none; }
+.studio .manuscript-search :is(input,button,select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.studio .manuscript-search .search-pager button { min-width: 29px; min-height: 29px; padding: 4px 6px; }
+.studio .manuscript-search .search-hits { gap: 0; border-block-start: 1px solid var(--line); }
+.studio .manuscript-search .search-hits > button {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: var(--index-width, 3ch) minmax(0, 1fr) 18px;
+  align-items: baseline;
+  gap: 14px;
+  padding: 16px 10px;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  border-radius: 0;
+  border-block-end: 1px solid var(--line);
+  color: var(--ink);
+  text-align: start;
+  line-height: 1.55;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.studio .manuscript-search .search-hits > button:is(:hover,:focus-visible,:focus) { background: var(--wash); }
+.studio .manuscript-search .search-index {
+  color: var(--accent);
+  font-size: var(--ui-meta, 13px);
+  font-variant-numeric: tabular-nums;
+}
+.studio .manuscript-search .search-source { gap: 4px 10px; }
+.studio .manuscript-search .search-source strong { font-size: var(--ui-body, 14px); font-weight: 600; }
+.studio .manuscript-search .search-source > span { color: var(--app-quiet); font-size: var(--ui-meta,13px); }
+.studio .manuscript-search .search-excerpt {
+  display: block;
+  margin-block-start: 5px;
+  line-height: 1.8;
+  color: color-mix(in srgb, var(--ink) 90%, var(--muted));
+  font-weight: 400;
+}
+.studio .manuscript-search mark {
+  color: var(--ink);
+  background: color-mix(in srgb, #e8b34f 36%, var(--paper));
+  border-radius: 2px;
+  padding: 1px 2px;
+}
+.studio .manuscript-search .search-hits svg { align-self: center; color: var(--app-quiet); }
+.studio .manuscript-search:dir(rtl) :is(.search-hits, .search-pager) svg { transform: scaleX(-1); }
+@container manuscript-search (max-width: 680px) {
+  .studio .manuscript-search form[role=search] { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; }
+  .studio .manuscript-search .search-query { grid-column: 1 / -1; }
+  .studio .manuscript-search .search-hits > button { gap: 8px; padding-inline: 5px; }
+  .studio .manuscript-search .search-summary { gap: 5px 10px; }
+}
+@container manuscript-search (max-width: 450px) {
+  .studio .manuscript-search form[role=search] { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .studio .manuscript-search form[role=search] button { grid-column: 1 / -1; }
+  .studio .manuscript-search .search-pager { flex-basis: 100%; margin-top: 4px; }
+  .studio .manuscript-search .search-hits > button { grid-template-columns: minmax(0,1fr) 16px; }
+  .studio .manuscript-search .search-index { display: none; }
+}

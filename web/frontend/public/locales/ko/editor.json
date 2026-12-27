@@ -276,5 +276,19 @@
   "followParagraph": "읽는 문단 따라가기",
   "chineseVoiceUnavailable": "시스템에 중국어 음성이 없어 읽어 주기를 사용할 수 없습니다.",
   "windowsLocalSpeech": "Windows 로컬 음성",
-  "createChapter": "새 장 만들기"
+  "createChapter": "새 장 만들기",
+  "searchingManuscript": "본문 검색 중…",
+  "searchTermLimit": "검색어는 200자 이내로 입력하세요.",
+  "searchHitCount": "일치 {{matches}}건 · 원고 {{documents}}개",
+  "searchOrder": "검색 결과 정렬",
+  "searchDefaultOrder": "기본 순서",
+  "searchReadingOrder": "장 순서",
+  "previousSearchHit": "이전 일치 항목",
+  "nextSearchHit": "다음 일치 항목",
+  "firstSearchPage": "첫 페이지",
+  "lastSearchPage": "마지막 페이지",
+  "jumpSearchPage": "페이지 이동",
+  "jumpSearchHint": "페이지 번호를 입력하고 Enter 키를 누르세요",
+  "previousSearchPage": "이전 페이지",
+  "nextSearchPage": "다음 페이지"
 }

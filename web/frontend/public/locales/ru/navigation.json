@@ -266,5 +266,8 @@
   "commandNewChapter": "Создать пустую главу",
   "groupRecent": "Недавно использованные",
   "groupLocations": "Место",
-  "groupChapters": "Связанная глава"
+  "groupChapters": "Связанная глава",
+  "writingPoint": "К последней правке",
+  "writingPointChanged": "Текст изменился. Позиция последней правки не соответствует этой версии.",
+  "returnToTool_search": "К результатам поиска"
 }

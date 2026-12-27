@@ -191,5 +191,19 @@
   "followParagraph": "Ikuti paragraf",
   "chineseVoiceUnavailable": "Sistem tidak memiliki suara bahasa Mandarin; pembacaan tidak tersedia.",
   "windowsLocalSpeech": "Suara lokal Windows",
-  "createChapter": "Buat bab"
+  "createChapter": "Buat bab",
+  "searchingManuscript": "Mencari dalam naskah…",
+  "searchTermLimit": "Masukkan hingga 200 karakter.",
+  "searchHitCount": "{{matches}} kecocokan · {{documents}} naskah",
+  "searchOrder": "Urutkan hasil pencarian",
+  "searchDefaultOrder": "Urutan default",
+  "searchReadingOrder": "Urutan bab",
+  "previousSearchHit": "Kecocokan sebelumnya",
+  "nextSearchHit": "Kecocokan berikutnya",
+  "firstSearchPage": "Halaman pertama",
+  "lastSearchPage": "Halaman terakhir",
+  "jumpSearchPage": "Buka halaman",
+  "jumpSearchHint": "Masukkan nomor halaman lalu tekan Enter",
+  "previousSearchPage": "Halaman sebelumnya",
+  "nextSearchPage": "Halaman berikutnya"
 }

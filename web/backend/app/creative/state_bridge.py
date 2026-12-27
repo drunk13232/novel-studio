@@ -5,7 +5,8 @@ last step executes the reviewed, hash-bound proposal locally after a separate
 explicit author confirmation; all original workflow gates are revalidated.
 """
 import re
-from pydantic import Field
+from typing import Literal
+from pydantic import Field, JsonValue
 from app.ai.controls import RequestControls
 from app.chapter_identity import committed_addresses,committed_proposal
 from app.errors import ConsoleError
@@ -27,6 +28,32 @@ class Commit(Source):
     proposal_sha256:str=Field(pattern=r'^[0-9a-f]{64}$')
     base_sha256:str=Field(pattern=r'^[0-9a-f]{64}$')
     confirm:bool=False
+
+
+class CorrectedOperation(Strict):
+    file:str=Field(min_length=1,max_length=200)
+    pointer:str=Field(min_length=1,max_length=300)
+    before:JsonValue
+    after:JsonValue
+    evidence:str=Field(min_length=1,max_length=1600)
+    interpretation:str|None=Field(default=None,max_length=1200)
+    reason:str|None=Field(default=None,max_length=1200)
+
+
+class CorrectedObservation(Strict):
+    text:str=Field(min_length=1,max_length=1200)
+    evidence:str=Field(min_length=1,max_length=1600)
+    basis:Literal['EXPLICIT','CLAIM','BELIEF','INFERENCE','PENDING']|None=None
+    interpretation:str|None=Field(default=None,max_length=1200)
+    reason:str|None=Field(default=None,max_length=1200)
+
+
+class Correction(Source):
+    proposal_id:str=Field(pattern=r'^[A-Za-z0-9_-]{1,100}$')
+    proposal_sha256:str=Field(pattern=r'^[0-9a-f]{64}$')
+    reason:str=Field(min_length=1,max_length=1600)
+    operations:list[CorrectedOperation]=Field(max_length=80)
+    observations:dict[str,list[CorrectedObservation]]|None=None
 
 def source(s,p,path,revision,*,allow_single=False):
     ws=s.tools.writable(p)
@@ -53,6 +80,12 @@ def proposal(s,p,path,revision,id,*,resolved=None):
         raise ConsoleError('Proposed Diff 与当前章节正文不匹配',409)
     return ws,chapter,w,value
 
+def read_validation_receipt(ws,w,proposal_id):
+    try:
+        return w.y.read(ws.resolve('state/proposed/'+proposal_id+'.validation.yaml'))
+    except FileNotFoundError:
+        raise ValueError('尚未生成状态 Diff 校验凭证，请先校验状态 Diff。') from None
+
 def proposal_index(s,p,ws,w):
     """Derived in-memory metadata only; the commit path always re-reads and validates."""
     with s.lock:
@@ -72,13 +105,86 @@ def proposal_index(s,p,ws,w):
                     if isinstance(final,dict) and isinstance(id,str) and re.fullmatch(r'[A-Za-z0-9_-]{1,100}',id) and f.stem==id and v.get('project_id',p)==p:
                         meta={'id':id,'chapter':final.get('chapter'),'path':final.get('body_path'),'sha':w.digest(v),
                               'source_revision':final.get('body_sha256'),'observation_report_id':v.get('observation_report_id'),
-                              'history_id':v.get('history_id')}
+                              'history_id':v.get('history_id'),
+                              'corrects':(v.get('author_correction') or {}).get('parent_proposal_sha256')}
                 current[f.name]=(stamp,meta)
             except (ValueError,OSError,KeyError,TypeError):continue
         caches.pop(key,None);caches[key]=current
         while len(caches)>4:caches.pop(next(iter(caches)))
         s._state_proposal_index=caches
         return [v for _,v in current.values() if v]
+
+
+def proposal_details(ws,w,value):
+    from model import MEMORY_KEYS
+    extraction=value.get('extraction') or {}
+    result={'operations':extraction.get('operations',[]),
+            'observations':{key:extraction.get(key,[]) for key in MEMORY_KEYS},
+            'author_correction':value.get('author_correction')}
+    file=ws.resolve('state/proposed/'+value['proposal_id']+'.review.yaml')
+    if file.is_file():
+        try:
+            review=w.y.read(file)
+            if review.get('proposal_sha256')==w.digest(value):
+                result['review']={key:review.get(key) for key in ('result','findings')}
+        except (OSError,ValueError,TypeError,AttributeError):
+            pass
+    return result
+
+
+def corrected_proposal(ws,chapter,w,parent,request,*,baseline=None):
+    """Create a candidate revision against the same frozen body, State and Final."""
+    from model import MEMORY_KEYS
+    actual=w.digest(parent)
+    final=parent['final']
+    if (parent['proposal_id']!=request.proposal_id or actual!=request.proposal_sha256
+            or final['body_path']!=request.path or final['body_sha256']!=request.revision
+            or final.get('chapter_id',chapter.chapter_id)!=chapter.chapter_id):
+        raise ConsoleError('候选或正文已变化，请刷新后重新核对',409)
+    reason=request.reason.strip()
+    if not reason:
+        raise ConsoleError('请填写纠正理由',422)
+    observations={key:parent['extraction'][key] for key in MEMORY_KEYS}
+    if request.observations is not None:
+        if set(request.observations)!=set(MEMORY_KEYS) or any(len(rows)>40 for rows in request.observations.values()):
+            raise ConsoleError('请保留全部事实分类，每类最多 40 项',422)
+        observations={key:[row.model_dump(exclude_none=True) for row in rows]
+                      for key,rows in request.observations.items()}
+    observations['operations']=[
+        row.model_dump(exclude_none=True)|{'before':row.before,'after':row.after}
+        for row in request.operations
+    ]
+    state=baseline if baseline is not None else w.load_state(ws.root)
+    if w.digest(state)!=parent['base_sha256']:
+        raise ConsoleError('候选的正式 State 基线已变化，请重新审查',409)
+    try:
+        w.verify_final(ws.root,final,baseline=baseline)
+    except (OSError,ValueError,TypeError,KeyError,IndexError) as error:
+        raise ConsoleError('候选的 Final 已失效：'+str(error)[:380],409) from None
+    try:
+        extraction=w.extract(ws.root,final,observations,baseline=baseline)
+        source={'parent_proposal_id':parent['proposal_id'],'parent_proposal_sha256':actual,'reason':reason}
+        id=f"chapter-{chapter.storage_number}-author-{w.digest([source,extraction])[:24]}"
+        value={**parent,'proposal_id':id,'extraction':extraction,'author_correction':source}
+        w.candidate(ws.root,value,baseline=baseline)
+    except (OSError,ValueError,TypeError,KeyError,IndexError) as error:
+        raise ConsoleError('纠正未保存，请检查原句和候选变更：'+str(error)[:520],422) from None
+    file=ws.resolve('state/proposed/'+id+'.yaml')
+    if file.is_file():
+        if w.y.read(file)!=value:
+            raise ConsoleError('纠正候选的版本不一致，请刷新',409)
+    else:
+        w.y.write(file,value)
+    return {'proposal_id':id,'proposal_sha256':w.digest(value)}
+
+
+def correct(s,p,request):
+    ws=s.tools.writable(p)
+    with s.tools.lock,s.lock,ws._save_lock:
+        ws,chapter,w,parent=proposal(s,p,request.path,request.revision,request.proposal_id)
+        if parent.get('history_id'):
+            raise ConsoleError('请在对应的历史修订工作内纠正候选',409)
+        return corrected_proposal(ws,chapter,w,parent,request)
 
 def saved_final(ws,w,chapter,committed):
     if not committed:
@@ -174,8 +280,10 @@ def status(s,p,path,revision,page=0,page_size=20,filter='all',snapshot='',report
     final=final_status(ws,w,chapter,n,path,revision,committed_entry)
     committed_by={(e['proposal_id'],e['proposal_sha256']):e for e in entries}
     candidates=[]
+    proposals=proposal_index(s,p,ws,w)
+    corrected={meta['corrects'] for meta in proposals if meta['path']==path and not meta['history_id']}
     history_id=None
-    for meta in proposal_index(s,p,ws,w):
+    for meta in proposals:
         if not chapter or meta['path']!=path:continue
         committed=committed_by.get((meta['id'],meta['sha']))
         if meta.get('history_id'):
@@ -197,13 +305,15 @@ def status(s,p,path,revision,page=0,page_size=20,filter='all',snapshot='',report
         id=meta['id'];sha=meta['sha'];committed=meta['committed']
         v=w.y.read(ws.resolve('state/proposed/'+id+'.yaml'))
         if w.digest(v)!=sha:raise ConsoleError('候选已变化，请刷新列表',409)
-        row={'id':id,'proposal_sha256':sha,'base_sha256':v.get('base_sha256'),'operations':v.get('extraction',{}).get('operations',[]),'committed':committed,'valid':False,'source_current':v['final'].get('body_sha256')==revision,'author_state_time':v.get('author_state_time'),'observation_report_id':meta['observation_report_id']}
-        if not committed:
+        row={'id':id,'proposal_sha256':sha,'base_sha256':v.get('base_sha256'),**proposal_details(ws,w,v),'committed':committed,'valid':False,'source_current':v['final'].get('body_sha256')==revision,'author_state_time':v.get('author_state_time'),'observation_report_id':meta['observation_report_id'],'superseded':sha in corrected}
+        if row['superseded'] and not committed:
+            row['reason']='作者已经保存了较新的纠正候选'
+        elif not committed:
             try:
                 if meta['chapter']!=n or not identities.prefix_matches(chapter,addresses):
                     raise ValueError('阅读顺序或其状态前序变化，请重新发起正式审查')
                 updated=w.candidate(ws.root,v)
-                receipt=w.y.read(ws.resolve('state/proposed/'+id+'.validation.yaml'))
+                receipt=read_validation_receipt(ws,w,id)
                 if receipt!=w.validation_receipt(ws.root,v,updated):raise ValueError('Validation receipt 缺失或过期')
                 row['valid']=True
             except (ValueError,KeyError,OSError,TypeError,IndexError) as e:row['reason']=str(e)[:400]
@@ -248,8 +358,11 @@ def commit(s,p,b):
     with s.tools.lock,s.lock,ws._save_lock:
         ws,chapter,w,v=proposal(s,p,b.path,b.revision,b.proposal_id)
         if w.digest(v)!=b.proposal_sha256 or v['base_sha256']!=b.base_sha256:raise ConsoleError('确认对象已变化，请重新查看 Diff',409)
+        if any(meta['corrects']==b.proposal_sha256 and not meta['history_id']
+               for meta in proposal_index(s,p,ws,w)):
+            raise ConsoleError('作者已纠正此候选，请审核最新候选后提交',409)
         try:
-            receipt=w.y.read(ws.resolve('state/proposed/'+b.proposal_id+'.validation.yaml'))
+            receipt=read_validation_receipt(ws,w,b.proposal_id)
             result=w.commit(ws.root,v,receipt)
         except (ValueError,KeyError,OSError,TypeError,IndexError) as e:raise ConsoleError('State Commit 未执行或已回滚：'+str(e),409) from None
         acknowledgement=ws.resolve(f'reviews/chapter-{chapter.storage_number}/author-state-commit-{b.proposal_id}.json',allow_reviews=True)
@@ -269,5 +382,7 @@ def install_routes(router,s):
     async def stage(p:str,b:Stage):return start(s,p,b)
     @router.post('/state-workflow/commit')
     def confirm_commit(p:str,b:Commit):return commit(s,p,b)
+    @router.post('/state-workflow/correction')
+    def revise_proposal(p:str,b:Correction):return correct(s,p,b)
     from .historical_revision import install_history_routes
     install_history_routes(router,s)

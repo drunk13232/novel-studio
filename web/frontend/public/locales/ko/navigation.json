@@ -265,5 +265,8 @@
   "groupManuscripts": "본문",
   "groupCharacters": "등장인물",
   "groupLocations": "장소",
-  "groupChapters": "연결할 장"
+  "groupChapters": "연결할 장",
+  "writingPoint": "마지막 편집 위치로",
+  "writingPointChanged": "본문이 변경되어 이전에 작성하던 위치를 복원할 수 없습니다.",
+  "returnToTool_search": "검색 결과로 돌아가기"
 }

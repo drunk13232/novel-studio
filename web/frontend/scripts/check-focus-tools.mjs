@@ -121,18 +121,18 @@ try{
  await act(async()=>editorRoot.unmount());
  await toggle('打字机模式');await toggle('键盘打字音效');const persisted=runtime.loadFocusSettings(storage),requestsBeforeReopen=apiCalls.length;await act(async()=>toolsRoot.unmount());equal(intervals.size,0,'Unmount cleans up local clocks');equal(runtime.loadFocusSettings(storage),persisted);toolsRoot=createRoot(document.getElementById('tools'));await renderTools();equal(options,{typewriter:true,typingSound:true,typingVolume:0.25},'Actual controls restore independent saved switches');equal(document.querySelector('.focus-countdown small').textContent,strings.notStarted,'Restart never resumes a countdown automatically');equal(apiCalls.length,requestsBeforeReopen,'Restoring preferences never requests statistics or AI');await act(async()=>toolsRoot.unmount());
 
- // Match Studio's real MotionConfig -> div roots and stable sibling keys across
+ // Match Studio's shared div roots and stable sibling keys across
  // normal/bookshelf, Wizard and advanced early-return branches.
- const {MotionConfig}=await import('motion/react');const {Suspense}=await import('react');
+ const {Suspense}=await import('react');
  const shellContainer=document.createElement('div');shellContainer.id='shell-check';document.body.append(shellContainer);const shellRoot=createRoot(shellContainer);
  const shellButtons=text=>[...shellContainer.querySelectorAll('button')].find(node=>node.textContent===text);
  function ShellPattern({branch,book='focus_fixture'}){
   const isEditor=branch==='normal';
   const focusNode=createElement('div',{key:'global-focus-tools',className:'studio-focus-strip'},isEditor?createElement('span',null,'progress'):false,createElement(Suspense,{fallback:null},createElement(FocusTools,{project:book,path:'chapters/chapter-1/draft.txt',visible:isEditor})));
   const feedbackNode=createElement('div',{key:'global-feedback','data-feedback':true});
-  if(branch==='wizard')return createElement(MotionConfig,{reducedMotion:'always'},createElement('div',{className:'studio'},focusNode,feedbackNode,createElement(Suspense,{fallback:null},createElement('main',null,'Wizard'))));
-  if(branch==='advanced')return createElement(MotionConfig,{reducedMotion:'always'},createElement('div',{className:'studio advanced-shell'},focusNode,feedbackNode,createElement('div',{className:'advanced-bar'},'Advanced'),createElement(Suspense,{fallback:null},createElement('main',null,'Legacy'))));
-  return createElement(MotionConfig,{reducedMotion:'always'},createElement('div',{className:'studio'},feedbackNode,createElement('header',null,'Header'),false,focusNode,createElement('main',null,branch)));
+  if(branch==='wizard')return createElement('div',{className:'studio'},focusNode,feedbackNode,createElement(Suspense,{fallback:null},createElement('main',null,'Wizard')));
+  if(branch==='advanced')return createElement('div',{className:'studio advanced-shell'},focusNode,feedbackNode,createElement('div',{className:'advanced-bar'},'Advanced'),createElement(Suspense,{fallback:null},createElement('main',null,'Legacy')));
+  return createElement('div',{className:'studio'},feedbackNode,createElement('header',null,'Header'),false,focusNode,createElement('main',null,branch));
  }
  const shellRender=async(branch,book)=>{await act(async()=>shellRoot.render(createElement(ShellPattern,{branch,book})));await flush();};
  const initialRequests=apiCalls.length;await shellRender('normal');const retainedNode=shellContainer.querySelector('.focus-tools');await act(async()=>shellButtons(strings.startFocus).click());await flush();equal(apiCalls.length,initialRequests+1);

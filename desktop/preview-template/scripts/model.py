@@ -145,8 +145,13 @@ def schemas():
     definitions['location']['properties']['travel_minutes'] = {'type': 'object', 'additionalProperties': {'type': 'number', 'minimum': 0}}
     for key in ['check']:
         definitions['rule']['properties'][key] = {'enum': [None, 'injury', 'knowledge', 'alive', 'time', 'location', 'age', 'item', 'ability', 'sequence', 'manual']}
-    publication = obj({key: {'type': 'string'} for key in
-                       ('chapter_id', 'version_id', 'source_path', 'final_sha256', 'base_sha256')})
+    publication_fields = {key: {'type': 'string'} for key in
+                          ('chapter_id', 'version_id', 'source_path', 'final_sha256', 'base_sha256')}
+    catalog = obj({
+        **{key: {'type': 'string'} for key in ('volume_id', 'volume_title', 'title')},
+        **{key: {'type': 'integer', 'minimum': 1} for key in ('display_number', 'reading_order')},
+    })
+    publication = obj({**publication_fields, 'catalog': catalog}, required=list(publication_fields))
     ledger_entry = {
         'chapter': {'type': 'integer', 'minimum': 1}, 'body_sha256': {'type': 'string'},
         'proposal_id': {'type': 'string'}, 'proposal_sha256': {'type': 'string'},

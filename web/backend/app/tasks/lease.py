@@ -8,7 +8,6 @@ def acquire(engine,name='codex-task.lock'):
     path.parent.mkdir(parents=True,exist_ok=True)
     stream=path.open('a+b')
     try:
-        if path.stat().st_size==0:stream.write(b'0');stream.flush()
         stream.seek(0)
         if os.name=='nt':
             import msvcrt
@@ -16,6 +15,12 @@ def acquire(engine,name='codex-task.lock'):
         else:
             import fcntl
             fcntl.flock(stream,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        # Both platforms can lock an empty file. Initialize the marker only
+        # after acquiring the lease, including after an interrupted first run.
+        if os.fstat(stream.fileno()).st_size == 0:
+            stream.write(b'0')
+            stream.flush()
+            stream.seek(0)
         return stream
     except OSError as error:
         stream.close()

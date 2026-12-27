@@ -276,5 +276,19 @@
   "followParagraph": "เลื่อนตามย่อหน้า",
   "chineseVoiceUnavailable": "ระบบไม่มีเสียงภาษาจีน จึงไม่สามารถอ่านออกเสียงได้",
   "windowsLocalSpeech": "เสียงในเครื่องของ Windows",
-  "createChapter": "สร้างบทใหม่"
+  "createChapter": "สร้างบทใหม่",
+  "searchingManuscript": "กำลังค้นหาในต้นฉบับ…",
+  "searchTermLimit": "ป้อนคำค้นหาไม่เกิน 200 ตัวอักษร",
+  "searchHitCount": "พบ {{matches}} จุด · ต้นฉบับ {{documents}} ฉบับ",
+  "searchOrder": "เรียงผลการค้นหา",
+  "searchDefaultOrder": "ลำดับเริ่มต้น",
+  "searchReadingOrder": "ตามลำดับบท",
+  "previousSearchHit": "ผลลัพธ์ก่อนหน้า",
+  "nextSearchHit": "ผลลัพธ์ถัดไป",
+  "firstSearchPage": "หน้าแรก",
+  "lastSearchPage": "หน้าสุดท้าย",
+  "jumpSearchPage": "ไปที่หน้า",
+  "jumpSearchHint": "ป้อนหมายเลขหน้าแล้วกด Enter",
+  "previousSearchPage": "หน้าก่อนหน้า",
+  "nextSearchPage": "หน้าถัดไป"
 }

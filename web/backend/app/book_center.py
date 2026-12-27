@@ -81,9 +81,10 @@ class BookCenter:
         ws=index.workspace
         engine=getattr(self.registry,'engine',ws.root)
         manuscripts=FormalManuscripts(ws,engine) if cfg['form']!='anthology' else None
-        volumes=index.volumes
+        volumes=list(index.volumes)
         rows=[]
-        for entry in index.chapters:
+        entries=manuscripts.chapters(index) if manuscripts else index.chapters
+        for entry in entries:
             formal=manuscripts.resolve(entry,verify=False) if manuscripts else None
             final=formal['source_path'] if formal else None
             draft=entry.canonical_body('draft')
@@ -99,8 +100,12 @@ class BookCenter:
                     formal={**formal,'source':'STATE_CONFLICT','source_path':None,'error':str(error)}
                     final=None
             conflict=formal and formal['source']=='STATE_CONFLICT'
+            catalog=(formal or {}).get('catalog')
+            if catalog and entry.volume_id and all(v['id']!=entry.volume_id for v in volumes):
+                volumes.append({'id':entry.volume_id,'title':catalog['volume_title']})
             rows.append({**entry.public(),'id':entry.chapter_id,'number':entry.display_number,
                          'missing_title':not entry.title,'title':entry.title or '未命名章节','volume':entry.volume_id,
+                         'catalog_error':formal.get('error') if conflict else None,
                          'status':'CONFLICT' if conflict else 'FINAL' if final else 'DRAFT' if draft else 'UNWRITTEN',
                          'final':final,'draft':draft,'formal_version':formal,
                          'working_versions':[v for v in working_versions(entry) if v['path']!=final],**body_counts(text)})
@@ -166,7 +171,8 @@ class BookCenter:
             label=heading(c)
             if c['status']=='CONFLICT':
                 if not wanted or use_final:
-                    raise ConsoleError(label+'的 State 台账与正式正文冲突，请先核对版本',409,code='FORMAL_VERSION_CONFLICT')
+                    detail = c.get('catalog_error') or 'State 台账与正式正文冲突，请先核对版本'
+                    raise ConsoleError(label+'：'+detail,409,code='FORMAL_VERSION_CONFLICT')
                 warnings.append(label+'正式稿校验失败，本次为试读')
             if not path:warnings.append(label+'未完成，未导出');continue
             document=manuscripts.document(formal) if use_final and formal else ws.content(path)
@@ -178,7 +184,8 @@ class BookCenter:
             selected.append({**c,**body_counts(text),'text':text,'document_revision':document['etag'],
                              'selected_path':path,'version_id':version_id or f'{source.lower()}_{document["etag"]}',
                              'version_source':source,'state_revision':(formal or {}).get('state_revision') if use_final else None,
-                             'volume_title':next((v['title'] for v in catalog['volumes'] if v['id']==c['volume']), '')})
+                             'volume_title':((formal or {}).get('catalog') or {}).get('volume_title') if use_final and (formal or {}).get('catalog')
+                             else next((v['title'] for v in catalog['volumes'] if v['id']==c['volume']), '')})
             if not text.strip():warnings.append(label+'正文为空')
             if '\ufffd' in text or '\x00' in text:warnings.append(label+'可能含乱码或控制字符')
             if c['missing_title']:warnings.append(label+'缺少标题')

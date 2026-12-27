@@ -28,6 +28,65 @@ def get_json(client,url,**kwargs):
     return response.json()
 
 
+def test_opening_defers_only_draft_counts_and_checks_revision_before_decoration(tmp_path,monkeypatch):
+    from app import studio
+    workspace=tmp_path/'demo'
+    shutil.copytree(ENGINE/'desktop/preview-template',workspace)
+    project=json.loads((workspace/'demo-manifest.json').read_text('utf8'))['project']
+    root=workspace/'projects'/project
+    monkeypatch.setenv('NOVEL_STUDIO_DATA',str(tmp_path/'profile'))
+    for n in range(3,47):
+        path=root/f'chapters/chapter-{n}/draft.md'
+        path.parent.mkdir(parents=True)
+        path.write_text(f'# 第{n}章 试读{n}\n\n甲乙','utf8')
+    client,app,_=local_client(workspace)
+    url=f'/api/projects/{project}/studio'
+    selected='chapters/chapter-32/draft.md'
+    seen=[]
+    summary=studio.manuscript_summary
+    def counted(root,rel,*args):
+        seen.append(rel)
+        return summary(root,rel,*args)
+    monkeypatch.setattr(studio,'manuscript_summary',counted)
+    # Opening a long book should not repeatedly validate each deferred draft.
+    # Files actually opened must still go through WorkspaceService.content.
+    from app.workspace.service import WorkspaceService
+    resolved=[]
+    resolve=WorkspaceService.resolve
+    def measured(self,relative,**kwargs):
+        if self.root==root and relative.startswith('chapters/') and relative.endswith('/draft.md'):
+            resolved.append(relative)
+        return resolve(self,relative,**kwargs)
+    monkeypatch.setattr(WorkspaceService,'resolve',measured)
+    original=writing_metrics.observer
+    try:
+        with client:
+            assert client.put('/api/studio/preferences',json={'last_files':{project:selected}}).status_code==200
+            opening=get_json(client,url+'?opening=true')
+            assert len(opening['chapters'])==46
+            assert opening['continue_chapter']['path']==selected
+            assert set(seen)=={selected,'chapters/chapter-1/final.md'}
+            pending={c['path']:c['summary_pending'] for c in opening['chapters'] if 'summary_pending' in c}
+            assert len(pending)==44
+            assert set(resolved)=={selected}
+            (root/'chapters/chapter-9/draft.md').write_text('# 第9章 改后\n\n甲乙丙丁','utf8')
+            shelf=get_json(client,'/api/studio/library?summary_for='+project)
+            assert pending['chapters/chapter-9/draft.md'] not in shelf['summaries']
+            assert shelf['summaries'][pending['chapters/chapter-8/draft.md']]['han']==2
+            assert set(pending).issubset(resolved)
+            resolved.clear()
+            assert 'summaries' not in get_json(client,'/api/studio/library')
+            assert not resolved
+            assert get_json(client,'/api/studio/library?summary_for=unknown')['summaries']=={}
+            full=get_json(client,url)
+            assert not any(c.get('summary_pending') for c in full['chapters'])
+            assert [c['chapter_id'] for c in full['chapters']]==[c['chapter_id'] for c in opening['chapters']]
+            assert full['chapters'][0]['formal_version']==opening['chapters'][0]['formal_version']
+            assert sum(c['han'] for c in full['chapters'])==shelf['projects'][0]['han']
+    finally:
+        writing_metrics.observer=original
+
+
 def test_short_manuscript_dashboard_shelf_and_restart_persistence(tmp_path,monkeypatch):
     # Copy only the public initialization templates, never any development/user project.
     shutil.copytree(ENGINE/'engine',tmp_path/'engine')

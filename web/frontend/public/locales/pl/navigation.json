@@ -265,5 +265,8 @@
   "commandNewChapter": "Utwórz pusty rozdział",
   "groupRecent": "Ostatnio używane",
   "groupLocations": "Miejsce",
-  "groupChapters": "Powiązany rozdział"
+  "groupChapters": "Powiązany rozdział",
+  "writingPoint": "Wróć do ostatniej edycji",
+  "writingPointChanged": "Tekst się zmienił. Poprzednie miejsce pisania nie pasuje już do tej wersji.",
+  "returnToTool_search": "Wróć do wyników wyszukiwania"
 }

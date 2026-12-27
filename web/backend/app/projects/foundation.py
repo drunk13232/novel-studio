@@ -28,12 +28,18 @@ class Foundation:
     def __init__(self,engine,registry,drafts):
         self.engine=engine;self.registry=registry;self.drafts=drafts
 
-    def resources(self):
+    def resources(self, extra_methods=()):
         paths=[self.engine/'.agents/skills/novel-story-architect/SKILL.md',self.engine/'.agents/skills/web-novel-writing-skill/SKILL.md',self.engine/'.novelforge/skills/SKILL.md']
-        for name in ['sw-story-structure','sw-character-conflict']:
-            matches=list((self.engine/'docs/vendor/screenwriting-skills').rglob('SKILL.md'))
-            p=next((p for p in matches if p.parent.name==name or p.parent.name==name.removeprefix('sw-')),None)
-            if not p:raise ConsoleError('缺少共享 Screenwriting Skill：'+name,409)
+        base='docs/vendor/screenwriting-skills'
+        matches=sorted((self.engine/base).rglob('SKILL.md'))
+        for name in ('sw-story-structure','sw-character-conflict',*extra_methods):
+            relative=f'{base}/plugins/screenwriting/skills/{name}/SKILL.md'
+            p=self.engine/relative
+            if not p.is_file():
+                p=next((file for file in matches if file.parent.name==name),None)
+            if p is None:
+                raise ConsoleError('缺少共享 Screenwriting Skill：'+name+'。请按构建说明准备该方法，再运行规划。',409,
+                                   code='SCREENWRITING_METHOD_MISSING',params={'method':name,'path':relative})
             paths.append(p)
         contents=[];provenance=[]
         for p in paths:

@@ -266,5 +266,8 @@
   "groupManuscripts": "本文",
   "groupCharacters": "登場人物",
   "groupLocations": "場所",
-  "groupChapters": "関連する章"
+  "groupChapters": "関連する章",
+  "writingPoint": "前回の編集位置へ",
+  "writingPointChanged": "本文が変更されたため、前回の編集位置を復元できません。",
+  "returnToTool_search": "検索結果に戻る"
 }

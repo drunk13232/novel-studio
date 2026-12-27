@@ -1,5 +1,6 @@
-import assert from 'node:assert/strict';import {writeFile} from 'node:fs/promises';import path from 'node:path';import {pathToFileURL} from 'node:url';
-const {retainHunkChoices:retain}=await import(pathToFileURL(path.resolve('web/frontend/src/revision-hunks.ts')).href);
+import assert from 'node:assert/strict';
+import {writeFile} from 'node:fs/promises';
+import {retainHunkChoices as retain} from '../src/revision-hunks.ts';
 const h=(a,b,c=a,d=b)=>({originalStartLineNumber:a,originalEndLineNumber:b,modifiedStartLineNumber:c,modifiedEndLineNumber:d}),checks=[];
 function check(name,old,selected,next,expected){assert.deepEqual(retain(old,selected,next),expected,name);checks.push(name);}
 const old=[h(3,3),h(20,20)];

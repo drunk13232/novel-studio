@@ -276,5 +276,19 @@
   "followParagraph": "वर्तमान अनुच्छेद के साथ स्क्रॉल करें",
   "chineseVoiceUnavailable": "सिस्टम में चीनी भाषा की आवाज़ नहीं है; पढ़कर सुनाना उपलब्ध नहीं है।",
   "windowsLocalSpeech": "Windows की स्थानीय आवाज़",
-  "createChapter": "नया अध्याय"
+  "createChapter": "नया अध्याय",
+  "searchingManuscript": "पांडुलिपियों में खोज जारी है…",
+  "searchTermLimit": "अधिकतम 200 अक्षर दर्ज करें।",
+  "searchHitCount": "मिलान {{matches}} · पांडुलिपियाँ {{documents}}",
+  "searchOrder": "खोज के नतीजे क्रमबद्ध करें",
+  "searchDefaultOrder": "डिफ़ॉल्ट क्रम",
+  "searchReadingOrder": "अध्यायों का क्रम",
+  "previousSearchHit": "पिछला मिलान",
+  "nextSearchHit": "अगला मिलान",
+  "firstSearchPage": "पहला पेज",
+  "lastSearchPage": "अंतिम पेज",
+  "jumpSearchPage": "पेज पर जाएँ",
+  "jumpSearchHint": "पेज नंबर डालकर Enter दबाएँ",
+  "previousSearchPage": "पिछला पृष्ठ",
+  "nextSearchPage": "अगला पृष्ठ"
 }

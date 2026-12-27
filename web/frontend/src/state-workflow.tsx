@@ -6,6 +6,7 @@ import {t, useUiTranslation} from './i18n';
 import {useCreativeTask, TaskReceipt} from './creative-task';
 import {StudioDialog} from './studio-dialog';
 import {HistoricalState, StateRecovery} from './historical-state';
+import {ProposalCorrection, ProposalReview, type ProposalEdits, type ProposalEvidence} from './state-proposal-editor';
 import './state-workflow.css';
 
 const tr = (key: string, options?: Record<string, unknown>) => t('reliability:' + key, options);
@@ -24,11 +25,10 @@ type Report = {
   status: string; facts: Fact[]; unverified?: {text: string}[]; unknowns: string[];
   origin?: {source: string}; handoff?: {task_id: string};
 };
-type Proposal = {
-  id: string; proposal_sha256: string; base_sha256: string;
-  operations: {file: string; pointer: string; evidence: string; before: unknown; after: unknown}[];
+type Proposal = ProposalEvidence & {
+  base_sha256: string;
   committed: {chapter: number; committed_at?: string} | null;
-  valid: boolean; source_current: boolean; reason?: string;
+  valid: boolean; source_current: boolean; reason?: string; superseded?: boolean;
   author_state_time?: {value: string}; observation_report_id?: string;
 };
 type Workflow = {
@@ -141,22 +141,6 @@ function FactCard({fact, disabled, chapter, onChange, onLocate}: {
   </article>;
 }
 
-function DiffContents({proposal}: {proposal: Proposal}) {
-  return <div className="state-changes">
-    <p>{tr('diffHelp')}</p>
-    {proposal.operations.length === 0 && <p>{tr('noOperations')}</p>}
-    {proposal.operations.map((op, index) => <details open={index === 0 ? true : undefined} key={op.file + op.pointer + index}>
-      <summary>{tr('changeNumber', {count: index + 1})} <code>{op.file} · {op.pointer}</code></summary>
-      <blockquote>{op.evidence}</blockquote>
-      <div className="state-diff-values">
-        <div><strong>{tr('before')}</strong><pre>{JSON.stringify(op.before, null, 2)}</pre></div>
-        <div><strong>{tr('after')}</strong><pre>{JSON.stringify(op.after, null, 2)}</pre></div>
-      </div>
-    </details>)}
-    <details className="state-receipt"><summary>{tr('receiptDetail')}</summary><code>SHA-256 {proposal.proposal_sha256}</code></details>
-  </div>;
-}
-
 export default function StateWorkflow(props: Props) {
   useUiTranslation(['reliability', 'writing', 'common']);
   const {project, file} = props;
@@ -236,7 +220,8 @@ export default function StateWorkflow(props: Props) {
     setTask(activeTask || value.tasks.at(-1) || null);
     const byReport = id ? value.proposals.filter(item => item.observation_report_id === id) : value.proposals;
     const next = byReport.find(item => item.id === preferred) ||
-      byReport.find(item => item.committed) || byReport.find(item => item.valid) || byReport.at(-1);
+      byReport.find(item => item.committed) || byReport.find(item => item.valid) ||
+      byReport.filter(item => !item.superseded).at(-1);
     setSelected(old => next?.id && (preferred || !byReport.some(item => item.id === old)) ? next.id : byReport.some(item => item.id === old) ? old : '');
     const latest = next?.observation_report_id || (!next && value.fact_reports.find(item => item.source_current)?.id);
     if (autoSelect && !id && latest) {
@@ -332,6 +317,12 @@ export default function StateWorkflow(props: Props) {
     }, 'POST');
     setTask(next);
     await readReport(report.id);
+  }
+
+  async function correct(changes: ProposalEdits) {
+    const result = await api<{proposal_id: string}>(url + '/correction', {...source, ...changes}, 'POST');
+    await load(reportId, row?.pagination.page ?? 0, 'all', '', result.proposal_id);
+    setNotice(tr('correctedProposalSaved'));
   }
 
   async function commit() {
@@ -488,9 +479,12 @@ export default function StateWorkflow(props: Props) {
             <span className="state-status">{tr(committed ? 'committed' : diff.valid ? 'validated' : !diff.source_current ? 'stale' : 'notValidated')}</span>
           </div>
           {!diff.valid && !committed && diff.reason && <p className="state-note">{diff.reason}</p>}
-          <DiffContents key={diff.id} proposal={diff}/>
+          <ProposalReview key={diff.id} proposal={diff}/>
+          {!committed && diff.source_current && !diff.superseded && <ProposalCorrection
+            key={diff.id + '-correction'} proposal={diff} disabled={disabled}
+            onSave={changes => void act(() => correct(changes))}/>}
           {!committed && (!diff.valid ? <div className="state-primary-row">
-            <button className={showTime ? '' : 'primary'} disabled={disabled || !diff.source_current} onClick={() => void act(() => stage('validate'))}>{tr('validateNow')}</button>
+            <button className={showTime ? '' : 'primary'} disabled={disabled || !diff.source_current || diff.superseded} onClick={() => void act(() => stage('validate'))}>{tr('validateNow')}</button>
           </div> : <section className="state-confirm">
             <h4>{tr('stepCommit')}</h4>
             <label><input type="checkbox" checked={confirmed} disabled={disabled} onChange={e => setConfirmed(e.target.checked)}/>{tr('confirmState')}</label>

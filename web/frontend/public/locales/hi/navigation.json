@@ -265,5 +265,8 @@
   "commandNewChapter": "नया खाली अध्याय बनाएँ",
   "groupRecent": "हाल में उपयोग किए गए",
   "groupLocations": "स्थान",
-  "groupChapters": "संबंधित अध्याय"
+  "groupChapters": "संबंधित अध्याय",
+  "writingPoint": "अंतिम संपादन पर लौटें",
+  "writingPointChanged": "पाठ बदल गया है। पिछला लेखन स्थान इस संस्करण से मेल नहीं खाता।",
+  "returnToTool_search": "खोज परिणामों पर लौटें"
 }

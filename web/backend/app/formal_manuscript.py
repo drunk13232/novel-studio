@@ -1,9 +1,10 @@
 """Read formal text from the existing State ledger and chapter version archive."""
 import hashlib
 import re
+from dataclasses import replace
 from pathlib import PurePosixPath
 
-from app.chapter_identity import body_storage, committed_addresses, committed_proposal
+from app.chapter_identity import CARD_ID, ChapterRef, body_storage, committed_addresses, committed_proposal
 from app.errors import ConsoleError
 from app.projects.service import committed_ledger
 from app.tasks.router import core_workflow
@@ -31,13 +32,38 @@ class FormalManuscripts:
                     entries = ()
                 else:
                     entries = committed_ledger(ledger) if len(ledger) <= 65536 else committed_ledger.__wrapped__(ledger)
-        addresses = committed_addresses(workspace, entries)
-        self.by_slot = {addresses[entry['chapter']]: entry for entry in entries if entry.get('chapter') in addresses}
-        self.by_id = {entry['publication']['chapter_id']: entry for entry in entries
+        self.entries = tuple(entries)
+        addresses = committed_addresses(workspace, self.entries)
+        self.by_slot = {addresses[entry['chapter']]: entry for entry in self.entries if entry.get('chapter') in addresses}
+        self.by_id = {entry['publication']['chapter_id']: entry for entry in self.entries
                       if isinstance(entry.get('publication'), dict) and isinstance(entry['publication'].get('chapter_id'), str)}
 
     def entry(self, chapter):
         return self.by_id.get(chapter.chapter_id) or self.by_slot.get(chapter.storage_number)
+
+    def chapters(self, index):
+        """Use sealed display data even if an editable card or file is unavailable."""
+        rows = {chapter.chapter_id: chapter for chapter in index.chapters}
+        for identity, entry in self.by_id.items():
+            publication = entry['publication']
+            catalog = publication.get('catalog')
+            chapter = rows.get(identity)
+            if chapter is None:
+                slot = body_storage(publication['source_path'])
+                alias = index.by_slot.get(slot)
+                if alias and not alias.card and alias.chapter_id not in self.by_id:
+                    rows.pop(alias.chapter_id, None)
+                chapter = ChapterRef(identity, '', entry['chapter'], entry['chapter'], slot,
+                                     None, None, None, None, ())
+            if catalog is not None:
+                chapter = replace(chapter, volume_id=catalog['volume_id'], display_number=catalog['display_number'],
+                                  reading_order=catalog['reading_order'], title=catalog['title'])
+            elif chapter.card is None and CARD_ID.fullmatch(identity):
+                # No historical claim about a missing card can be reconstructed from its slot.
+                chapter = replace(chapter, volume_id='', display_number=entry['chapter'],
+                                  reading_order=entry['chapter'], title=None)
+            rows[identity] = chapter
+        return sorted(rows.values(), key=lambda row: (row.reading_order, row.chapter_id))
 
     def resolve(self, chapter, *, verify=True):
         """A broken committed reference is visible and cannot silently fall back to a draft."""
@@ -56,12 +82,17 @@ class FormalManuscripts:
             if publication is not None:
                 path = publication['source_path']
                 version = publication['version_id']
+                catalog = publication.get('catalog')
+                if catalog is None and chapter.card is None and CARD_ID.fullmatch(chapter.chapter_id):
+                    raise ValueError('旧提交缺少可核对的卷章标题和编号，请从备份核对章卡或选择已归档版本')
                 if (publication['chapter_id'] != chapter.chapter_id or not chapter.storage_number
                         or body_storage(path) != chapter.storage_number or not HASH.fullmatch(hash_ or '')
                         or not re.fullmatch(r'revision_[0-9a-f]{32}', version)):
                     raise ValueError('正文版本与章节身份或哈希不匹配')
                 ref = {**base, 'source': 'STATE_COMMIT', 'source_path': path, 'version_id': version,
                        'final_sha256': publication['final_sha256'], 'base_sha256': publication['base_sha256']}
+                if catalog is not None:
+                    ref['catalog'] = catalog
                 if verify:
                     self.document(ref)
                 return ref
@@ -73,12 +104,7 @@ class FormalManuscripts:
                     return {'source': 'LEGACY_FINAL_FILE', 'source_path': original,
                             'chapter_id': chapter.chapter_id, 'state_revision': None}
                 raise ValueError('旧 State 台账缺少可核对的正文哈希')
-            proposal = committed_proposal(self.workspace, entry)
-            paths = ([proposal['final']['body_path']] if proposal else
-                     [path for path in (original, chapter.canonical_body('draft')) if path])
-            for path in paths:
-                if body_storage(path) != chapter.storage_number:
-                    continue
+            for path in self.legacy_candidates(chapter, entry):
                 doc = self.workspace.content(path)
                 if doc['etag'] == hash_:
                     return {**base, 'source': 'VERIFIED_LEGACY_COMMIT', 'source_path': path,
@@ -86,6 +112,22 @@ class FormalManuscripts:
             raise ValueError('旧 State 台账与可读取的正文不匹配')
         except (ConsoleError, OSError, ValueError, KeyError, TypeError) as error:
             return {**base, 'source': 'STATE_CONFLICT', 'source_path': None, 'error': str(error)[:300]}
+
+    def legacy_candidates(self, chapter, entry):
+        """Candidate paths from legacy receipts, without reading manuscript bytes."""
+        proposal = committed_proposal(self.workspace, entry)
+        paths = ([proposal['final']['body_path']] if proposal else
+                 [chapter.canonical_body('final'), chapter.canonical_body('draft')])
+        return [path for path in paths if path and body_storage(path) == chapter.storage_number]
+
+    def source_files(self, ref):
+        """Files whose identity invalidates a derived text index entry."""
+        if ref['source'] == 'STATE_COMMIT':
+            workflow = core_workflow(self.engine)
+            metadata, content, _ = workflow.manuscript_snapshot_paths(
+                self.workspace.root, ref['source_path'], ref['version_id'])
+            return metadata, content
+        return (self.workspace.resolve(ref['source_path']),)
 
     def document(self, ref):
         """Return the exact approved bytes for modern references, including after an external edit."""

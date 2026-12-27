@@ -316,7 +316,11 @@ class WritingAssist:
         add('current-text','当前章已写正文（非 State）','current',tail(body,4000),b.path,'CURRENT_DRAFT_NOT_STATE',revision=doc['etag'])
         from app.formal_manuscript import FormalManuscripts
         manuscripts=FormalManuscripts(ws,self.registry.engine,entries) if chapter else None
+        explicit=set(b.previous_paths)
         previous=list(dict.fromkeys(b.previous_paths))
+        previous_ids=set()
+        if chapter:
+            previous_ids.update(identities.resolve(path=path).chapter_id for path in previous)
         if not previous and chapter:
             if reading_order:
                 earlier=list(reversed(identities.chapters[max(0,position-3):position-1]))
@@ -326,41 +330,80 @@ class WritingAssist:
             for ref in earlier:
                 formal=manuscripts.resolve(ref,verify=False)
                 if formal and formal['source']=='STATE_CONFLICT':
-                    warnings.append('PREVIOUS_FORMAL_VERSION_UNAVAILABLE');continue
+                    warnings.append('PREVIOUS_FORMAL_VERSION_UNAVAILABLE')
+                    continue
                 path=formal['source_path'] if formal else ref.canonical_body('draft')
-                if path:previous.append(path)
-            if not previous and (position if reading_order else n)>1:warnings.append('NEARBY_CHAPTER_CONTEXT_UNAVAILABLE')
+                if path:
+                    previous.append(path)
+                    previous_ids.add(ref.chapter_id)
+            if not previous and (position if reading_order else n)>1:
+                warnings.append('NEARBY_CHAPTER_CONTEXT_UNAVAILABLE')
         for q in b.queries:
+            if chapter is None or historical_unknown:
+                break
             selected_paths=0
-            for hit in self.tools.search(p,q,locked=locked,before_reading_order=position,identities=identities):
-                path=hit.get('path','')
-                # Automatic retrieval may match this chapter or a later draft.
-                # Those are not preceding context; explicit future paths still fail.
-                if not chapter or int(hit.get('reading_order',position))>=position:continue
-                if path and path not in previous:
-                    previous.append(path);selected_paths+=1
-                    if selected_paths>=4:break
-        if historical_unknown:previous=[]
+            for hit in self.tools.search(p,q,locked=locked,before_reading_order=position,
+                                         identities=identities,manuscripts=manuscripts):
+                hit_id=hit['chapter_id']
+                if hit_id in previous_ids or hit_id not in identities.by_id:
+                    continue
+                prior=identities.by_id[hit_id]
+                formal=manuscripts.resolve(prior,verify=False)
+                # Recheck the selected identity against the authority captured
+                # for this Writer request. Indexes only locate matching chapters.
+                if formal and (hit['path']!=formal['source_path']
+                               or formal.get('body_sha256') and hit['revision']!=formal['body_sha256']):
+                    continue
+                previous.append(hit['path'])
+                previous_ids.add(hit_id)
+                selected_paths+=1
+                if selected_paths>=4:
+                    break
+        if historical_unknown:
+            previous=[]
         for path in previous[:8]:
-            if not chapter:raise ConsoleError('前文参考只能来自本作品当前章之前；不能引用未来章节',409)
+            if not chapter:
+                raise ConsoleError('前文参考只能来自本作品当前章之前；不能引用未来章节',409)
             prior=identities.resolve(path=path)
-            if prior.reading_order>=position:raise ConsoleError('前文参考只能来自本作品当前章之前；不能引用未来章节',409)
+            if prior.reading_order>=position:
+                raise ConsoleError('前文参考只能来自本作品当前章之前；不能引用未来章节',409)
             if time:
                 previous_time=scope['time_of']((prior.card or {}).get('story_time'))
                 if previous_time is None or previous_time>scope['at']:
-                    warnings.append('PREVIOUS_STORY_TIME_UNKNOWN_OR_FUTURE');continue
+                    warnings.append('PREVIOUS_STORY_TIME_UNKNOWN_OR_FUTURE')
+                    continue
             formal=manuscripts.resolve(prior,verify=False)
-            approved=formal and formal['source_path']==path
+            approved=bool(formal and formal['source_path']==path)
+            if formal and not approved and path not in explicit:
+                continue
             try:
                 source=manuscripts.document(formal) if approved else ws.content(path)
             except ConsoleError:
-                if not approved:raise
-                warnings.append('PREVIOUS_FORMAL_VERSION_UNAVAILABLE');continue
+                if not approved:
+                    raise
+                warnings.append('PREVIOUS_FORMAL_VERSION_UNAVAILABLE')
+                continue
             text=normalized(source)
-            committed=approved and formal.get('state_revision') is not None and any(addresses.get(seq)==prior.storage_number for seq in scope['committed'])
-            if not committed:warnings.append('PREVIOUS_DRAFT_NOT_COMMITTED')
-            excerpt=tail(text,1600)
-            add('chapter:'+path,'前文 · '+str(prior.display_number),'chapter',excerpt,path,'PUBLIC_TEXT_NOT_ACTOR_KNOWLEDGE',revision=source['etag'])
+            committed=approved and formal.get('state_revision') is not None and any(
+                addresses.get(seq)==prior.storage_number for seq in scope['committed'])
+            if not committed:
+                warnings.append('PREVIOUS_DRAFT_NOT_COMMITTED')
+            if approved:
+                basis='PUBLIC_TEXT_NOT_ACTOR_KNOWLEDGE'
+                title='正式前文 · '
+                version_source=formal['source']
+            elif formal:
+                basis='AUTHOR_SELECTED_HISTORICAL_NOT_ACTOR_KNOWLEDGE'
+                title='作者明确选用的历史稿 · '
+                version_source='HISTORICAL_WORKING_COPY'
+            else:
+                basis='DRAFT_NOT_CANON_NOT_ACTOR_KNOWLEDGE'
+                title='创作草稿参考 · '
+                version_source='DRAFT'
+            add('chapter:'+path,title+str(prior.display_number),'chapter',tail(text,1600),path,basis,
+                revision=source['etag'],chapter_id=prior.chapter_id,volume_id=prior.volume_id,
+                reading_order=prior.reading_order,version_source=version_source,
+                version_id=(formal.get('version_id') if approved else None))
         for id in dict.fromkeys(b.candidate_ids):
             proposal=self.tools.candidate(p,id)
             if proposal.get('project_id')!=p or proposal.get('status')!='PROPOSED':raise ConsoleError('参考候选不属于当前作品或已处理',409)

@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from app.version import release_info
 from app.errors import ConsoleError
 from app.tasks.storage import atomic_json
-from app.workspace.service import sha, modified
+from app.workspace.service import WorkspaceService, sha, modified
 from app.appearance import ThemeId,ThemeCustomization,THEME_IDS,DARK_THEMES
 
 
@@ -29,8 +29,9 @@ def body_counts(text,strip_header=True):
 
 @lru_cache(maxsize=1024)
 def manuscript_summary(root,relative,mtime,ctime,size):
-    from app.projects.service import NovelWorkspace
-    content=NovelWorkspace(Path(root)).content(relative)
+    # Read-only counts never expose text or grant edit rights. The directory
+    # already resolves formal versions against the ledger once per book.
+    content=WorkspaceService(Path(root)).content(relative)
     lines=content['content'].splitlines();heading=lines[0] if lines else ''
     title=re.sub(r'^(?:#+\s*)?第[一二三四五六七八九十百千零〇\d]+章\s*','',heading).strip()
     return {**body_counts(content['content']),'modified_at':content['modified_at'],
@@ -328,14 +329,28 @@ def studio_routes(registry,planning,settings):
     lock=APP_STATE_LOCK
 
     def read_json(path,default):
-        try:return json.loads(path.read_text(encoding='utf8'))
+        try:
+            value=json.loads(path.read_text(encoding='utf-8-sig'))
+            if path==root/'preferences.json' and not isinstance(value,dict):return default
+            return value
         except (OSError,ValueError):return default
 
-    def chapter_rows(project,index=None):
+    def chapter_rows(project,*,opening=False,summaries=None):
         from app.formal_manuscript import FormalManuscripts
-        index=index or planning.identities(project)
+        index,scanned=planning.chapter_snapshot(project)
         ws=index.workspace
         manuscripts=FormalManuscripts(ws,registry.engine)
+        # Never defer formal validation. Only the UI's initial directory can
+        # omit unrelated draft counts; other callers keep the full contract.
+        deferred=opening and len(index.chapters)>40
+        resume_paths=set()
+        if deferred:
+            prefs=read_json(root/'preferences.json',{})
+            if isinstance(prefs,dict):
+                for field in ('last_files','last_edited_files'):
+                    paths=prefs.get(field)
+                    if isinstance(paths,dict) and isinstance(paths.get(project),str):
+                        resume_paths.add(paths[project])
         rows=[]
         for entry in index.chapters:
             row={**entry.public(),'number':entry.storage_number or entry.display_number,
@@ -346,15 +361,16 @@ def studio_routes(registry,planning,settings):
             final_path=formal['source_path'] if formal else None
             revisions=[];drafts=[];finals=[]
             for rel in entry.bodies:
-                file=ws.resolve(rel);stem=file.stem
+                stem=Path(rel).stem
+                mtime=scanned[rel].st_mtime
                 if rel==final_path:
-                    finals.append((rel,file.stat().st_mtime,'final'))
+                    finals.append((rel,mtime,'final'))
                 elif stem.startswith('manual-'):
-                    revisions.append((rel,file.stat().st_mtime,'revision'))
+                    revisions.append((rel,mtime,'revision'))
                 elif stem=='final' or stem.endswith(('-final','_final')):
-                    revisions.append((rel,file.stat().st_mtime,'older_file'))
+                    revisions.append((rel,mtime,'older_file'))
                 else:
-                    drafts.append((rel,file.stat().st_mtime,'draft'))
+                    drafts.append((rel,mtime,'draft'))
             revisions.sort(key=lambda row:row[1],reverse=True)
             working=[r for r in revisions if r[2]=='revision']
             preferred=working or finals or drafts
@@ -365,10 +381,19 @@ def studio_routes(registry,planning,settings):
                        versions=[{'path':r[0],'label':{'final':'正式稿','draft':'原草稿','older_file':'历史定稿文件'}.get(r[2]) or '修订稿 · '+datetime.fromtimestamp(r[1]).strftime('%m-%d %H:%M')} for r in revisions+finals+drafts])
             row['han']=row['characters']=0;row['modified_at']=None
             if preferred:
-                relative=preferred[0][0];stat=ws.resolve(relative).stat()
+                relative=preferred[0][0];stat=scanned[relative]
+                # A background result may only decorate the same draft revision.
+                if not formal and (deferred or summaries is not None):
+                    stamp=f'{entry.chapter_id}:{relative}:{stat.st_mtime_ns}:{stat.st_ctime_ns}:{stat.st_size}'
+                    if deferred and not resume_paths.intersection(entry.bodies):
+                        row.update(summary_pending=stamp,modified_at=modified(stat))
+                        rows.append(row)
+                        continue
                 summary=manuscript_summary(str(ws.root),relative,stat.st_mtime_ns,stat.st_ctime_ns,stat.st_size)
                 row.update({k:v for k,v in summary.items() if k!='heading_title'})
                 if summary['heading_title']:row['title']=summary['heading_title']
+                if summaries is not None and not formal:
+                    summaries[stamp]={k:row[k] for k in ('title','han','characters')}
             if final_path and formal.get('body_sha256') and not working:
                 approved=manuscripts.document(formal)
                 row.update(body_counts(approved['content']))
@@ -377,7 +402,7 @@ def studio_routes(registry,planning,settings):
             rows.append(row)
         from app.projects.writing_config import story_row
         single=story_row(ws,registry.get(project))
-        return index.volumes,([single] if single else [])+rows
+        return index,([single] if single else [])+rows
 
     @router.get('/api/studio/fonts')
     def fonts(refresh:bool=False):
@@ -385,9 +410,9 @@ def studio_routes(registry,planning,settings):
         if refresh:installed_fonts.cache_clear()
         return installed_fonts()
 
-    @router.get('/api/studio/preferences')
-    def preferences():
-        saved=read_json(root/'preferences.json',{})
+    def parse_preferences(saved):
+        if not isinstance(saved,dict) or not isinstance(saved.get('workspaces',{}),dict):
+            raise ValueError('Invalid preference structure')
         if 'appearance' not in saved:saved['appearance']='night' if saved.get('theme')=='dark' else 'moon'
         # A missing/unknown old skin must not prevent manual writing. Reading
         # fallback never rewrites the saved preferences or a novel.
@@ -400,6 +425,24 @@ def studio_routes(registry,planning,settings):
             if isinstance(workspace.get('appearance_customizations'),dict):workspace['appearance_customizations']={key:value for key,value in workspace['appearance_customizations'].items() if key in THEME_IDS}
         prefs=Preferences.model_validate(saved)
         prefs.theme='dark' if prefs.appearance in DARK_THEMES else 'light'
+        return prefs
+
+    def existing_preferences():
+        # Only absence means first use. An unreadable file may be the only
+        # copy of the author's last workspace, layout and autosave choice.
+        try:
+            saved=json.loads((root/'preferences.json').read_text(encoding='utf-8-sig'))
+            return parse_preferences(saved)
+        except FileNotFoundError:
+            return Preferences()
+        except (OSError,ValueError,TypeError,RecursionError) as error:
+            raise ConsoleError('无法读取个人设置。原文件已保留，请检查后重新读取。',503,
+                               code='PREFERENCES_UNREADABLE') from error
+
+    @router.get('/api/studio/preferences')
+    def preferences():
+        with lock:
+            prefs=existing_preferences()
         return {'preferences':prefs.model_dump(),
                 'workspace':'独立演示工作区' if os.environ.get('NOVEL_DEMO') else str(settings.workspace),
                 'app_data':'独立演示应用数据' if os.environ.get('NOVEL_DEMO') else str(root),
@@ -422,7 +465,9 @@ def studio_routes(registry,planning,settings):
                 if tab.get('path'):registry.workspace(project).resolve(tab['path'])
             layout=value.get('layout',{})
             if not isinstance(layout,dict) or any(k not in {'manuscript','reference'} or not isinstance(v,(int,float)) or not 0<=v<=100 for k,v in layout.items()):raise ConsoleError('工作区布局无效',422)
-        with lock:atomic_json(root/'preferences.json',body.model_dump())
+        with lock:
+            existing_preferences()
+            atomic_json(root/'preferences.json',body.model_dump())
         return body.model_dump()
 
     @router.get('/api/studio/reference-reading')
@@ -479,12 +524,14 @@ def studio_routes(registry,planning,settings):
         return {'scope':project or 'public','items':result[:120]}
 
     @router.get('/api/studio/library')
-    def library():
+    def library(summary_for:str|None=None):
         registry.scan();rows=[];resume_prefs=read_json(root/'preferences.json',{})
+        summaries={}
         for id,m in registry.rows.items():
             if m['status']['phase']=='ARCHIVED':continue
             try:
-                volumes,chapters=chapter_rows(id)
+                index,chapters=chapter_rows(id,summaries=summaries if id==summary_for else None)
+                volumes=index.volumes
                 written=[c for c in chapters if c['path']]
                 continuing=continuation(chapters,resume_prefs,id)
                 anthology=None
@@ -497,13 +544,17 @@ def studio_routes(registry,planning,settings):
                 rows.append({'writing':writing_config(m),'phase':m['status']['phase'],'goals':writing.get('goals',{}),'writing_progress':compact_progress(writing,id),'id':id,'title':m['title'],'genre':m['genre']['primary'],'author':read(safe(registry.workspace(id).root,'metadata/studio/export.json'),{}).get('author',''),'cover_url':f'/api/projects/{id}/covers/assets/{cover["asset_id"]}' if cover.get('asset_id') else None,
                              'volumes':volumes,'chapter_count':len(written),'collection_count':len(anthology['chapters']) if anthology else None,'han':sum(c['han'] for c in anthology['chapters']) if anthology else sum(c['han'] for c in written),
                              'continue_chapter':continuing,'updated_at':max([c['modified_at'] for c in written if c['modified_at']]+[m['status']['updated_at']])})
-            except ConsoleError as error:rows.append({'id':id,'title':m['title'],'error':str(error),'error_code':error.code})
-        return {'projects':rows,'errors':registry.errors}
+            except ConsoleError as error:
+                if id==summary_for:summaries.clear()
+                rows.append({'id':id,'title':m['title'],'error':str(error),'error_code':error.code})
+        result={'projects':rows,'errors':registry.errors}
+        if summary_for:result['summaries']=summaries
+        return result
 
     @router.get('/api/projects/{project}/studio')
-    def workspace(project:str):
-        index=planning.identities(project)
-        volumes,chapters=chapter_rows(project,index)
+    def workspace(project:str,opening:bool=False):
+        index,chapters=chapter_rows(project,opening=opening)
+        volumes=index.volumes
         from app.projects.writing_config import writing
         m=registry.get(project)
         return {'title':m['title'],'writing':writing(m),'volumes':volumes,'chapters':chapters,'identity_conflicts':index.conflicts,'continue_chapter':continuation(chapters,read_json(root/'preferences.json',{}),project)}
@@ -612,11 +663,20 @@ def studio_routes(registry,planning,settings):
             _,value,revision=recovery_snapshot(project,path)
             return {**value,'recovery_revision':revision} if value is not None else None
 
+    def recovery_precondition(if_match:str|None):
+        if if_match is None:return None  # explicit legacy clients
+        match=re.fullmatch(r'"([0-9a-f]{64}|missing)"',if_match)
+        if not match:raise ConsoleError('恢复副本版本校验无效，未修改副本。',422,code='RECOVERY_INVALID')
+        return match.group(1)
+
     @router.put('/api/projects/{project}/studio/recovery')
-    def put_recovery(project:str,body:Recovery):
+    def put_recovery(project:str,body:Recovery,if_match:str|None=Header(default=None,alias='If-Match')):
         # The on-disk format is unchanged. The revision is a response-only receipt.
+        expected=recovery_precondition(if_match)
         with lock:
-            target=recovery_path(project,body.path)
+            target,_,current=recovery_snapshot(project,body.path)
+            if expected is not None and current!=expected:
+                raise ConsoleError('恢复副本已变化，较新副本已保留。请重新打开后查看。',412,code='RECOVERY_CHANGED')
             atomic_json(target,{**body.model_dump(),'saved_at':datetime.now(timezone.utc).isoformat()})
             revision=hashlib.sha256(target.read_bytes()).hexdigest()
         return {'saved':True,'recovery_revision':revision}
@@ -624,11 +684,7 @@ def studio_routes(registry,planning,settings):
     @router.delete('/api/projects/{project}/studio/recovery')
     def delete_recovery(project:str,path:str,if_match:str|None=Header(default=None,alias='If-Match')):
         # Legacy explicit callers remain compatible; current automatic cleanup always supplies a strong precondition.
-        expected=None
-        if if_match is not None:
-            match=re.fullmatch(r'"([0-9a-f]{64}|missing)"',if_match)
-            if not match:raise ConsoleError('恢复副本版本校验无效，未执行清理。',422,code='RECOVERY_INVALID')
-            expected=match.group(1)
+        expected=recovery_precondition(if_match)
         with lock:
             target=recovery_path(project,path)
             if expected is not None:

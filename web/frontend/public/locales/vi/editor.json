@@ -276,5 +276,19 @@
   "followParagraph": "Theo dõi đoạn đang đọc",
   "chineseVoiceUnavailable": "Hệ thống thiếu giọng tiếng Trung, không thể đọc thành tiếng.",
   "windowsLocalSpeech": "Giọng đọc cục bộ của Windows",
-  "createChapter": "Tạo chương"
+  "createChapter": "Tạo chương",
+  "searchingManuscript": "Đang tìm trong bản thảo…",
+  "searchTermLimit": "Nhập tối đa 200 ký tự.",
+  "searchHitCount": "{{matches}} kết quả · {{documents}} bản thảo",
+  "searchOrder": "Sắp xếp kết quả tìm kiếm",
+  "searchDefaultOrder": "Thứ tự mặc định",
+  "searchReadingOrder": "Thứ tự chương",
+  "previousSearchHit": "Kết quả trước",
+  "nextSearchHit": "Kết quả tiếp theo",
+  "firstSearchPage": "Trang đầu",
+  "lastSearchPage": "Trang cuối",
+  "jumpSearchPage": "Đi tới trang",
+  "jumpSearchHint": "Nhập số trang rồi nhấn Enter",
+  "previousSearchPage": "Trang trước",
+  "nextSearchPage": "Trang sau"
 }

@@ -3,6 +3,7 @@
  * editor mutation, new dependency or runtime-network download is introduced.
  */
 import path from 'node:path';
+import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 
 export async function editorStateReader(page, root) {
@@ -18,4 +19,19 @@ export async function editorStateReader(page, root) {
   if(!view)throw new Error('CodeMirror view is unavailable; never fall back to visible text');
   return view.state.doc.toString();
  });
+}
+
+/** The normal browsing cursor may belong to an older revision. Check the
+ * whole current document, then scroll and check the rendered final line. */
+export async function checkReloadedDraft(page, root, expected, marker) {
+ const read = await editorStateReader(page, root);
+ const state = await read();
+ const expectedBody = expected.toString('utf8').replace(/^\uFEFF/,'').replace(/\r\n/g,'\n').replace(/^#{1,6} [^\n]+\n+/,'');
+ assert.equal(state,expectedBody);
+ const content = page.locator('.manuscript-editor .cm-content');
+ const visibleBeforeScroll = (await content.innerText()).includes(marker);
+ await page.locator('.manuscript-editor .cm-scroller').evaluate(el=>{el.scrollTop=el.scrollHeight;});
+ await page.waitForFunction(ending=>document.querySelector('.manuscript-editor .cm-content')?.innerText.includes(ending),marker);
+ assert((await content.innerText()).includes(marker));
+ return {utf16:state.length,fullBodyMatches:true,visibleBeforeScroll,visibleAfterScroll:true};
 }

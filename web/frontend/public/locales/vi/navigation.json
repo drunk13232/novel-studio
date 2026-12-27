@@ -266,5 +266,8 @@
   "commandNewChapter": "Tạo chương trống",
   "groupRecent": "Dùng gần đây",
   "groupLocations": "Địa điểm",
-  "groupChapters": "Chương liên kết"
+  "groupChapters": "Chương liên kết",
+  "writingPoint": "Về vị trí chỉnh sửa cuối",
+  "writingPointChanged": "Văn bản đã thay đổi. Vị trí viết trước đó không còn khớp với phiên bản này.",
+  "returnToTool_search": "Quay lại kết quả tìm kiếm"
 }

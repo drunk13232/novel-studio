@@ -51,9 +51,12 @@ def test_candidate_etag_blocks_late_adoption(local):
     with pytest.raises(ConsoleError):t.decide(p,row['id'],Decision(action='accept',originalHash=row['originalHash'],candidate='late',candidate_etag=old))
     assert t.doc(p,d['path'])['etag']==d['etag']
 
-def test_explicit_accept_once_uses_existing_guard(local):
+def test_explicit_accept_once_uses_existing_guard(local,monkeypatch):
+    index_calls=[]
+    monkeypatch.setattr(local[1].state.studio_tools,'index',lambda *args:index_calls.append(args))
     t,p,row,d=stage(local);saved=save(t,p,row,'explicit author choice');result=t.decide(p,row['id'],Decision(action='accept',originalHash=row['originalHash'],candidate=saved['draft']['text'],candidate_etag=saved['etag']))
     assert result['status']=='ACCEPTED' and 'explicit author choice' in result['file']['content']
+    assert index_calls==[]
     with pytest.raises(ConsoleError):save(t,p,row,'late edit')
     with pytest.raises(ConsoleError):t.decide(p,row['id'],Decision(action='accept',originalHash=row['originalHash'],candidate='repeat'))
 

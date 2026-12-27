@@ -265,5 +265,8 @@
   "commandNewChapter": "إنشاء فصل فارغ",
   "groupRecent": "المستخدمة مؤخرًا",
   "groupLocations": "المكان",
-  "groupChapters": "ربط بفصل"
+  "groupChapters": "ربط بفصل",
+  "writingPoint": "العودة إلى آخر تعديل",
+  "writingPointChanged": "تغيّر النص. لم يعد موضع الكتابة السابق يطابق هذه النسخة.",
+  "returnToTool_search": "العودة إلى نتائج البحث"
 }

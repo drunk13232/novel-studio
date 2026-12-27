@@ -265,5 +265,8 @@
   "commandNewChapter": "نیا خالی باب بنائیں",
   "groupRecent": "حال ہی میں استعمال شدہ",
   "groupLocations": "مقام",
-  "groupChapters": "منسلک باب"
+  "groupChapters": "منسلک باب",
+  "writingPoint": "آخری ترمیم پر واپس جائیں",
+  "writingPointChanged": "متن تبدیل ہو گیا ہے۔ پچھلی تحریری جگہ اب اس نسخے سے مطابقت نہیں رکھتی۔",
+  "returnToTool_search": "تلاش کے نتائج پر واپس جائیں"
 }

@@ -3,8 +3,11 @@
 Manuscripts, Canon and State retain their existing authorities. No review engine.
 """
 import json,re,threading,uuid
+from typing import Literal
 from pathlib import Path
-from fastapi import APIRouter,Request
+from app.manuscript_index import ManuscriptIndex, normalized
+from app.manuscript_search import SearchCursor, search_manuscripts
+from fastapi import APIRouter,Query,Request
 from pydantic import BaseModel,ConfigDict,Field,StrictInt
 from app.errors import ConsoleError
 from app.library.storage import safe,read,write,digest,now,checkpoint,database,write_guard
@@ -15,7 +18,6 @@ from app.tasks.router import core_workflow
 
 def text_hash(text):return digest(text.encode('utf8'))
 def lf_text(text):return text.replace('\r\n','\n').replace('\r','\n')
-def normalized(row):return row['content'].replace('\r\n','\n') if row['line_ending']=='CRLF' else row['content']
 def utf16_slice(text,start,end):
     try:return text.encode('utf-16-le')[start*2:end*2].decode('utf-16-le')
     except UnicodeError:raise ConsoleError('选区切断了 Unicode 字符',422)
@@ -320,8 +322,6 @@ class StudioTools:
             if body.reviewed_append_revision:row['reviewed_append_revision']=body.reviewed_append_revision
             row.update(status='ACCEPTED',accepted_text=body.candidate,decided_at=now(),saved_path=saved['path'],pre_revision=revision['id'])
             write(self.candidate_path(p,id),row)
-            try:self.index(p)
-            except Exception:pass # Index is disposable; a successful prose save stays successful.
             return {'status':'ACCEPTED','file':saved,'location':accepted_location(row['start'],row['selected_text'],replacement,saved['etag']),'requires_state_revalidation':True}
     def notes(self,p,path,author=False):
         doc=self.doc(p,path);text=normalized(doc);rows=[]
@@ -441,68 +441,38 @@ class StudioTools:
                     for node in nodes:
                         if node['id']==link.get('id'):node['avatar']=f'/api/projects/{p}/assets/{a["id"]}/file?thumbnail=true'
         return {'nodes':nodes,'edges':edges,'preferences':self.preference(p,'graph'),'historical':historical,'note':'暂无该时期的关系记录' if historical and not edges else '关系只读；有向箭头只来自明确方向，状态人物对保持无向。'}
-    def index(self,p,identities=None):
-        # Keep the existing FTS table; only changed bodies are read/reindexed.
-        identities=identities or self.identity_index(p)
-        ws=identities.workspace;specs={}
-        for entry in identities.chapters:
-            identity=(entry.chapter_id,str(entry.storage_number),str(entry.display_number),
-                      str(entry.reading_order),entry.volume_id,entry.title or f'第 {entry.display_number} 章')
-            for path in entry.bodies:specs[path]=identity
+    def index(self,p,identities=None,manuscripts=None):
+        """Index the same approved body that the current book and Writer resolve."""
+        from app.formal_manuscript import FormalManuscripts
+        scanned = None
+        if identities is None:
+            if hasattr(self.planning,'chapter_snapshot'):
+                identities, scanned = self.planning.chapter_snapshot(p)
+            else:
+                identities = self.identity_index(p)
+        ws=identities.workspace
+        manuscripts=manuscripts or FormalManuscripts(ws,getattr(self.registry,'engine',ws.root))
         from app.projects.writing_config import story_row
-        story=story_row(ws,self.registry.get(p))
-        if story:
-            for v in story['versions']:specs[v['path']]=(story['id'],'0','0','0','',story['title'])
+
         with self.lock,database(ws.root) as db:
-            columns={r[1] for r in db.execute('PRAGMA table_info(studio_body_fts)')}
-            if columns and 'reading_order' not in columns:
-                db.execute('DROP TABLE studio_body_fts')
-                db.execute('DROP TABLE IF EXISTS studio_body_stamps')
-            db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS studio_body_fts USING fts5(path UNINDEXED,chapter_id UNINDEXED,number UNINDEXED,display_number UNINDEXED,reading_order UNINDEXED,volume UNINDEXED,title UNINDEXED,revision UNINDEXED,content,tokenize='trigram')")
-            db.execute('CREATE TABLE IF NOT EXISTS studio_body_stamps (path TEXT PRIMARY KEY,stamp TEXT NOT NULL)')
-            known=dict(db.execute('SELECT path,stamp FROM studio_body_stamps'));existing={r[0] for r in db.execute('SELECT path FROM studio_body_fts')}
-            for rel in (set(known)|existing)-set(specs):
-                db.execute('DELETE FROM studio_body_fts WHERE path=?',(rel,));db.execute('DELETE FROM studio_body_stamps WHERE path=?',(rel,))
-            for rel,spec in specs.items():
-                f=safe(ws.root,rel);stat=f.stat();stamp=json.dumps([stat.st_mtime_ns,stat.st_size,stat.st_ctime_ns,*spec])
-                if known.get(rel)==stamp and rel in existing:continue
-                doc=ws.content(rel);after=f.stat()
-                if (after.st_mtime_ns,after.st_size)!=(stat.st_mtime_ns,stat.st_size):raise ConsoleError('建立索引期间正文改变，请重试',409)
-                db.execute('DELETE FROM studio_body_fts WHERE path=?',(rel,))
-                db.execute('INSERT INTO studio_body_fts VALUES (?,?,?,?,?,?,?,?,?)',(rel,*spec,doc['etag'],normalized(doc)))
-                db.execute('INSERT OR REPLACE INTO studio_body_stamps VALUES (?,?)',(rel,stamp))
-        return len(specs)
+            story=story_row(ws,self.registry.get(p),include_text_counts=False)
+            return ManuscriptIndex(db,identities,manuscripts,scanned=scanned).refresh(story)
+
     def search(self,p,q,volume='',chapter='',locked=False,before_chapter=None,*,literal=False,
-               before_reading_order=None,identities=None,storage_slots=None):
+               before_reading_order=None,identities=None,storage_slots=None,manuscripts=None,
+               page=None,order='relevance',cursor=None):
         if not q or len(q)>200:raise ConsoleError('请输入 1—200 字检索词',422)
         from contextlib import nullcontext
         with (nullcontext() if locked else write_guard(self.registry.engine)):
-            if identities is None:self.index(p)
-            else:self.index(p,identities)
-        hits=[]
-        with database(self.root(p)) as db:
-            use_fts=len(q)>=3 and not literal
-            predicate='content MATCH ?' if use_fts else 'instr(content,?)>0'
-            query='"'+q.replace('"','""')+'"' if use_fts else q
-            bounds=[]
-            if before_chapter is not None:bounds.append(('number',before_chapter))
-            if before_reading_order is not None:bounds.append(('reading_order',before_reading_order))
-            temporal=''.join(' AND CAST('+column+' AS INTEGER) < ?' for column,_ in bounds)
-            if storage_slots is not None:
-                temporal+=' AND CAST(number AS INTEGER) IN (SELECT value FROM json_each(?))'
-            ranking='bm25(studio_body_fts),' if use_fts else ''
-            ordering=' ORDER BY '+ranking+'CAST(reading_order AS INTEGER) DESC,path'
-            parameters=(volume,'',volume,chapter,'',chapter,query)+tuple(value for _,value in bounds)
-            if storage_slots is not None:parameters+=(json.dumps(sorted(storage_slots)),)
-            for row in db.execute('SELECT path,chapter_id,number,display_number,reading_order,volume,title,revision,content FROM studio_body_fts WHERE (? = ? OR volume=?) AND (? = ? OR chapter_id=?) AND '+predicate+temporal+ordering+' LIMIT 100',parameters):
-                path,cid,n,display,position,vid,title,revision,text=row
-                for m in list(re.finditer(re.escape(q),text))[:10]:
-                    hits.append({'path':path,'chapter_id':cid,'number':n,'display_number':int(display),
-                                 'reading_order':int(position),'volume_id':vid,'title':title,'revision':revision,
-                                 'exact':q,'start':utf16_index(text,m.start()),'end':utf16_index(text,m.end()),
-                                 'excerpt':text[max(0,m.start()-35):m.end()+65],'prefix':text[max(0,m.start()-32):m.start()],
-                                 'suffix':text[m.end():m.end()+32]})
-        return hits
+            self.index(p,identities,manuscripts)
+            with database(self.root(p)) as db:
+                db.execute('BEGIN')
+                return search_manuscripts(
+                    db, q, volume=volume, chapter=chapter, literal=literal,
+                    before_chapter=before_chapter, before_reading_order=before_reading_order,
+                    storage_slots=storage_slots, page=page, order=order, cursor=cursor,
+                )
+
 
 def studio_tool_routes(tools):
     router=APIRouter(prefix='/api/projects/{project}/studio-tools')
@@ -537,5 +507,14 @@ def studio_tool_routes(tools):
     @router.put('/board')
     def order(project:str,body:Order):return tools.reorder(project,body)
     @router.get('/search')
-    def search(project:str,q:str,volume:str='',chapter:str=''):return tools.search(project,q,volume,chapter)
+    def search(project:str, q:str, volume:str='', chapter:str='',
+               page:int | None=Query(None, ge=1), order:Literal['relevance','reading']='relevance',
+               at_path:str='', at_revision:str='', at_occurrence:int=Query(0, ge=0),
+               step:int=Query(0, ge=-1, le=1)):
+        cursor = None
+        if at_path or at_revision or at_occurrence or step:
+            if not (page and at_path and at_revision and at_occurrence):
+                raise ConsoleError('检索位置不完整，请重新检索', 422)
+            cursor = SearchCursor(at_path, at_revision, at_occurrence, step)
+        return tools.search(project,q,volume,chapter,page=page,order=order,cursor=cursor)
     return router

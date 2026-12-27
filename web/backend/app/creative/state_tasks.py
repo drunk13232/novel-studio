@@ -12,11 +12,12 @@ from app.chapter_identity import committed_addresses
 from app.errors import ConsoleError
 from app.models.requests import TaskRequest,TaskOptions
 from app.projects.foundation import schema
-from app.library.storage import checkpoint,digest,write,now,write_guard
+from app.library.storage import checkpoint,digest,write,write_bytes,now,write_guard
 from app.studio_tools import normalized
 from app.workspace.service import text_document
 from .writing import Strict
 from .tasks import adapter,metadata
+from .checker_scope import compact,scoped_checker_input
 
 class Finding(Strict):
     source:Literal['BODY','INPUT']='BODY'
@@ -32,12 +33,17 @@ class Finals(Strict):reviews:list[Semantic]=Field(min_length=5,max_length=5)
 class Evidence(Strict):
     text:str=Field(max_length=1200)
     evidence:str=Field(min_length=1,max_length=1600)
+    basis:Literal['EXPLICIT','CLAIM','BELIEF','INFERENCE','PENDING']|None=None
+    interpretation:str|None=Field(default=None,max_length=1200)
+    reason:str|None=Field(default=None,max_length=1200)
 class Operation(Strict):
     file:str=Field(max_length=200)
     pointer:str=Field(max_length=300)
     before_json:str=Field(max_length=22000)
     after_json:str=Field(max_length=22000)
     evidence:str=Field(min_length=1,max_length=1600)
+    interpretation:str|None=Field(default=None,max_length=1200)
+    reason:str|None=Field(default=None,max_length=1200)
 class DiffReview(Strict):
     result:Literal['PASS','FAIL','INCONCLUSIVE']
     verified_operations:list[str]=Field(max_length=80)
@@ -84,7 +90,9 @@ def prepare(s,p,path,revision,stage,proposal_id=None,writing_report=None,story_t
     from model import MEMORY_KEYS,SCHEMAS
     body=normalized(doc);plan_path=chapter.plan_path if card else None
     packet,sources=w.checker_inputs(ws.root,plan_path,body,state)
-    input_scope={'plan_path':plan_path,'sources':sources}
+    from app.chapter_identity import chapter_catalog
+    input_scope={'plan_path':plan_path,'sources':sources,
+                 'catalog':chapter_catalog(chapter, identities.volumes)}
     data={'project_id':p,'chapter':n,'chapter_id':chapter.chapter_id,'volume_id':chapter.volume_id,
           'display_number':chapter.display_number,'source_path':path,'source_revision':revision,
           'checker_view':packet,**input_scope}
@@ -129,11 +137,29 @@ def prepare(s,p,path,revision,stage,proposal_id=None,writing_report=None,story_t
             'and synchronize the character projection; preserve the fact key and established canonical_truth. '
             'Copy exact BODY punctuation in nested timeline event evidence as well as in operation evidence. '
             'Keep observations distinct from inferred results. Preserve existing viewer-specific entries '
-            'when another character acquires their own view.'
+            'when another character acquires their own view. '
+            'For each consequential artifact handoff or observation, read the whole local sentence and '
+            'adjacent dialogue before naming the performer, object, location, current holder and witnesses. '
+            'An attempt, a look or an offer alone is not a successful handoff or proof of knowledge. '
+            'Track consequential quoted claims as CLAIM, subjective beliefs as BELIEF, inference as '
+            'INFERENCE, and unresolved identity, timing or ownership as PENDING. State why any ambiguous '
+            'pronoun, attachment or speaker assignment is supported. Where evidence is insufficient, '
+            'describe the uncertainty and leave the corresponding objective after-value unchanged. '
+            'Use stable event and fact IDs and only give receipts to established witnesses. '
+            'For observations include basis, interpretation and reason. For operations include the '
+            'interpretation and reason that make the exact quote support the after-value.'
         )
     else:
         value=w.y.read(ws.resolve('state/proposed/'+proposal_id+'.yaml'))
-        candidate_state=w.candidate(root,value,baseline=baseline)['current-story-state.yaml']
+        witness=value['final']
+        if (witness['body_path']!=path or witness['body_sha256']!=revision
+                or (historical and witness.get('version_id')!=historical.version_id)):
+            raise ConsoleError('候选的 Final 对应另一份正文',409)
+        try:
+            candidate_state=w.candidate(root,value,baseline=baseline)['current-story-state.yaml']
+        except (ValueError,KeyError,IndexError,TypeError) as error:
+            raise ConsoleError('候选的结构校验未通过：'+str(error)[:550],409,
+                               code='STATE_CANDIDATE_NEEDS_CORRECTION') from None
         data['proposal']=value
         data['operation_targets']=[o['file']+o['pointer'] for o in value['extraction']['operations']]
         data['engine_managed_after_values']={
@@ -150,22 +176,55 @@ def prepare(s,p,path,revision,stage,proposal_id=None,writing_report=None,story_t
             'For acquisitions and writer views, the anchor gates access at chapter end. Check that '
             'each acquisition is supported by the BODY and its source event, that no view is granted too '
             'early, and that summaries do not assert exact timing without evidence. '
-            'Sharing the anchor is valid when these conditions are met.'
+            'Sharing the anchor is valid when these conditions are met. '
+            'Check the BODY independently before reading the proposed interpretation. Compare the actor, '
+            'actual affected artifact, final holder, time certainty and witnesses for each consequential '
+            'transfer, claim, observation, refusal and reveal. Check the exact nearby subject and '
+            'possessor. A quotation can be verbatim and still fail to support the proposed after-value. '
+            'Identify each consequential omitted change by quoting the nearest exact BODY sentence. '
+            'Use MUST FIX for incorrect introduced truth, wrong attribution, leaked knowledge, '
+            'or an omitted consequential change needed by later chapters. '
+            'The author can correct candidates without changing this manuscript. An author correction '
+            'does not waive independent evidence or completeness checks.'
         )
         output=DiffReview
+    model_data, evidence_refs = scoped_checker_input(s.registry.engine,ws,identities,data)
+    if stage=='validate':
+        # The supplied proposal already contains its exact Final witness.
+        model_data.pop('final',None)
+    model_input = compact(model_data)
+    coverage = model_data['checker_coverage']
     prompt=(
         'Use only supplied project data and method source text. No tools, filesystem access, shell, '
         'scripts, network, subagents or State commits. Return schema JSON in Chinese. '
         'checker_view.writer_output is the full normalized BODY of the selected saved chapter at '
         'source_revision. It is the manuscript to review, including for historical revisions. '
         'The application checks the original byte hash separately. '
+        'Use checker_coverage to report what was reviewed. The task covers the current chapter '
+        'and selected prior evidence. Omitted history is neither disproved nor reviewed. '
+        'When mode is SCOPED_STATE, timeline events keep original_indices in checker_coverage. '
+        'Use actual_length for timeline appends and original indices for updates. '
+        'The selected ledger entries identify prior versions; prior_chapter_count gives the actual count. '
+        'For missing necessary evidence, return INCONCLUSIVE and identify the relevant record or chapter. '
         + instructions +
         ' Every finding evidence must be an exact contiguous quote with no ellipsis or paraphrase. '
         'Use source BODY for checker_view.writer_output quotations, INPUT for supplied State, Canon '
         'or plan quotations. Empty evidence is allowed only for an unanchored suggestion, never a '
-        'factual conflict.\nMETHODS:\n'+'\n\n'.join(methods)+'\nINPUT:\n'+json.dumps(data,ensure_ascii=False)
+        'factual conflict.\nMETHODS:\n'+'\n\n'.join(methods)+'\nINPUT:\n'+model_input
     )
-    if len(prompt)>160000:raise ConsoleError('当前完整语义资料超过安全文本上限；请使用现有工程流程，不会截断后假称完整审核',413)
+    if len(prompt)>160000:
+        raise ConsoleError('当前正文和所需审查证据超过输入上限，请缩小本次审查范围。',413,
+                           code='CHECKER_SCOPE_TOO_LARGE',params={'characters':len(prompt),'limit':160000,
+                           'prior_chapters':[row['chapter'] for row in model_data['prior_manuscript_evidence']]})
+    archived = None
+    if stage=='final':
+        # The replay baseline remains complete, separate from the model projection.
+        data['model_scope']={'coverage':coverage,'prior_manuscript_evidence':model_data['prior_manuscript_evidence'],
+                             'input_sha256':digest(model_input.encode('utf-8')),'prompt_characters':len(prompt)}
+        archived=compact(data).encode('utf-8')
+        if len(archived)>w.MAX_CHECKER_ARCHIVE_BYTES:
+            raise ConsoleError('完整历史基线超出可校验归档容量，未发送审查。',413,
+                               code='CHECKER_ARCHIVE_TOO_LARGE')
     a=adapter(s.center,p,'fact_extract',prompt,role='CHECKER',controls=controls)
     def complete(raw):
         result=output.model_validate_json(raw).model_dump()
@@ -183,6 +242,9 @@ def prepare(s,p,path,revision,stage,proposal_id=None,writing_report=None,story_t
             if (w.changed_review_sources(root,input_scope)
                     or ref.public()!=chapter.public() or not current.prefix_matches(ref,addresses)):
                 raise ConsoleError('正文、设定、章节身份或 State 在任务期间变化，结果未写入，请重新核对',409)
+            for evidence_ref in evidence_refs:
+                w.read_manuscript_snapshot(root,evidence_ref['source_path'],
+                                           evidence_ref['version_id'],evidence_ref['body_sha256'])
             def done(data):
                 if historical:
                     historical.on_result(data)
@@ -197,7 +259,7 @@ def prepare(s,p,path,revision,stage,proposal_id=None,writing_report=None,story_t
                 for r in result['reviews']:
                     valid=r['result']=='PASS' and not any(f['priority']=='MUST FIX' for f in r['findings']);passed=passed and valid
                     for f in r['findings']:
-                        evidence_source=body if f['source']=='BODY' else json.dumps(data,ensure_ascii=False)
+                        evidence_source=body if f['source']=='BODY' else model_input
                         if f['evidence'] and f['evidence'] not in evidence_source:raise ConsoleError('语义审查引用不存在的正文，结果未确认',422)
                     rel=f'{folder}/{r["kind"]}.yaml';reviews[r['kind']]=rel
                     w.y.write(ws.resolve(rel,allow_reviews=True),{**r,'result':'PASS' if valid else r['result'] if r['result']!='PASS' else 'FAIL','coverage':'SEMANTIC_REVIEW','reviewer':reviewer,'body_sha256':revision,'reviewed_rules':r['reviewed_rules'],'findings_resolved':valid,'skill_proof':proof,'ai_metadata':ai})
@@ -207,28 +269,38 @@ def prepare(s,p,path,revision,stage,proposal_id=None,writing_report=None,story_t
                             {'kind':review['kind'],**finding}
                             for review in result['reviews'] for finding in review['findings']]})
                     raise ConsoleError('语义 Final 未通过；已保存实际分级报告，请先处理阻塞项',409)
-                archived=({'id':historical.version_id,'sha256':revision} if historical else
-                          checkpoint(root,path,'SEMANTIC_FINAL','正文通过五类语义审查'))
-                if not archived or archived['sha256']!=revision:
+                archived_body=({'id':historical.version_id,'sha256':revision} if historical else
+                               checkpoint(root,path,'SEMANTIC_FINAL','正文通过五类语义审查'))
+                if not archived_body or archived_body['sha256']!=revision:
                     raise ConsoleError('正文已变化，无法固定审查对应的版本',409)
                 snapshot_path=f'{folder}/checker.json'
                 snapshot=ws.resolve(snapshot_path,allow_reviews=True)
-                write(snapshot,data)
-                inputs={**input_scope,'snapshot_path':snapshot_path,'snapshot_sha256':digest(snapshot.read_bytes()),
+                write_bytes(snapshot,archived)
+                inputs={**input_scope,'snapshot_path':snapshot_path,'snapshot_sha256':digest(archived),
                         'state_revision':state['current-story-state.yaml']['revision'],'prior_chapter':prior_chapter}
                 witness=w.final_witness(root,path,n,reviews,chapter_id=chapter.chapter_id,
-                                        version_id=archived['id'],inputs=inputs,baseline=baseline,
+                                        version_id=archived_body['id'],inputs=inputs,baseline=baseline,
                                         archived_sha256=revision if historical else None)
                 w.y.write(ws.resolve(final_path,allow_reviews=True),witness)
                 return done({'stage':stage,'result':'PASS','witness':final_path,
-                             'version_id':archived['id'],'skill_proof':proof,'ai_metadata':ai})
+                             'version_id':archived_body['id'],'skill_proof':proof,
+                             'checker_coverage':coverage,'ai_metadata':ai})
             if stage=='memory':
                 def decode(value):
                     try:return json.loads(value,parse_constant=lambda x:(_ for _ in ()).throw(ValueError('non-finite JSON')))
                     except (ValueError,TypeError):raise ConsoleError('Memory 候选包含无效 JSON 值，未生成 Diff',422) from None
-                observations={k:result[k] for k in MEMORY_KEYS};observations['operations']=[{'file':o['file'],'pointer':o['pointer'],'before':decode(o['before_json']),'after':decode(o['after_json']),'evidence':o['evidence']} for o in result['operations']]
+                id=f'chapter-{slot}-'+uuid4().hex[:12]
+                write(ws.resolve(f'reviews/chapter-{slot}/memory-candidate-{id}.json',allow_reviews=True),
+                      {'result':result,'chapter_id':chapter.chapter_id,'source_revision':revision,
+                       'skill_proof':proof,'ai_metadata':ai,'at':now()})
+                observations={key:[{k:v for k,v in row.items() if v is not None} for row in result[key]]
+                              for key in MEMORY_KEYS}
+                observations['operations']=[
+                    {**{k:o[k] for k in ('file','pointer','evidence','interpretation','reason') if o[k] is not None},
+                     'before':decode(o['before_json']),'after':decode(o['after_json'])}
+                    for o in result['operations']]
                 extraction=w.extract(root,final,observations,baseline=baseline)
-                id=f'chapter-{slot}-'+uuid4().hex[:12];v=w.propose(root,final,extraction,id,baseline=baseline)
+                v=w.propose(root,final,extraction,id,baseline=baseline)
                 v['author_state_time']={'value':story_time,'basis':'EXPLICIT_AUTHOR_END_STATE_ANCHOR','source_revision':revision}
                 if historical:
                     v['history_id']=historical.id
@@ -237,21 +309,29 @@ def prepare(s,p,path,revision,stage,proposal_id=None,writing_report=None,story_t
                 w.y.write(ws.resolve('state/proposed/'+id+'.yaml'),v)
                 w.y.write(ws.resolve(f'reviews/chapter-{slot}/memory-{id}.yaml',allow_reviews=True),{**extraction,'chapter_id':chapter.chapter_id,'skill_proof':proof,'ai_metadata':ai})
                 try:
-                    updated=w.candidate(root,v,baseline=baseline)
-                    if updated['current-story-state.yaml']['project']['story_date']!=story_time:raise ValueError('结束状态时间未与作者确认的锚点同步')
-                except (ValueError,KeyError,IndexError,TypeError) as e:raise ConsoleError('已保留 Memory / Proposed，但结构校验未通过：'+str(e)[:600],409) from None
+                    w.candidate(root,v,baseline=baseline)
+                except (ValueError,KeyError,IndexError,TypeError) as error:
+                    message='已保留 Memory / Proposed，但结构校验未通过：'+str(error)[:520]
+                    done({'stage':stage,'result':'NEEDS_CORRECTION','proposal_id':id,'findings':[
+                        {'kind':'structure','source':'INPUT','priority':'MUST FIX','message':message,'evidence':''}]})
+                    raise ConsoleError(message,409,code='STATE_CANDIDATE_NEEDS_CORRECTION',
+                                       params={'proposal_id':id}) from None
                 return done({'stage':stage,'result':'PROPOSED','proposal_id':id,'operations':len(observations['operations']),'skill_proof':proof,'ai_metadata':ai,'state_commit_required':True})
             if w.digest(w.y.read(ws.resolve('state/proposed/'+proposal_id+'.yaml')))!=w.digest(value):raise ConsoleError('Proposed 在审查期间变化，未确认旧版本',409)
             targets=[o['file']+o['pointer'] for o in value['extraction']['operations']]
-            ok=result['result']=='PASS' and result['extraction_complete'] and result['verified_operations']==targets and not any(f['priority']=='MUST FIX' for f in result['findings'])
+            input_text=model_input
+            invalid_quote=any(f['evidence'] and f['evidence'] not in (body if f['source']=='BODY' else input_text)
+                              for f in result['findings'])
+            ok=(result['result']=='PASS' and result['extraction_complete']
+                and result['verified_operations']==targets
+                and not any(f['priority']=='MUST FIX' for f in result['findings']) and not invalid_quote)
             rel='state/proposed/'+proposal_id+'.review.yaml'
             w.y.write(ws.resolve(rel),{**result,'result':'PASS' if ok else 'FAIL','coverage':'SEMANTIC_DIFF_REVIEW','reviewer':reviewer,'proposal_sha256':w.digest(value),'skill_proof':proof,'ai_metadata':ai})
             if not ok:
                 if historical:
-                    text=json.dumps(data,ensure_ascii=False)
                     done({'stage':stage,'result':'FAIL','findings':[
                         {'kind':'diff',**finding} for finding in result['findings']
-                        if not finding['evidence'] or finding['evidence'] in (body if finding['source']=='BODY' else text)]})
+                        if not finding['evidence'] or finding['evidence'] in (body if finding['source']=='BODY' else input_text)]})
                 raise ConsoleError('语义 Diff 审查未通过；保留候选与实际报告，未提交状态',409)
             receipt=w.validate_proposal(root,value,baseline=baseline)
             return done({'stage':stage,'result':receipt['result'],'proposal_id':proposal_id,'skill_proof':proof,'ai_metadata':ai})

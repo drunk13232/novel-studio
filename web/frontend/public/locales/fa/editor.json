@@ -276,5 +276,19 @@
   "followParagraph": "دنبال کردن پاراگراف",
   "chineseVoiceUnavailable": "سیستم صدای چینی ندارد؛ خواندن با صدا در دسترس نیست.",
   "windowsLocalSpeech": "صدای محلی Windows",
-  "createChapter": "فصل جدید"
+  "createChapter": "فصل جدید",
+  "searchingManuscript": "در حال جستجو در متن…",
+  "searchTermLimit": "حداکثر ۲۰۰ نویسه وارد کنید.",
+  "searchHitCount": "تعداد تطابق‌ها {{matches}} · تعداد دست‌نوشته‌ها {{documents}}",
+  "searchOrder": "ترتیب نتایج جستجو",
+  "searchDefaultOrder": "ترتیب پیش‌فرض",
+  "searchReadingOrder": "ترتیب فصل‌ها",
+  "previousSearchHit": "تطابق قبلی",
+  "nextSearchHit": "تطابق بعدی",
+  "firstSearchPage": "صفحهٔ نخست",
+  "lastSearchPage": "صفحهٔ آخر",
+  "jumpSearchPage": "رفتن به صفحه",
+  "jumpSearchHint": "شمارهٔ صفحه را وارد کنید و Enter را بزنید",
+  "previousSearchPage": "صفحه قبلی",
+  "nextSearchPage": "صفحه بعدی"
 }

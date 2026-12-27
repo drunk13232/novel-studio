@@ -276,5 +276,19 @@
   "chineseVoiceUnavailable": "El sistema no dispone de una voz en chino. La lectura en voz alta no está disponible.",
   "windowsLocalSpeech": "Voz local de Windows",
   "createChapter": "Crear capítulo",
-  "volumeOutlineSuffix": "Esquema del volumen"
+  "volumeOutlineSuffix": "Esquema del volumen",
+  "searchingManuscript": "Buscando en los manuscritos…",
+  "searchTermLimit": "Escribe hasta 200 caracteres.",
+  "searchHitCount": "Coincidencias {{matches}} · Manuscritos {{documents}}",
+  "searchOrder": "Ordenar resultados",
+  "searchDefaultOrder": "Orden predeterminado",
+  "searchReadingOrder": "Orden de capítulos",
+  "previousSearchHit": "Coincidencia anterior",
+  "nextSearchHit": "Coincidencia siguiente",
+  "firstSearchPage": "Primera página",
+  "lastSearchPage": "Última página",
+  "jumpSearchPage": "Ir a la página",
+  "jumpSearchHint": "Escribe el número de página y pulsa Intro",
+  "previousSearchPage": "Página anterior",
+  "nextSearchPage": "Página siguiente"
 }

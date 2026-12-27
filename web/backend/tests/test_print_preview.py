@@ -152,6 +152,52 @@ def test_actual_chapter_navigation_ignores_toc_and_description_mentions(service)
     assert first[:10] in reader.pages[first_page-1].extract_text()
     assert second[:10] in reader.pages[second_page-1].extract_text()
 
+@pytest.mark.parametrize('winerror, failures, attempts', [(32, 2, 3), (32, 20, 5), (5, 1, 1)])
+def test_profile_cleanup_does_not_publish_an_incomplete_job(service, monkeypatch, winerror, failures, attempts):
+    from pypdf import PdfWriter
+
+    renderer, _, root = service
+    config = root / 'app-data'
+    cleanup = pp.tempfile.TemporaryDirectory.cleanup
+    profiles, renders = [], []
+
+    def make_pdf(browser, source, target, profile, **kwargs):
+        renders.append(source)
+        profile.mkdir()
+        (profile / 'session.log').write_bytes(b'pending close')
+        writer = PdfWriter()
+        writer.add_blank_page(width=400, height=600)
+        writer.write(target)
+
+    def busy_profile(folder):
+        if Path(folder.name).parent == config:
+            profiles.append(folder)
+            if len(profiles) <= failures:
+                error = PermissionError('profile in use')
+                error.winerror = winerror
+                raise error
+        cleanup(folder)
+
+    monkeypatch.setattr(pp, 'installed_browser', lambda: Path('local-browser.exe'))
+    monkeypatch.setattr(pp, 'render_pdf', make_pdf)
+    monkeypatch.setattr(pp.tempfile.TemporaryDirectory, 'cleanup', busy_profile)
+    try:
+        if failures < attempts:
+            result = renderer.preview('isolated', PrintRequest(cover='none'))
+            assert result['status'] == 'SUCCEEDED'
+            assert renderer.get('isolated', result['id'])[1].is_file()
+            assert not list(config.glob('pdf-*'))
+        else:
+            with pytest.raises(PermissionError, match='profile in use'):
+                renderer.preview('isolated', PrintRequest(cover='none'))
+            assert not list(renderer.root('isolated').iterdir())
+        assert len(profiles) == attempts and len(set(profiles)) == 1
+        assert len(renders) == 1
+    finally:
+        if profiles:
+            cleanup(profiles[0])
+
+
 def test_unextractable_or_ambiguous_chapter_pages_are_not_guessed(service):
     _,rows,_=service;b=PrintRequest()
     class Page:

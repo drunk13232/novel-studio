@@ -1,4 +1,30 @@
-# Novel Studio · 2.25.11 Long-form Creative Loop Preview
+# Novel Studio · 2.29.0 Full-text search and match navigation
+
+**Continue writing** opens the last saved manuscript and restores the last edit when its revision matches. After looking back at an earlier passage, press **Alt+J** or choose **Back to last edit** in the status bar. This also works in an unsaved draft and never saves text by itself. Normal startup keeps your browsing position separate.
+
+Use **Ctrl+Shift+F** to search saved manuscripts by volume or chapter. The results show all non-overlapping matches and the number of matching manuscripts. Choose **Chapter order** to read from the beginning. Each page shows eight matches. Type a page number and press Enter, or use the first and last page buttons.
+
+Open a match and use the arrows by **Back to search results** to move between passages, even across chapters. Matches in headings are highlighted in the heading itself. Press **Alt+Left** to return to the selected occurrence. When earlier chapters change, the same manuscript revision and occurrence determine the new page.
+
+Stepping pauses while the current manuscript has unsaved edits. Save and return to refresh the results. An externally changed revision invalidates the old position. Use **Ctrl+F** or **Alt+G** to find unsaved text in the editor.
+
+Check the status bar after saving. The first book search can take longer because it builds the index on demand. A later search checks for changed sources. If recovery cleanup fails, check the retained copies before discarding anything.
+
+Press **Alt+G** in a manuscript, or use Paragraph navigation in the status bar. Type a paragraph number or phrase, move with arrows or Page Up and Page Down, and press Enter to jump. Escape cancels. Paragraph numbers count nonblank lines in the current editor body, including unsaved edits.
+
+Preview recovery copies before restoring. Different device and workspace drafts can be compared. If you need both, copy the other draft before confirming your choice. Review restored text and save manually.
+
+For an external edit, view the saved file, compare it with the editor and review each change. Pick one side per change. Preview the complete text and apply it to the editor. If the file changes again, read it again before continuing. The manuscript is written only when you save manually.
+
+In `web/frontend`, use Node.js 24 to run `npm run check:writing` and `npm run build`.
+
+## 2.26.1 Writing recovery
+
+Resume opens the current manuscript before refreshing the bookshelf. In long works the directory fills in other draft headings and counts in the background. Enter Focus from the writing toolbar and leave with Escape or Exit Focus.
+
+If your preferences are unavailable, save your work manually and retry from the bookshelf. The original settings stay on disk. Preview recovered text before choosing which copy to keep. After restoring, review your text and save manually.
+
+## 2.25.14 Formal Manuscript Reliability Preview
 
 Volumes can keep their own Chapter 1. Stable chapter IDs link manuscript text, scenes, and references. Manuscripts enter the formal book after semantic review, Memory, validation, and author confirmation. Preview the impact of an early revision, replay State, and export either formal edition to TXT or DOCX.
 

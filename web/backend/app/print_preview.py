@@ -112,11 +112,34 @@ class PrintJob:
     def __init__(self,project,id,fingerprint=''):
         self.fingerprint=fingerprint;self.project=project;self.id=id;self.cancel=threading.Event();self.status='QUEUED';self.result=None
 
+@contextlib.contextmanager
+def _render_directory(config):
+    """Wait briefly for Windows to release this render's isolated profile."""
+    temporary = tempfile.TemporaryDirectory(prefix='pdf-', dir=config)
+    try:
+        yield Path(temporary.name)
+    finally:
+        # Edge may exit before its Session Storage handle is released. Only
+        # retry a sharing violation, never render again or hide access errors.
+        for attempt in range(5):
+            try:
+                temporary.cleanup()
+                break
+            except PermissionError as error:
+                if getattr(error, 'winerror', None) != 32 or attempt == 4:
+                    raise
+                time.sleep(0.05 * (2 ** attempt))
+
+
 def render_pdf(browser,source,target,profile,timeout=60,cancel=lambda:False):
     command=[str(browser),'--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check','--disable-extensions',
              '--disable-background-networking','--disable-component-update','--disable-sync','--disable-features=Translate,MediaRouter,OptimizationHints',
              '--proxy-server=http://127.0.0.1:9','--proxy-bypass-list=<-loopback>','--no-pdf-header-footer',
              '--user-data-dir='+str(profile),'--print-to-pdf='+str(target),source.as_uri()]
+    # The Windows job owns the original process. A compatibility relaunch can
+    # exit with code 0 before writing the PDF. Match Playwright's Edge launch.
+    if os.name=='nt' and Path(browser).name.lower()=='msedge.exe':
+        command.insert(1,'--edge-skip-compat-layer-relaunch')
     process=None;job=None
     try:
         process=subprocess.Popen(command,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
@@ -248,8 +271,8 @@ class PrintPreview:
             self._check(job)
             if safe(root,id+'.json').is_file():return self.get(p,id)[0]
             root.mkdir(parents=True,exist_ok=True)
-            with tempfile.TemporaryDirectory(prefix='pdf-',dir=self.books.config) as temporary:
-                folder=Path(temporary);source=folder/'book.html';target=folder/'book.pdf'
+            with _render_directory(self.books.config) as folder:
+                source=folder/'book.html';target=folder/'book.pdf'
                 source.write_text(document_html(catalog['title'],rows,b,self.heading,cover),encoding='utf-8')
                 render_pdf(browser,source,target,folder/'isolated-profile',cancel=job.cancel.is_set)
                 self._check(job)
@@ -288,11 +311,12 @@ class PrintPreview:
                         'file_url':f'/api/projects/{p}/book/print/{id}/file','filename':'NovelStudio-Print-'+id[:8]+'.pdf'}
                 if b.edition_id:
                     record.update(edition_id=b.edition_id,edition_state_revision=catalog['state_revision'])
-                with self.jobs_lock:
-                    self._check(job)
-                    write_bytes(safe(root,id+'.pdf'),data);write(safe(root,id+'.json'),record)
-                    job.status='SUCCEEDED';job.result=record
-                return record
+            # A cleanup failure or cancellation must not publish a successful job.
+            with self.jobs_lock:
+                self._check(job)
+                write_bytes(safe(root,id+'.pdf'),data);write(safe(root,id+'.json'),record)
+                job.status='SUCCEEDED';job.result=record
+            return record
     def source_status(self,p,id):
         record,_=self.get(p,id);references=record.get('source_versions',[]);changed=[];verified=0
         official={}

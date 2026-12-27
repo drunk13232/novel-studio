@@ -15,7 +15,30 @@ const reviewMarks=StateField.define<DecorationSet>({
  update(value,tr){let next=tr.docChanged||tr.selection?Decoration.none:value;for(const e of tr.effects)if(e.is(reviewMark))next=e.value&&e.value.to>e.value.from?Decoration.set([Decoration.mark({class:'cm-revision-return'}).range(e.value.from,e.value.to)]):Decoration.none;return next;},
  provide:f=>EditorView.decorations.from(f)
 });
-export type RevisionLocate=(from:number,to:number,expectedBody?:string)=>boolean;
+export type RevisionLocate=(from:number,to:number,expectedBody?:string,mode?:'select'|'mark')=>boolean;
+
+function editorLocator(view:EditorView,timer:React.RefObject<number|undefined>):RevisionLocate {
+  return (from,to,expectedBody,mode=expectedBody===undefined?'select':'mark')=>{
+    if (!view.dom.isConnected || view.composing) return false;
+    if (expectedBody!==undefined && view.state.doc.toString()!==expectedBody) return false;
+    const clamp = (offset:number)=>Math.min(view.state.doc.length,Math.max(0,offset));
+    const start = clamp(from), end = clamp(to);
+    // A review uses a temporary decoration and leaves the caret at its end.
+    // Search selects the actual range, even when it checks the current body.
+    const mark = mode==='mark';
+    view.dispatch({
+      selection:{anchor:mark?end:start,head:end},
+      effects:[EditorView.scrollIntoView(start,{y:'center'}),reviewMark.of(mark?{from:start,to:end}:null)],
+    });
+    view.focus();
+    window.clearTimeout(timer.current);
+    if (mark) timer.current=window.setTimeout(()=>{
+      if (view.dom.isConnected) view.dispatch({effects:reviewMark.of(null)});
+    },2500);
+    return true;
+  };
+}
+export type WritingSelection={text:string;from:number;to:number;userInitiated?:boolean};
 export type EditorPosition={anchor:number;head:number;top:number;revision?:string};
 /** A stable compartment changes presentation without replacing the editor/history. */
 const typewriterTheme=EditorView.theme({'.cm-content':{paddingTop:'var(--novel-typewriter-pad,4px)',paddingBottom:'var(--novel-typewriter-pad,4px)'}});
@@ -26,7 +49,7 @@ const typewriterPadding=ViewPlugin.fromClass(class {
  destroy(){this.view.dom.style.removeProperty('--novel-typewriter-pad');}
 });
 export function userTyped(update:Pick<ViewUpdate,'docChanged'|'transactions'>){return update.docChanged&&update.transactions.some(transaction=>transaction.isUserEvent('input')||transaction.isUserEvent('delete'));}
-function WritingEditor({documentKey='',value,editable,theme,onChange,onSave,onSelection,onComposition,onReady,onLocate,initialPosition,onPosition,onRestore,typewriter=false,typingSound=false,typingVolume=0.25,onActivity,activityScope}:{documentKey?:string;value:string;editable:boolean;theme:'light'|'dark';onChange:(s:string)=>void;onSave:()=>void;onSelection:(s:{text:string;from:number;to:number;userInitiated?:boolean})=>void;onComposition:(v:boolean)=>void;onReady:(search:()=>void)=>void;onLocate?:(locate:RevisionLocate)=>void;initialPosition?:EditorPosition;onPosition?:(position:EditorPosition)=>void;onRestore?:(restore:()=>void)=>void;typewriter?:boolean;typingSound?:boolean;typingVolume?:number;onActivity?:(scope?:ActivityScope)=>void;activityScope?:ActivityScope;}){
+function WritingEditor({documentKey='',value,editable,theme,onChange,onSave,onSelection,onComposition,onReady,onLocate,initialPosition,onPosition,onRestore,typewriter=false,typingSound=false,typingVolume=0.25,onActivity,activityScope}:{documentKey?:string;value:string;editable:boolean;theme:'light'|'dark';onChange:(s:string,head?:number)=>void;onSave:()=>void;onSelection:(s:WritingSelection)=>void;onComposition:(v:boolean)=>void;onReady:(search:()=>void)=>void;onLocate?:(locate:RevisionLocate)=>void;initialPosition?:EditorPosition;onPosition?:(position:EditorPosition)=>void;onRestore?:(restore:()=>void)=>void;typewriter?:boolean;typingSound?:boolean;typingVolume?:number;onActivity?:(scope?:ActivityScope)=>void;activityScope?:ActivityScope;}){
  const {i18n,ready}=useUiTranslation('editor');
  const editorRef=useRef<EditorView|null>(null);
  const attributes=useMemo(()=>new Compartment(),[]),typewriterCompartment=useMemo(()=>new Compartment(),[]);
@@ -63,6 +86,27 @@ function WritingEditor({documentKey='',value,editable,theme,onChange,onSave,onSe
     else if(callbacks.current.typewriter||callbacks.current.typingSound)presentTyping(update.view);
    }
   })],[]);
- return <CodeMirror initialState={cached?{json:cached.json,fields:{history:historyField}}:undefined} value={value} height="100%" editable={editable} theme={theme} extensions={extensions} onChange={onChange} onCreateEditor={view=>{editorRef.current=view;callbacks.current.onReady(()=>openSearchPanel(view));const restore=()=>{const position=cached?{anchor:view.state.selection.main.anchor,head:view.state.selection.main.head,top:initialPosition?.top??cached.top}:initialPosition;if(!position)return;restoring.current=true;const clamp=(number:number)=>Math.min(view.state.doc.length,Math.max(0,number));view.dispatch({selection:{anchor:clamp(position.anchor),head:clamp(position.head)}});requestAnimationFrame(()=>{if(editorRef.current===view&&view.dom.isConnected)view.scrollDOM.scrollTop=position.top;restoring.current=false;});};onRestore?.(restore);restore();onLocate?.((from,to,expectedBody)=>{if(!view.dom.isConnected||view.composing||expectedBody!==undefined&&view.state.doc.toString()!==expectedBody)return false;const clamp=(number:number)=>Math.min(view.state.doc.length,Math.max(0,number));view.dispatch({selection:{anchor:clamp(expectedBody!==undefined?to:from),head:clamp(to)},effects:[EditorView.scrollIntoView(clamp(from),{y:'center'}),reviewMark.of(expectedBody!==undefined?{from:clamp(from),to:clamp(to)}:null)]});view.focus();window.clearTimeout(clearMark.current);if(expectedBody!==undefined)clearMark.current=window.setTimeout(()=>{if(view.dom.isConnected)view.dispatch({effects:reviewMark.of(null)});},2500);return true;});}} basicSetup={{lineNumbers:false,foldGutter:false,highlightActiveLine:false,highlightActiveLineGutter:false,autocompletion:false,closeBrackets:false,bracketMatching:false,highlightSelectionMatches:false}}/>;
+ return <CodeMirror initialState={cached?{json:cached.json,fields:{history:historyField}}:undefined} value={value} height="100%" editable={editable} readOnly={!editable} theme={theme} extensions={extensions} onChange={(next,update)=>{
+  const edited=userTyped(update)||update.transactions.some(tr=>tr.isUserEvent('undo')||tr.isUserEvent('redo')||tr.isUserEvent('move'));
+  onChange(next,edited?update.state.selection.main.head:undefined);
+ }} onCreateEditor={view=>{
+    editorRef.current=view;
+    callbacks.current.onReady(()=>openSearchPanel(view));
+    const restore=()=>{
+      const selection=view.state.selection.main;
+      const position=cached?{anchor:selection.anchor,head:selection.head,top:initialPosition?.top??cached.top}:initialPosition;
+      if (!position) return;
+      restoring.current=true;
+      const clamp=(offset:number)=>Math.min(view.state.doc.length,Math.max(0,offset));
+      view.dispatch({selection:{anchor:clamp(position.anchor),head:clamp(position.head)}});
+      requestAnimationFrame(()=>{
+        if (editorRef.current===view && view.dom.isConnected) view.scrollDOM.scrollTop=position.top;
+        restoring.current=false;
+      });
+    };
+    onRestore?.(restore);
+    restore();
+    onLocate?.(editorLocator(view,clearMark));
+  }} basicSetup={{lineNumbers:false,foldGutter:false,highlightActiveLine:false,highlightActiveLineGutter:false,autocompletion:false,closeBrackets:false,bracketMatching:false,highlightSelectionMatches:false}}/>;
 }
 export default memo(WritingEditor);

@@ -276,5 +276,19 @@
   "followParagraph": "Paragrafı takip et",
   "chineseVoiceUnavailable": "Sistemde Çince ses bulunmadığı için sesli okuma kullanılamıyor.",
   "windowsLocalSpeech": "Windows yerel sesi",
-  "createChapter": "Yeni bölüm"
+  "createChapter": "Yeni bölüm",
+  "searchingManuscript": "Metinlerde aranıyor…",
+  "searchTermLimit": "En fazla 200 karakter girin.",
+  "searchHitCount": "{{matches}} eşleşme · {{documents}} taslak",
+  "searchOrder": "Arama sonuçlarını sırala",
+  "searchDefaultOrder": "Varsayılan sıra",
+  "searchReadingOrder": "Bölüm sırası",
+  "previousSearchHit": "Önceki eşleşme",
+  "nextSearchHit": "Sonraki eşleşme",
+  "firstSearchPage": "İlk sayfa",
+  "lastSearchPage": "Son sayfa",
+  "jumpSearchPage": "Sayfaya git",
+  "jumpSearchHint": "Sayfa numarasını girip Enter tuşuna basın",
+  "previousSearchPage": "Önceki sayfa",
+  "nextSearchPage": "Sonraki sayfa"
 }

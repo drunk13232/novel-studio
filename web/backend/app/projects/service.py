@@ -59,10 +59,12 @@ class NovelWorkspace(WorkspaceService):
             c=self.content('project.yaml'); rows.append({k:c[k] for k in ['path','size','modified_at','editable']}|{'name':'project.yaml'})
         return rows
 
-    def content(self, relative, *, allow_reviews=False):
+    def content(self, relative, *, allow_reviews=False, read_only=False):
         from app.chapter_identity import BINDINGS_PATH
-        result=super().content(relative,allow_reviews=allow_reviews)
-        if relative in {'project.yaml',BINDINGS_PATH} or self.protected_body(relative):result['editable']=False
+        result=super().content(relative,allow_reviews=allow_reviews,read_only=read_only)
+        # Index readers already resolved the ledger once and cannot edit any row.
+        if result['editable'] and (relative in {'project.yaml',BINDINGS_PATH} or self.protected_body(relative)):
+            result['editable']=False
         return result
 
     def protected_body(self, relative):
@@ -190,37 +192,86 @@ class DraftStore:
 class ProjectRegistry:
     def __init__(self,engine):
         self.engine=engine.resolve();self.root=self.engine/'projects';self.root.mkdir(exist_ok=True)
-        if self.root.is_symlink() or self.root.is_junction(): raise ConsoleError('projects 根目录不能为链接',403)
-        self.lock=threading.RLock();self.workspaces={};self.scan()
+        self.lock = threading.RLock()
+        self.workspaces = {}
+        self._catalog_lock = threading.RLock()
+        self._manifests = {}
+        self.scan()
+
+    def _manifest(self, folder):
+        # Always recheck the actual path and contents. Sync programs can
+        # replace a YAML file without changing its length or timestamps.
+        path = folder / 'project.yaml'
+        if folder.is_symlink() or folder.is_junction() or path.is_symlink() or path.is_junction():
+            raise ValueError('链接目录')
+        if not folder.resolve().is_relative_to(self.root):
+            raise ValueError('项目路径越界')
+        raw = path.read_bytes()
+        cached = self._manifests.get(folder.name)
+        if cached and cached[0] == raw:
+            return cached[1]
+        value = WorkspaceService.parse_yaml(raw.decode('utf-8-sig'))
+        if (not isinstance(value, dict) or value.get('id') != folder.name or not value.get('title')
+                or value.get('status', {}).get('phase') not in
+                ('IDEA', 'FOUNDATION', 'OUTLINING', 'WRITING', 'REVISION', 'COMPLETED', 'ARCHIVED')):
+            raise ValueError('Manifest 不匹配')
+        for key in ('genre', 'target', 'current', 'creative_direction', 'workflow', 'codex'):
+            if not isinstance(value.get(key), dict):
+                raise ValueError('Manifest 缺少对象：' + key)
+        if not isinstance(value['genre'].get('primary'), str) or not isinstance(value['status'].get('updated_at'), str):
+            raise ValueError('Manifest 类型无效')
+        self._manifests[folder.name] = raw, value
+        return value
+
+    def _check_projects_root(self):
+        if self.root.is_symlink() or self.root.is_junction():
+            raise ConsoleError('projects 根目录不能为链接', 403)
 
     def scan(self):
-        rows={};errors=[]
-        for p in self.root.iterdir():
-            if not p.is_dir() or not ID.fullmatch(p.name): continue
+        """Discover additions and removals for bookshelf and maintenance operations."""
+        with self._catalog_lock:
+            self._check_projects_root()
+            rows, errors = {}, []
+            for folder in self.root.iterdir():
+                if not ID.fullmatch(folder.name) or not folder.is_dir():
+                    continue
+                try:
+                    rows[folder.name] = copy.deepcopy(self._manifest(folder))
+                except (OSError, ValueError, ConsoleError, AttributeError) as error:
+                    errors.append({'id': folder.name, 'error': str(error)})
+            for key in self._manifests.keys() - rows.keys():
+                del self._manifests[key]
+            self.rows, self.errors = rows, errors
+            return rows
+
+    def get(self, id):
+        """Resolve one book without scanning the rest of the library."""
+        if not ID.fullmatch(id):
+            raise ConsoleError('无效项目 ID', 403)
+        with self._catalog_lock:
+            self._check_projects_root()
             try:
-                if p.is_symlink() or p.is_junction() or (p/'project.yaml').is_symlink(): raise ValueError('链接目录')
-                value=WorkspaceService.parse_yaml((p/'project.yaml').read_text(encoding='utf-8-sig'))
-                if not isinstance(value,dict) or value.get('id')!=p.name or not value.get('title') or value.get('status',{}).get('phase') not in ['IDEA','FOUNDATION','OUTLINING','WRITING','REVISION','COMPLETED','ARCHIVED']: raise ValueError('Manifest 不匹配')
-                for key in ['genre','target','current','creative_direction','workflow','codex']:
-                    if not isinstance(value.get(key),dict):raise ValueError('Manifest 缺少对象：'+key)
-                if not isinstance(value['genre'].get('primary'),str) or not isinstance(value['status'].get('updated_at'),str):raise ValueError('Manifest 类型无效')
-                rows[p.name]=value
-            except (OSError,ValueError,ConsoleError,AttributeError) as e: errors.append({'id':p.name,'error':str(e)})
-        self.rows=rows;self.errors=errors
-        return rows
+                value = self._manifest(self.root / id)
+            except (OSError, ValueError, ConsoleError, AttributeError) as error:
+                self._manifests.pop(id, None)
+                self.rows = {key: row for key, row in self.rows.items() if key != id}
+                self.errors = [row for row in self.errors if row['id'] != id]
+                if (self.root / id).is_dir():
+                    self.errors.append({'id': id, 'error': str(error)})
+                raise ConsoleError('项目不存在或 Manifest 无效', 404) from error
+            if id not in self.rows or self.rows[id] != value:
+                # Publish a new mapping so a reader iterating a bookshelf
+                # snapshot is never interrupted by a newly discovered book.
+                self.rows = {**self.rows, id: copy.deepcopy(value)}
+                self.errors = [row for row in self.errors if row['id'] != id]
+            return copy.deepcopy(value)
 
-    def get(self,id):
-        if not ID.fullmatch(id): raise ConsoleError('无效项目 ID',403)
-        self.scan()
-        if id not in self.rows: raise ConsoleError('项目不存在或 Manifest 无效',404)
-        p=self.root/id
-        if p.is_symlink() or p.is_junction() or not p.resolve().is_relative_to(self.root): raise ConsoleError('项目路径越界',403)
-        return copy.deepcopy(self.rows[id])
-
-    def workspace(self,id):
-        self.get(id)
-        if id not in self.workspaces: self.workspaces[id]=NovelWorkspace(self.root/id)
-        return self.workspaces[id]
+    def workspace(self, id):
+        with self._catalog_lock:
+            self.get(id)
+            if id not in self.workspaces:
+                self.workspaces[id] = NovelWorkspace(self.root / id)
+            return self.workspaces[id]
 
     def status(self,id,summary=False):
         manifest=self.get(id);ws=self.workspace(id);files=ws.list_files();result=ws.status(files)

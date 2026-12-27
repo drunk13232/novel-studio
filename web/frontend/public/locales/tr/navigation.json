@@ -265,5 +265,8 @@
   "commandNewChapter": "Boş bölüm oluştur",
   "groupRecent": "Son kullanılanlar",
   "groupLocations": "Yer",
-  "groupChapters": "Bağlantılı bölüm"
+  "groupChapters": "Bağlantılı bölüm",
+  "writingPoint": "Son düzenlemeye dön",
+  "writingPointChanged": "Metin değişti. Önceki yazma konumu artık bu sürümle eşleşmiyor.",
+  "returnToTool_search": "Arama sonuçlarına dön"
 }

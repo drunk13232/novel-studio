@@ -19,7 +19,7 @@ from app.tasks.router import core_workflow
 from app.workspace.service import text_document
 from .revision_impact import cues, forecast, state_changes
 from .literary_core import authored
-from .state_bridge import Source, source
+from .state_bridge import Correction, Source, corrected_proposal, proposal_details, source
 from .state_tasks import HistoricalReview, prepare
 from .writing import Strict
 
@@ -106,10 +106,13 @@ class Active:
                 verified = self.w.verify_final(self.root, final, historical=True)['checker_input']
                 if not publication or not verified:
                     raise ValueError('旧 Final 缺少完整的审查前 State 或正文归档')
+                expected = {'chapter_id': chapter.chapter_id, 'version_id': final['version_id'],
+                            'source_path': final['body_path'], 'final_sha256': self.w.digest(final),
+                            'base_sha256': proposal['base_sha256']}
+                if 'catalog' in final['inputs']:
+                    expected['catalog'] = final['inputs']['catalog']
                 if (verified['project_id'] not in projects or final['chapter_id'] != chapter.chapter_id
-                        or publication != {'chapter_id': chapter.chapter_id, 'version_id': final['version_id'],
-                                           'source_path': final['body_path'], 'final_sha256': self.w.digest(final),
-                                           'base_sha256': proposal['base_sha256']}):
+                        or publication != expected):
                     raise ValueError('版本见证与正式台账不一致')
                 baseline = verified['checker_view']['state']
                 self.w.validate_state(baseline)
@@ -136,7 +139,7 @@ class Active:
         return records
 
     def get_proposal(self, proposal_id):
-        if not re.fullmatch(r'chapter-[1-9][0-9]{0,4}-[0-9a-f]{12}', proposal_id):
+        if not re.fullmatch(r'chapter-[1-9][0-9]{0,4}-(?:[0-9a-f]{12}|author-[0-9a-f]{24})', proposal_id):
             raise ValueError('Invalid staged historical proposal')
         return self.w.y.read(self.ws.resolve('state/proposed/' + proposal_id + '.yaml'))
 
@@ -198,9 +201,16 @@ class Active:
             ref = formal.resolve(chapter, verify=False)
             if not ref or ref['source'] != 'STATE_COMMIT':
                 raise ConsoleError('冻结整本旧版时发现无法核对的正式正文', 409)
-            chapters.append({**chapter.public(), 'id': chapter.chapter_id, 'number': chapter.display_number,
-                             'title': chapter.title or '未命名章节', 'missing_title': not chapter.title,
-                             'volume': chapter.volume_id, 'volume_title': volumes.get(chapter.volume_id, ''),
+            catalog = ref.get('catalog') or {
+                'display_number': chapter.display_number, 'reading_order': chapter.reading_order,
+                'title': chapter.title or '', 'volume_id': chapter.volume_id,
+                'volume_title': volumes.get(chapter.volume_id, ''),
+            }
+            chapters.append({**chapter.public(), 'id': chapter.chapter_id, 'number': catalog['display_number'],
+                             'display_number': catalog['display_number'], 'reading_order': catalog['reading_order'],
+                             'title': catalog['title'] or '未命名章节', 'missing_title': not catalog['title'],
+                             'volume': catalog['volume_id'], 'volume_id': catalog['volume_id'],
+                             'volume_title': catalog['volume_title'],
                              'status': 'FINAL', 'final': ref['source_path'], 'draft': None, 'formal_version': ref})
         return {'project_id': project, 'title': state[CURRENT]['project']['title'],
                 'state_revision': state[CURRENT]['revision'], 'chapters': chapters}
@@ -301,6 +311,10 @@ class HistoricalRevision:
                           'stage': work['stage'], 'story_time': row['story_time'], 'source': chosen,
                           'working_versions': options, 'task_id': work['task_id'],
                           'findings': work.get('findings', []), 'review_failed': work.get('review_failed', False)})
+            if work.get('pending_proposal'):
+                value=active.get_proposal(work['pending_proposal'])
+                result['next']['proposal']={'id':value['proposal_id'],'proposal_sha256':active.w.digest(value),
+                                            **proposal_details(active.ws,active.w,value)}
         return result
 
     def assert_scope(self, active, work, records, *, replacing=None):
@@ -378,8 +392,12 @@ class HistoricalRevision:
                 raise workflow_error(error) from error
             tasks = self.s.manager(p).tasks
             pending = tasks.get(work['task_id'])
+            request_sha256 = active.w.digest(req.model_dump(mode='json'))
             if pending and pending.status in {'QUEUED', 'PENDING', 'RUNNING'}:
-                return pending.public()
+                if work.get('stage_request_sha256') == request_sha256:
+                    return pending.public()
+                raise ConsoleError('此修订正在审查另一份正文或另一组参数，请等当前任务结束后重试', 409,
+                                   code='HISTORY_STAGE_REQUEST_CONFLICT', params={'task_id': pending.id})
             retry_memory = req.stage == 'memory' and work['stage'] == 'validate' and bool(work.get('review_failed'))
             retry_final = req.stage == 'final' and replacement and work['stage'] in {'memory', 'validate'}
             if pos >= len(records) or (req.stage != work['stage'] and not retry_memory and not retry_final):
@@ -433,8 +451,37 @@ class HistoricalRevision:
             except BAD_EVIDENCE as error:
                 raise workflow_error(error) from error
             work['task_id'] = task.id
+            work['stage_request_sha256'] = request_sha256
             self.persist(active, work)
             return task.public()
+
+    def correct(self, p, id, request):
+        ws=self.s.tools.writable(p)
+        with self.s.tools.lock,self.s.lock,ws._save_lock:
+            active=self.active(p,ws)
+            work=self.saved(ws,p,id)
+            if self.mark(active,work) or work['stage']!='validate':
+                raise ConsoleError('历史修订已离开候选审核阶段',409)
+            pending=self.s.manager(p).tasks.get(work['task_id'])
+            if pending and pending.status in {'QUEUED','PENDING','RUNNING'}:
+                raise ConsoleError('等当前历史审查结束后再纠正候选',409)
+            records=active.chain(p)
+            try:
+                self.assert_scope(active,work,records)
+                baseline,pos=self.replay(active,work,records)
+            except BAD_EVIDENCE as error:
+                raise workflow_error(error) from error
+            if pos>=len(records) or request.proposal_id!=work.get('pending_proposal'):
+                raise ConsoleError('此候选已变化，请刷新历史修订',409)
+            candidate=active.get_proposal(request.proposal_id)
+            if candidate.get('history_id')!=id:
+                raise ConsoleError('候选不属于此历史修订',409)
+            result=corrected_proposal(ws,records[pos]['chapter'],active.w,candidate,request,baseline=baseline)
+            work['pending_proposal']=result['proposal_id']
+            work['review_failed']=False
+            work['findings']=[]
+            self.persist(active,work)
+            return result
 
     def after_validate(self, active, work, records, pos, baseline, proposal_id):
         w = active.w
@@ -603,7 +650,7 @@ def switched(work, action):
 def workflow_error(error):
     if isinstance(error, ConsoleError):
         # Create a fresh HTTP error for the same author-facing condition.
-        return ConsoleError(str(error), error.status, code=error.code)
+        return ConsoleError(str(error), error.status, code=error.code, params=error.params)
     return ConsoleError('历史重放未生效。' + str(error)[:260] + '。' + RECOVERY, 409, code='HISTORY_REPLAY_FAILED')
 
 
@@ -625,6 +672,10 @@ def install_history_routes(router, service):
     @router.post('/state-workflow/history/{id}/stage')
     async def stage(p: str, id: str, b: Stage):
         return history.stage(p, id, b)
+
+    @router.post('/state-workflow/history/{id}/correction')
+    def revision_correction(p: str, id: str, b: Correction):
+        return history.correct(p, id, b)
 
     @router.post('/state-workflow/history/{id}/activate')
     def activate(p: str, id: str, b: Approval):

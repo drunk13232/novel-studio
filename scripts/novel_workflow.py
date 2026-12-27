@@ -488,22 +488,26 @@ def review_evidence(root, body_hash, reviews):
     return evidence, reports
 
 
-def read_manuscript_snapshot(root, source_path, version_id, body_hash, limit=2*1024*1024):
-    """Read the existing chapter revision archive without following journal redirects."""
+def manuscript_snapshot_paths(root, source_path, version_id):
     if not re.fullmatch(r'revision_[0-9a-f]{32}', version_id or ''):
         raise ValueError('Invalid formal manuscript version')
     source = safe_path(root, source_path)
     if not source_path.startswith('chapters/') or source.suffix not in {'.txt', '.md'}:
         raise ValueError('Invalid formal manuscript source')
     stem = f'history/revisions/{version_id}'
-    file = safe_path(root, stem + '/revision.json')
+    blob = version_id + '/content' + source.suffix
+    return safe_path(root, stem + '/revision.json'), safe_path(root, 'history/revisions/' + blob), blob
+
+
+def read_manuscript_snapshot(root, source_path, version_id, body_hash, limit=2*1024*1024):
+    """Read the existing chapter revision archive without following journal redirects."""
+    file, content, blob = manuscript_snapshot_paths(root, source_path, version_id)
     if file.stat().st_size > 65536:
         raise ValueError('Invalid manuscript archive metadata')
     row = json.loads(file.read_bytes())
-    blob = version_id + '/content' + source.suffix
     if (row['id'], row['path'], row['sha256'], row['blob']) != (version_id, source_path, body_hash, blob):
         raise ValueError('Formal manuscript archive does not match its source')
-    with safe_path(root, 'history/revisions/' + blob).open('rb') as stream:
+    with content.open('rb') as stream:
         data = stream.read(limit + 1)
     if len(data) > limit or row['size'] != len(data) or digest(data) != body_hash:
         raise ValueError('Formal manuscript archive checksum failed')
@@ -527,6 +531,9 @@ def final_witness(root, body_relative, chapter, reviews, locked=False, *, chapte
             'state_sha256': digest(state), 'authority_sha256': authority_digest(root)}
 
 
+MAX_CHECKER_ARCHIVE_BYTES = 16 * 1024 * 1024
+
+
 def verify_final(root, witness, locked=False, check_state=True, *, historical=False, baseline=None):
     if baseline is not None and 'inputs' not in witness:
         raise ValueError('Historical review requires modern Final inputs')
@@ -546,8 +553,8 @@ def verify_final(root, witness, locked=False, check_state=True, *, historical=Fa
                 raise ValueError('Final reports do not belong to the captured inputs')
             packet_file = safe_path(root, snapshot_path)
             with packet_file.open('rb') as stream:
-                packet = stream.read(2*1024*1024 + 1)
-            if len(packet) > 2*1024*1024 or digest(packet) != inputs['snapshot_sha256']:
+                packet = stream.read(MAX_CHECKER_ARCHIVE_BYTES + 1)
+            if len(packet) > MAX_CHECKER_ARCHIVE_BYTES or digest(packet) != inputs['snapshot_sha256']:
                 raise ValueError('Final input snapshot checksum failed')
             data = json.loads(packet)
             state = data['checker_view']['state']
@@ -558,7 +565,8 @@ def verify_final(root, witness, locked=False, check_state=True, *, historical=Fa
                     or previous['revision'] != inputs['state_revision']
                     or previous['project']['current_chapter'] != inputs['prior_chapter']
                     or witness['chapter'] != inputs['prior_chapter'] + 1
-                    or data['sources'] != inputs['sources'] or data['plan_path'] != inputs['plan_path']):
+                    or data['sources'] != inputs['sources'] or data['plan_path'] != inputs['plan_path']
+                    or data.get('catalog') != inputs.get('catalog')):
                 raise ValueError('Final input snapshot does not match the witness')
         if inputs is None or (not historical and baseline is None):
             live_hash = digest(safe_path(root, path).read_bytes())
@@ -690,7 +698,12 @@ def candidate(root, proposal, locked=False, *, baseline=None, historical=False):
         raise ValueError('Wrong extraction provenance')
     if extraction != verified:
         raise ValueError('Unexpected extraction fields')
-    return apply_extraction(state, extraction, chapter)
+    updated = apply_extraction(state, extraction, chapter)
+    anchor = proposal.get('author_state_time')
+    if anchor and (anchor.get('source_revision') != proposal['final']['body_sha256']
+                   or anchor.get('value') != updated['current-story-state.yaml']['project']['story_date']):
+        raise ValueError('Candidate end-state time does not match the bound author anchor')
+    return updated
 
 
 def apply_extraction(state, extraction, chapter):
@@ -747,6 +760,8 @@ def record_commit(updated, proposal, committed_at):
         entry['publication'] = {'chapter_id': final['chapter_id'], 'version_id': final['version_id'],
                                 'source_path': final['body_path'], 'final_sha256': digest(final),
                                 'base_sha256': proposal['base_sha256']}
+        if 'catalog' in final['inputs']:
+            entry['publication']['catalog'] = final['inputs']['catalog']
     ledger['entries'].append(entry)
     validate_state(updated)
     return updated

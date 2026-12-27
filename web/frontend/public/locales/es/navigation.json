@@ -265,5 +265,8 @@
   "groupManuscripts": "Manuscrito",
   "groupCharacters": "Personajes",
   "groupLocations": "Lugares",
-  "groupChapters": "Capítulo vinculado"
+  "groupChapters": "Capítulo vinculado",
+  "writingPoint": "Volver a la última edición",
+  "writingPointChanged": "El texto ha cambiado. La posición anterior ya no coincide con esta versión.",
+  "returnToTool_search": "Volver a los resultados"
 }

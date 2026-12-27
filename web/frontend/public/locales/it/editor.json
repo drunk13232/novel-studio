@@ -276,5 +276,19 @@
   "chineseVoiceUnavailable": "Il sistema non dispone di una voce cinese. La lettura ad alta voce non è disponibile.",
   "windowsLocalSpeech": "Sintesi vocale locale di Windows",
   "createChapter": "Nuovo capitolo",
-  "lineUnit": "riga"
+  "lineUnit": "riga",
+  "searchingManuscript": "Ricerca nei manoscritti…",
+  "searchTermLimit": "Inserisci fino a 200 caratteri.",
+  "searchHitCount": "Occorrenze {{matches}} · Manoscritti {{documents}}",
+  "searchOrder": "Ordina i risultati",
+  "searchDefaultOrder": "Ordine predefinito",
+  "searchReadingOrder": "Ordine dei capitoli",
+  "previousSearchHit": "Occorrenza precedente",
+  "nextSearchHit": "Occorrenza successiva",
+  "firstSearchPage": "Prima pagina",
+  "lastSearchPage": "Ultima pagina",
+  "jumpSearchPage": "Vai alla pagina",
+  "jumpSearchHint": "Inserisci il numero di pagina e premi Invio",
+  "previousSearchPage": "Pagina precedente",
+  "nextSearchPage": "Pagina successiva"
 }

@@ -17,6 +17,7 @@ from app.errors import ConsoleError
 from app.codex.adapter import CodexAdapter, redact
 from app.models.requests import TaskRequest, FileWrite
 from app.workspace.service import WorkspaceService
+from app.workspace.request_order import LocalRequestOrder
 from app.tasks.router import TaskRouter, ROUTES
 from app.tasks.manager import TaskManager
 from app.tasks.storage import TaskStore
@@ -330,6 +331,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await probe()
         return health
 
+    # Index reconciliation and delayed UI preferences can coincide with a
+    # manuscript or recovery save. Order them within this app only. Every
+    # mutation still checks the non-blocking OS lease and its own revisions.
+    request_order = LocalRequestOrder()
+
     @app.middleware('http')
     async def local_only(request: Request, call_next):
         host = request.headers.get('host', '').split(':')[0]
@@ -348,13 +354,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not getattr(app.state,'testing',False) and request.url.path.startswith(('/api/tasks/','/api/chapters/')):
             return JSONResponse({'detail':'请选择当前小说 project_id'},422)
         lease=None
+        ordered=False
         try:
             # Shared OS lease covers every HTTP mutation and image publication.
             # A cancellation must remain reachable while a Codex writer holds it.
             independent_print=request.method=='POST' and bool(__import__('re').fullmatch(r'/api/projects/novel_[0-9a-f]{32}/(?:book/print-preview(?:/[0-9a-f]{32}/cancel)?|audio-export/audio_[0-9a-f]{32}/cancel)',request.url.path))
             # This nonce-protected endpoint only reads login/runtime health, never story data.
             independent_probe=request.method=='POST' and request.url.path=='/api/studio/codex/check'
-            if request.method in {'POST','PUT','PATCH','DELETE'} and not independent_print and not independent_probe and request.url.path not in {workbuddy_call, workbuddy_editor} and not ('/tasks/' in request.url.path and request.url.path.endswith('/cancel')):
+            is_search = request.method == 'GET' and request.url.path.endswith('/studio-tools/search')
+            is_preference_save = request.method == 'PUT' and request.url.path == '/api/studio/preferences'
+            is_writer = (
+                request.method in {'POST','PUT','PATCH','DELETE'}
+                and not independent_print and not independent_probe
+                and request.url.path not in {workbuddy_call, workbuddy_editor}
+                and not ('/tasks/' in request.url.path and request.url.path.endswith('/cancel'))
+            )
+            if is_search or is_writer:
+                await request_order.enter(exclusive=is_search or is_preference_save)
+                ordered=True
+            if is_writer:
                 from app.tasks.lease import acquire
                 lease=acquire(settings.workspace,'studio-data.lock')
                 request.state.data_lease=lease
@@ -371,7 +389,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return JSONResponse(error.payload(redact),error.status)
         finally:
             from app.tasks.lease import release
-            release(lease)
+            try:
+                release(lease)
+            finally:
+                if ordered:
+                    request_order.leave()
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'no-referrer'
         response.headers['X-Frame-Options'] = 'SAMEORIGIN' if request.url.path in {'/live2d/frame.html','/api/studio/writing-knowledge/page'} else 'DENY'
@@ -498,15 +520,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def project_content(project_id:str,path:str):return registry.workspace(project_id).content(path,allow_reviews=True)
 
     @app.put('/api/projects/{project_id}/files/content')
-    async def project_save(project_id:str,body:FileWrite):
+    def project_save(project_id:str,body:FileWrite):
+        # FastAPI runs this synchronous file transaction in its worker pool.
+        # Keep the request loop responsive while the workspace lease is held.
         if registry.get(project_id)['status']['phase']=='ARCHIVED':raise ConsoleError('归档项目只读',409)
         if body.path.startswith(('outlines/volumes/','outlines/chapters/')) and body.path.endswith('.yaml'):
             return planning.save_file(project_id,body.path,body.content,body.etag)
-        result=registry.workspace(project_id).save(body.path,body.content,body.etag)
-        if body.path.startswith('chapters/'):
-            try:await asyncio.to_thread(tools.index,project_id)
-            except Exception:result['index_warning']='正文已保存；检索索引暂不可用，可在数据中心重建。'
-        return result
+        # Both StudioTools.search and cross-chapter review reconcile the full-text
+        # index before reading it. Keep that book-wide work outside the save lease.
+        return registry.workspace(project_id).save(body.path,body.content,body.etag)
 
     @app.get('/api/projects/{project_id}/chapters')
     async def project_chapters(project_id:str):

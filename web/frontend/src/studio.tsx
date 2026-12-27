@@ -1,32 +1,47 @@
+import {CornerDownLeft,ListOrdered} from 'lucide-react';
+import {browsingPosition,editedHead,mergePositions,savedWritingPoint,validHead,type LiveEdit,type WritingPoint} from './writing-point';
+import {useDiskRevision} from './use-disk-revision';
+import {RecoverySession,readRecovery} from './recovery-session';
+import type {RecoveryReview, RecoveryCopy} from './recovery-copies';
+import {countText,normalized,splitText} from './manuscript-text';
+import {readManuscript,saveManuscript,MANUSCRIPT_READ_MS} from './manuscript-io';
+import {useDiskReview} from './use-disk-review';
+import type {ManualReview} from './version-review';
+import {RecoveryNotice} from './recovery-notice';
 import type {FrontendOrigin} from './api';
 import type {SelectionRequest} from './selection-assistant';
 import {WorkBuddyLink, type WorkBuddyEditorState} from './workbuddy-link';
 import {TaskReceipt} from './creative-task';
 import {DailyToolsNavigation} from './daily-tools-navigation';
 import {WritingToolLinks,type WritingToolReturn} from './writing-tool-links';
+import type {SearchHit,SearchReturn} from './manuscript-search';
+import {ManuscriptHeading,ManuscriptStepper} from './manuscript-stepper';
 import {NumberInput} from './number-input';
-import {WritingProgressMini,WritingTodayBadge} from './writing-progress-mini';
+import {WritingProgressMini} from './writing-progress-mini';
 import {WRITING_PROGRESS_LOADED,isManuscriptPath,invalidateWritingMetrics,type WritingProgress} from './writing-metrics-events';
 import {replacementRefreshTarget} from './replacement-refresh';
 import {locateDocumentText} from './document-location';
 import {StudioDialog} from './studio-dialog';
 import {StudioMenu} from './studio-menu';
-import i18n,{t as translateUI,LanguageSettings,useUiTranslation,formatNumber} from './i18n';
+import i18n,{takeInitialSettings,t as translateUI,LanguageSettings,useUiTranslation,formatNumber} from './i18n';
 import React,{lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {api,Content,Health,Task,terminal} from './api';
 import {useHotkeys} from 'react-hotkeys-hook';
 import {Toaster,toast} from 'sonner';
-import type {EditorPosition,RevisionLocate} from './writing-editor';
+import type {EditorPosition,RevisionLocate,WritingSelection} from './writing-editor';
 import type {EditorFocusOptions} from './focus-runtime';
 import './daily-writing-tools.css';
-import {formNames} from './writing-form';
+import {BookCatalog, type Book} from './book-catalog';
 import {Group,Panel,Separator,useGroupRef} from 'react-resizable-panels';
 import {DeskTabs,type DeskTab} from './desk-tabs';
-import {ObjectActions,type ObjectAction} from './object-actions';
+import type {ObjectAction} from './object-actions';
+import {chapterNumber, indexChapters, type Chapter} from './chapter-index';
+import {ChapterDirectory, ChapterSwitcher, useChapterOpener, type Volume} from './chapter-navigation';
 import {WorkspaceLayout,WorkspaceCustomizer,arrangementFor,defaultArrangement,layoutPresets,presetView,type Arrangement,type SavedLayout,type WorkspaceView,type LayoutPreset} from './workspace-layout';
-const SAVE_RECEIPT_CHECK_MS=10_000;
-const CHAPTER_READ_MS=10_000;
-const RECOVERY_CLEANUP_MS=10_000;
+
+const ParagraphDialog=lazy(()=>import('./paragraph-dialog').then(m=>({default:m.ParagraphDialog})));
+const RecoveryDialog=lazy(()=>import('./version-review').then(m=>({default:m.RecoveryDialog})));
+const DiskDialog=lazy(()=>import('./version-review').then(m=>({default:m.DiskDialog})));
 const PythonControl=lazy(()=>import('./python-control'));
 const AuthorEntries=lazy(()=>import('./author-workbench').then(m=>({default:m.AuthorEntries})));
 const RevisionDesk=lazy(()=>import('./author-workbench').then(m=>({default:m.RevisionDesk})));
@@ -59,16 +74,15 @@ const LiveCompanion=lazy(()=>import('./embodied-assistant').then(m=>({default:m.
 const SoftwareAssistant=lazy(()=>import('./software-assistant').then(m=>({default:m.SoftwareAssistant})));
 const AISettings=lazy(()=>import('./ai-settings'));
 import {StudioDialog as Modal} from './studio-dialog';
-import {motion,MotionConfig} from 'motion/react';
-import {BookOpen,Layers,PanelsTopLeft,Network,Search,Users,Globe,Images as ImagesIcon,Palette,Library,Feather,NotebookPen,Clock,Database,Settings,Moon,Sun,Menu,Sparkles,ChartNoAxesCombined,Bookmark,Ellipsis,ChevronLeft,ChevronRight,ArrowLeft,Maximize,Minimize,History as HistoryIcon,WandSparkles,LogOut,UserRound} from 'lucide-react';
+
+import {Network,Search,Library,Feather,NotebookPen,Settings,Moon,Sun,Menu,Sparkles,Ellipsis,ArrowLeft,Maximize,Minimize,History as HistoryIcon,WandSparkles,LogOut,UserRound} from 'lucide-react';
 import {LiteraryArt} from './literary-art';
-import {BrandSeal,CoverArtwork} from './study-components';
+import {BrandSeal} from './study-components';
 import {FontSettings,ThemeSettings,fontStack,isDarkTheme,type ThemeId} from './font-settings';
 import {applyTheme,type ThemeCustomization,type ThemePreview} from './themes';
 import {StudioNavigation} from './studio-navigation';
 import {ProjectAppearance} from './project-appearance';
 import {BookshelfReturn} from './bookshelf-return';
-import {chapterMatches,bookMatches} from './navigation-query';
 import {CompanionCard,CompanionMark,nightVariant} from './companion-theme';
 const BookCenter=lazy(()=>import('./book-center').then(m=>({default:m.BookCenter})));
 const CreativeInsights=lazy(()=>import('./creative-insights'));
@@ -82,7 +96,6 @@ const WritingRitualSettings=lazy(()=>import('./writing-ritual').then(m=>({defaul
 const WritingStatistics=lazy(()=>import('./writing-statistics').then(m=>({default:m.WritingStatistics})));
 const ReadingShelf=lazy(()=>import('./reading-shelf').then(m=>({default:m.ReadingShelf})));
 const SpeechPanel=lazy(()=>import('./speech-panel').then(m=>({default:m.SpeechPanel})));
-const navIcons:Record<string,React.ComponentType<{size?:number}>>={roleplay:Users,literary:Feather,worldlogic:Globe,write:BookOpen,outline:Layers,board:PanelsTopLeft,knowledge:Network,graph:Network,search:Search,characters:Users,world:Globe,gallery:ImagesIcon,images:Palette,references:Library,styles:Feather,research:NotebookPen,timeline:Clock,data:Database,book:BookOpen,statistics:ChartNoAxesCombined,notes:Bookmark};
 const RoleplayWorkbench=lazy(()=>import('./roleplay-workbench').then(m=>({default:m.RoleplayWorkbench})));
 const LiteraryReview=lazy(()=>import('./literary-review').then(m=>({default:m.LiteraryReview})));
 const WorldLogicLab=lazy(()=>import('./world-logic').then(m=>({default:m.WorldLogicLab})));
@@ -119,17 +132,10 @@ type ExitAttempt={project:string|null;path:string|undefined;page:string;generati
 type PendingLeave={action:()=>void;project:string|null;path:string|undefined;page:string;generation:number;running:boolean;kind?:'save'|'recovery';error?:string};
 type Preferences={companion_visible:boolean|null;ui_language:string|null;ai_response_language:string;settings_section:string;workspaces:Record<string,DeskWorkspace>;reference_width:number;recent_characters:Record<string,string[]>;nav_open:boolean;ai_open:boolean;focus_mode:boolean;reading_mode:boolean;closed_volumes:Record<string,string[]>;editor_positions:Record<string,EditorPosition>;appearance:ThemeId;previous_appearance:ThemeId|null;theme_favorites:ThemeId[];theme_customizations:Partial<Record<ThemeId,ThemeCustomization>>;decorations:boolean;animations:boolean;theme:'light'|'dark';font_size:number;line_height:number;editor_width:number;indentation:boolean;recovery:boolean;autosave:boolean;autosave_delay:number;font_family:string;ui_font_family:string;ui_font_size:number;scale:number;count_mode:string;opening:string;last_project:string|null;last_files:Record<string,string>;last_edited_files:Record<string,string>;nav_width:number;ai_width:number};
 const defaults:Preferences={companion_visible:null,ui_language:null,ai_response_language:'project',settings_section:'general',workspaces:{},reference_width:420,recent_characters:{},nav_open:true,ai_open:false,focus_mode:false,reading_mode:false,closed_volumes:{},editor_positions:{},appearance:'moon',previous_appearance:null,theme_favorites:[],theme_customizations:{},decorations:true,animations:true,theme:'light',font_size:19,line_height:1.95,editor_width:760,indentation:false,recovery:true,autosave:true,autosave_delay:1800,font_family:'Microsoft YaHei',ui_font_family:'Microsoft YaHei UI',ui_font_size:14,scale:100,count_mode:'both',opening:'last',last_project:null,last_files:{},last_edited_files:{},nav_width:248,ai_width:330};
-type DiskPreview={project:string;path:string;title:string;status:'loading'|'ready'|'failed';content:string;error:string};
-type Book={writing_progress?:WritingProgress;writing?:Data;phase?:string;author?:string;cover_url?:string|null;id:string;title:string;genre:string;volumes:Data[];han:number;chapter_count:number;updated_at:string;continue_chapter:Data|null;error?:string;error_code?:string};
-type Chapter={kind?:string;number:number;title:string;volume_id:string;status:string;path:string|null;final_path:string|null;versions:{path:string;label:string}[];han:number;characters:number;card_id?:string;chapter_id?:string;display_number?:number;ambiguous?:boolean};
 type ChapterIdentityConflict={storage_number:number;chapter_ids:string[];paths:string[]};
 type ChapterIdentityPreview={etag:string;conflicts:ChapterIdentityConflict[]};
-type Board={continue_chapter?:Chapter|null;writing?:Data;title:string;volumes:Data[];chapters:Chapter[];identity_conflicts?:ChapterIdentityConflict[]};
-const chapterKey=(chapter:Chapter)=>chapter.chapter_id||chapter.card_id||(chapter.kind==='story'?'story':String(chapter.number));
-const chapterNumber=(chapter:Chapter)=>chapter.display_number??chapter.number;
+type Board={continue_chapter?:Chapter|null;writing?:Data;title:string;volumes:(Volume & Data)[];chapters:Chapter[];identity_conflicts?:ChapterIdentityConflict[]};
 declare global {interface Window {pywebview?:{api:{ready:()=>Promise<void>;open_project_folder:(p:string)=>Promise<Data>;choose_backup_directory:()=>Promise<Data>;choose_export_directory:()=>Promise<Data>;request_exit:()=>Promise<Data>;choose_workspace:()=>Promise<Data>;switch_workspace:(p:string)=>Promise<Data>}}}}
-const normalized=(f:Content)=>f.line_ending==='CRLF'?f.content.replace(/\r\n/g,'\n'):f.content;
-function splitText(s:string){const m=s.match(/^(?:#{1,6}\s+[^\n]+|第[一二三四五六七八九十百千零〇\d]+章[^\n]*)(?:\n+|$)/);return {prefix:m?.[0]||'',body:m?s.slice(m[0].length):s};}
 const format=(n=0)=>formatNumber(n);
 const taskName=(t:Task)=>({QUEUED:'等待中',RUNNING:'执行中',SUCCEEDED:'完成',FAILED:'失败',INTERRUPTED:'已中断',CANCELLED:'已取消'}[t.status]||t.status);
 export default function Studio(){
@@ -138,9 +144,7 @@ export default function Studio(){
  const [ritual,setRitual]=useState<{project:string;phase:'start'|'end';complete:()=>void}|null>(null);
  const ritualTicket=useRef(0);
  const ritualCloseRef=useRef<(()=>void)|null>(null);
- useUiTranslation(["knowledge","creativeTools","interaction","creative","ai","assistant","chapters","common","creation","dashboard","editor","errors","navigation","settings"]);
-
- useUiTranslation(["ai","assistant","chapters","common","creation","dashboard","editor","errors","navigation","projects","settings"]);
+ useUiTranslation(['knowledge','creativeTools','interaction','creative','ai','assistant','chapters','common','creation','dashboard','editor','errors','navigation','projects','settings']);
  const [assistantReview,setAssistantReview]=useState<string|null>(null);
  const [plannedScene,setPlannedScene]=useState<Data|null>(null);
  const [companionOpen,setCompanionOpen]=useState(false),[companionCharacter,setCompanionCharacter]=useState<string|null>(null);
@@ -181,15 +185,18 @@ export default function Studio(){
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[saving,setSaving]=useState(false),[loading,setLoading]=useState(false);
  const [aiMountedProject,setAiMountedProject]=useState<string|null>(null);
  const [toolReturn,setToolReturn]=useState<WritingToolReturn|null>(null);
+ const [searchReturn,setSearchReturn]=useState<SearchReturn>();
  const [replacementIntent,setReplacementIntent]=useState<{id:string;project:string;query:string;path?:string}|undefined>();
  const replacementIntentSerial=useRef(0);
  const [focusOptions,setFocusOptions]=useState<EditorFocusOptions>({typewriter:false,typingSound:false,typingVolume:.25});
  const [navOpen,setNavOpen]=useState(true),[aiOpen,setAiOpen]=useState(false),[focus,setFocus]=useState(false),[query,setQuery]=useState('');
- const filteredBooks=books.filter(book=>bookMatches(book,query,formFilter));
- const continueBook=books.find(book=>book.id===prefs.last_project&&!book.error)||books.find(book=>!!book.continue_chapter&&!book.error)||books.find(book=>!book.error);
+ const continueBook = useMemo(() =>
+   books.find(book => book.id === prefs.last_project && !book.error)
+   || books.find(book => book.continue_chapter && !book.error)
+   || books.find(book => !book.error), [books, prefs.last_project]);
  const [aiSettingsOpen,setAISettingsOpen]=useState(false);
  const [settingsOpen,setSettingsOpen]=useState(false),[newOpen,setNewOpen]=useState(false),[wizard,setWizard]=useState(false),[advanced,setAdvanced]=useState(false),[exitOpen,setExitOpen]=useState(false);
- const [domainDirty,setDomainDirty]=useState(false),[closedVolumes,setClosedVolumes]=useState<string[]>([]),[conflict,setConflict]=useState(false),[recovery,setRecovery]=useState<Data|null>(null),[recoveryStatus,setRecoveryStatus]=useState('');
+ const [domainDirty,setDomainDirty]=useState(false),[closedVolumes,setClosedVolumes]=useState<string[]>([]),[conflict,setConflict]=useState(false),[recovery,setRecovery]=useState<RecoveryReview|null>(null),[recoveryStatus,setRecoveryStatus]=useState('');
  const [newTitle,setNewTitle]=useState(''),[newNumber,setNewNumber]=useState(1),[newVolume,setNewVolume]=useState('');
  const [newChapterId,setNewChapterId]=useState<string|null>(null);
  const [identityPreview,setIdentityPreview]=useState<(ChapterIdentityPreview&{project:string})|null>(null);
@@ -197,18 +204,26 @@ export default function Studio(){
  const [reading,setReading]=useState(false),[range,setRange]=useState({text:'',from:0,to:0}),[graphNode,setGraphNode]=useState<string|null>(null),[worldEntity,setWorldEntity]=useState<string|null>(null),[timelineChapter,setTimelineChapter]=useState<number|null>(null),[searchName,setSearchName]=useState('');
  const restoreEditor=useRef<()=>void>(()=>{}),positionTimer=useRef<ReturnType<typeof setTimeout>|null>(null),positionBuffer=useRef<Record<string,EditorPosition>>({});
  const locateEditor=useRef<RevisionLocate>(()=>false);
+ const liveEdit=useRef<LiveEdit|null>(null);
+ const pendingPoint=useRef<WritingPoint|null>(null);
+ const [paragraphTarget,setParagraphTarget]=useState<{key:string;body:string;head:number}|null>(null);
  const jumpHit=useRef<Data|null>(null);
  const [assistantInstructions,setAssistantInstructions]=useState<Record<string,string>>({});
  const instruction=assistantInstructions[project||'']||'';
  function setInstruction(value:string){setAssistantInstructions(rows=>({...rows,[project||'']:value}));}
  const [selection,setSelection]=useState(''),[task,setTask]=useState<Task|null>(null),[messages,setMessages]=useState(''),[taskError,setTaskError]=useState(''),[running,setRunning]=useState<Data[]>([]);
- const [pending,setPending]=useState<PendingLeave|null>(null),[preview,setPreview]=useState<DiskPreview|null>(null);
- const previewRequest=useRef<AbortController|null>(null);
- const recoveryRevisions=useRef(new Map<string,string>());
+ const [pending,setPending]=useState<PendingLeave|null>(null);
+
+ // Keep the observed versions attached to this opening of the document.
+ // A late response must not advance a different window or a reopened chapter.
+ const recoverySession=useRef<RecoverySession|null>(null);
+ const recoveryDecision=useRef<AbortController|null>(null);
+ const [recoveryBusy,setRecoveryBusy]=useState(false);
  const chapterRead=useRef<{project:string;controller:AbortController}|null>(null);
  const [master,setMaster]=useState('');
+ const [manualReview,setManualReview]=useState<ManualReview|null>(null),[recoveryPreview,setRecoveryPreview]=useState(false);
  const [timelineCharacter,setTimelineCharacter]=useState<string|null>(null);
- const [imageEntity,setImageEntity]=useState<{type:string;id:string}|null>(null),[referenceOpen,setReferenceOpen]=useState(false),[referenceTab,setReferenceTab]=useState({tab:'chapter',request:0}),[historyOpen,setHistoryOpen]=useState(false),[compositionVersion,setCompositionVersion]=useState(0),[autosaveFailed,setAutosaveFailed]=useState<false|'failed'|'unconfirmed'|'conflict'>(false);
+ const [imageEntity,setImageEntity]=useState<{type:string;id:string}|null>(null),[referenceOpen,setReferenceOpen]=useState(false),[referenceTab,setReferenceTab]=useState({tab:'chapter',request:0}),[historyOpen,setHistoryOpen]=useState(false),[compositionVersion,setCompositionVersion]=useState(0),[autosaveFailed,setAutosaveFailed]=useState<false|'failed'|'busy'|'unconfirmed'|'conflict'>(false);
  function openKnowledgeEntity(n:Data){if(!n)return;if(n.type==='entity-draft'){navigate('world');return;}guarded(()=>{setEntityTarget(null);if(n.type==='chapter'){if(n.path){setToolReturn(project&&(page==='clues'||page==='knowledge'||page==='plans')?{project,page,path:n.path}:null);const location=n.location;const exact=location?.exact||location?.text;jumpHit.current=location&&typeof exact==='string'&&exact?{...location,path:n.path,exact,prefix:location.prefix||'',suffix:location.suffix||'',evidence:true}:null;setPage('write');void openFile(project!,n.path);}else setNotice(translateUI("navigation:chapterHasNoTextYet"));}else if(n.type==='character'){setTimelineCharacter(n.id);setPage('characters');}else if(n.type==='entity'&&n.id.startsWith('entity_')){setWorldEntity(n.id);setPage('world');}else if(n.type==='event'){setTimelineEvent(n.id||null);setTimelineCharacter(n.character_id||null);setTimelineChapter(n.number||null);setPage('timeline');}else if(n.type==='reference'){setInitialReference(n.id);setPage('references');}else if(n.type==='asset'){setPage('gallery');}else{setEntityTarget({type:n.type,id:n.id});setNotice(translateUI("navigation:legacyRecordsReadOnly"));}});}
  function generateImage(type:string,id:string){guarded(()=>{setImageEntity({type,id});setPage('images');setFocus(false);});}
  const live=useRef({file,text,project,page,prefs,saving,domainDirty,recovery,saveFailure:autosaveFailed,saveNeedsVerification:!!file&&(autosaveFailed==='unconfirmed'||autosaveFailed==='conflict')});live.current={file,text,project,page,prefs,saving,domainDirty,recovery,saveFailure:autosaveFailed,saveNeedsVerification:!!file&&(autosaveFailed==='unconfirmed'||autosaveFailed==='conflict')};
@@ -216,6 +231,10 @@ export default function Studio(){
  const exitOwner=useRef<ExitAttempt|null>(null),[exitAttempt,setExitAttempt]=useState<ExitAttempt|null>(null);
  const saveLock=useRef(false),composing=useRef(false),searchEditor=useRef<()=>void>(()=>{}),stream=useRef<EventSource|null>(null),prefTimer=useRef<ReturnType<typeof setTimeout>|null>(null),loadId=useRef(0),bookLoadId=useRef(0),assistantNavigation=useRef(0);
  const preferenceRestore=useRef(false);
+ const initialized=useRef(false),preferencesLoaded=useRef(false),retryingPreferences=useRef(false);
+ const [temporaryPrefs,setTemporaryPrefs]=useState(false),[retrying,setRetrying]=useState(false);
+ const shelfRequest=useRef(0);
+ const [shelfState,setShelfState]=useState<'waiting'|'ready'|'failed'>('waiting');
  const prefWrites=useRef<{version:number;saved:number;pending:Promise<void>|null}>({version:0,saved:0,pending:null});
  const writingToolsVisible=page==='write'&&!!file&&!reading&&writingTool?.scope===project+':'+file.path;
  const rightDockOpen=referenceOpen||!!writingToolsVisible;
@@ -234,10 +253,19 @@ export default function Studio(){
  const rightDockTab=writingToolsVisible&&(!referenceOpen||deskRightTab==='tools')?'tools':'references';
  function closeWritingTools(){if(project&&file)window.dispatchEvent(new CustomEvent('novel-writing-panel-close',{detail:{project,path:file.path}}));}
  const dirty=!!file&&(text!==normalized(file)||live.current.saveNeedsVerification),base='/api/projects/'+project;
- const current=board?.chapters.find(c=>c.versions.some(v=>v.path===file?.path)||c.path===file?.path);
+ const chapterIndex = useMemo(() => indexChapters(board?.chapters), [board?.chapters]);
+ const current = file ? chapterIndex.byPath.get(file.path) : undefined;
+ const {written} = chapterIndex;
+ const writtenIndex = useMemo(() => current ? written.indexOf(current) : -1, [written, current]);
+ const openFromDirectory = useChapterOpener(openChapter);
  const form=board?.writing?.form||'novel',light=['short','undecided'].includes(form),compact=form!=='novel';
  const [resumeRevision,setResumeRevision]=useState<Data|null>(null);
  const parts=useMemo(()=>current?.kind==='story'?{prefix:'',body:text}:splitText(text),[text,current?.kind]);
+ const savedPoint=project?savedWritingPoint(prefs.editor_positions,project,prefs.last_edited_files[project],chapterIndex.byPath):undefined;
+ const liveHead=project&&file&&dirty?editedHead(liveEdit.current,project,file.path,text):undefined;
+ const canReturnToEdit=page==='write'&&!!file&&!reading&&!loading&&!recovery&&!manualReview
+  &&(liveHead!==undefined||(!dirty&&!!savedPoint&&savedPoint.path!==file.path)
+    ||(!dirty&&savedPoint?.revision===file.etag&&validHead(parts.body,savedPoint.head)));
  useEffect(()=>{
   if(!file||!resumeRevision||resumeRevision.project!==project||page!=='write'||reading||loading||file?.path!==resumeRevision.path||file.etag!==resumeRevision.document_revision||text!==normalized(file))return;
   const found=locateDocumentText(text,resumeRevision,file.etag,true);if(!found)return;
@@ -249,11 +277,42 @@ export default function Studio(){
   frame=requestAnimationFrame(place);return()=>cancelAnimationFrame(frame);
  },[resumeRevision,project,page,reading,loading,file,text,parts]);
 
- const counts=useMemo(()=>({han:(parts.body.match(/[\u3400-\u9fff]/g)||[]).length,characters:parts.body.replace(/\s/g,'').length}),[parts.body]);
+ const counts=useMemo(()=>countText(parts.body),[parts.body]);
  const report=(e:unknown)=>setError(String(e).replace(/^Error: /,''));
- const refreshBooks=useCallback(async()=>{try{const v=await api<{projects:Book[];errors:Data[]}>('/api/studio/library');setBooks(v.projects);setCreationDrafts(await api<Data[]>('/api/drafts'));if(v.errors.length)setError(translateUI("navigation:novelDirectoriesNeedReview"));}catch(e){report(e);}},[]);
- const refreshBoard=useCallback(async(id:string)=>{const b=await api<Board>('/api/projects/'+id+'/studio');if(live.current.project===id)setBoard(b);return b;},[]);
+ const loadShelf=useCallback(async(summaryFor?:string)=>{
+  const ticket=++shelfRequest.current;
+  const latest=()=>ticket===shelfRequest.current;
+  setShelfState('waiting');
+  try{
+   const url='/api/studio/library'+(summaryFor?'?summary_for='+encodeURIComponent(summaryFor):'');
+   const v=await api<{projects:Book[];errors:Data[];summaries?:Record<string,Pick<Chapter,'title'|'han'|'characters'>>}>(url);
+   if(!latest())return;
+   setBooks(v.projects);setShelfState('ready');
+   const summaries=v.summaries;
+   if(summaryFor&&live.current.project===summaryFor&&summaries){
+    setBoard(old=>{
+     if(!old||live.current.project!==summaryFor||!old.chapters.some(c=>c.summary_pending))return old;
+     // Never replace the directory, editor buffer, version or a more recent save.
+     const chapters=old.chapters.map(c=>{
+      const part=c.summary_pending&&summaries[c.summary_pending];
+      return part?{...c,title:part.title,han:part.han,characters:part.characters,summary_pending:undefined}:c;
+     });
+     return {...old,chapters};
+    });
+   }
+   if(v.errors.length)setError(translateUI("navigation:novelDirectoriesNeedReview"));
+  }catch(e){if(latest()){setShelfState('failed');report(e);}return;}
+  try{const drafts=await api<Data[]>('/api/drafts');if(latest())setCreationDrafts(drafts);}
+  catch(e){if(latest())report(e);}
+ },[]);
+ const refreshBooks=useCallback(()=>loadShelf(),[loadShelf]);
+ const refreshBoard=useCallback(async(id:string,opening=false)=>{
+  const b=await api<Board>('/api/projects/'+id+'/studio'+(opening?'?opening=true':''));
+  if(live.current.project===id)setBoard(b);
+  return b;
+ },[]);
  async function flushPrefs():Promise<void>{
+  if(!preferencesLoaded.current)return;
   if(prefTimer.current){clearTimeout(prefTimer.current);prefTimer.current=null;}
   const state=prefWrites.current;
   if(state.pending){await state.pending;if(state.saved<state.version)return flushPrefs();return;}
@@ -261,7 +320,10 @@ export default function Studio(){
   state.pending=(async()=>{while(state.saved<state.version){const version=state.version;const snapshot=structuredClone(live.current.prefs);await api('/api/studio/preferences',snapshot,'PUT');state.saved=version;}setPrefSaveStatus('SAVED');setPrefSaveError('');})().catch(e=>{setPrefSaveStatus('FAILED');setPrefSaveError(String(e));throw e;}).finally(()=>{state.pending=null;});
   return state.pending;
  }
- function updatePrefs(delta:Partial<Preferences>){if(preferenceRestore.current){setPrefSaveStatus('RESTORING');return;}if(delta.appearance){setThemePreview(null);delta.theme=isDarkTheme(delta.appearance)?'dark':'light';}else if(delta.theme)delta.appearance=delta.theme==='dark'?'night':'moon';const p={...live.current.prefs,...delta};live.current.prefs=p;setPrefs(p);prefWrites.current.version++;if(prefTimer.current)clearTimeout(prefTimer.current);setPrefSaveStatus('SAVING');prefTimer.current=setTimeout(()=>void flushPrefs().catch(report),250);}
+ function updatePrefs(delta:Partial<Preferences>){if(preferenceRestore.current){setPrefSaveStatus('RESTORING');return;}if(delta.appearance){setThemePreview(null);delta.theme=isDarkTheme(delta.appearance)?'dark':'light';}else if(delta.theme)delta.appearance=delta.theme==='dark'?'night':'moon';const p={...live.current.prefs,...delta};live.current.prefs=p;setPrefs(p);
+  // A temporary session may change its view, never the saved profile.
+  if(!preferencesLoaded.current)return;
+  prefWrites.current.version++;if(prefTimer.current)clearTimeout(prefTimer.current);setPrefSaveStatus('SAVING');prefTimer.current=setTimeout(()=>void flushPrefs().catch(report),250);}
  function showCompanion(visible:boolean){companionIntent.current++;setCompanionOpen(visible);if(visible){setAiOpen(false);setFocus(false);}updatePrefs({companion_visible:visible});}
  useEffect(()=>{if(!ready)return;let live=true;const ticket=companionIntent.current;
   if(prefs.companion_visible===false)return;
@@ -270,11 +332,108 @@ export default function Studio(){
   return()=>{live=false;};
  },[ready]);
  useEffect(()=>{if(!ready)return;const skin=prefs.appearance==='yoshino'?'yoshino':['rem','rem-night'].includes(prefs.appearance)?'rem':null;if(skin)setCompanionCharacter(skin);},[ready,prefs.appearance]);
- function flushPositions(){if(positionTimer.current)clearTimeout(positionTimer.current);if(!Object.keys(positionBuffer.current).length)return;const all={...live.current.prefs.editor_positions,...positionBuffer.current};positionBuffer.current={};updatePrefs({editor_positions:Object.fromEntries(Object.entries(all).slice(-500))});}
- const recoveryKey=(id:string,path:string)=>'novel-studio:recovery:'+id+':'+path;
+ function flushPositions(){
+  if(positionTimer.current)clearTimeout(positionTimer.current);
+  if(!Object.keys(positionBuffer.current).length)return;
+  const editor_positions=mergePositions(live.current.prefs.editor_positions,positionBuffer.current);
+  positionBuffer.current={};
+  updatePrefs({editor_positions});
+ }
+ function recordConfirmedEdit(project:string,path:string,revision:string,head:number|undefined,stillCurrent:boolean){
+  const previous=live.current.prefs;
+  const editor_positions=mergePositions(previous.editor_positions,positionBuffer.current,{project,path,revision,head,stillCurrent});
+  positionBuffer.current={};
+  updatePrefs({editor_positions,last_edited_files:{...previous.last_edited_files,[project]:path}});
+ }
+ function editBody(body:string,head?:number){
+  if(!project||!file?.editable||recovery)return;
+  const next=parts.prefix+body;
+  liveEdit.current=head!==undefined&&isManuscriptPath(file.path)&&validHead(body,head)
+   ?{project,path:file.path,text:next,head}:null;
+  jumpHit.current=null;
+  pendingPoint.current=null;
+  setText(next);
+ }
+ function updateSelection(next:WritingSelection){
+  if(next.userInitiated)jumpHit.current=null;
+  setSelection(next.text);
+  setRange(old=>old.text===next.text&&(!next.text||(old.from===next.from&&old.to===next.to))?old:next);
+  // A search selects text for reading. Expanding the assistant after the jump
+  // would resize the viewport and push the highlighted line below the fold.
+  if(next.text&&jumpHit.current?.origin!=='search')setSelectionToolsOpen(true);
+ }
+ function attachEditorLocator(locate:RevisionLocate){
+  locateEditor.current=locate;
+  const point=pendingPoint.current;
+  if(point){
+   // CodeMirror first restores the browsing scroll position during its mount frame.
+   requestAnimationFrame(()=>{
+    const s=live.current;
+    if(locateEditor.current!==locate||pendingPoint.current!==point)return;
+    pendingPoint.current=null;
+    if(s.page!=='write'||s.project!==point.project||s.file?.path!==point.path||s.recovery||composing.current)return;
+    if(s.file.etag!==point.revision||!validHead(parts.body,point.head)||!locate(point.head,point.head,parts.body)){
+     toast.warning(translateUI('navigation:writingPointChanged'),{id:'writing-point'});
+    }
+   });
+   return;
+  }
+  const hit=jumpHit.current;
+  if(!hit)return;
+  const {text:full,file}=live.current;
+  if(hit.origin==='search'&&hit.revision!==file?.etag){
+   jumpHit.current=null;
+   toast.warning(translateUI('navigation:textPositionChangedSearchAgain'),{id:'search-result-moved'});
+   return;
+  }
+  const location=locateDocumentText(full,hit,file?.etag,!!file&&full===normalized(file));
+  if(!location){setNotice(translateUI('navigation:textPositionChangedSearchAgain'));return;}
+  const {from,to}=location,prefix=parts.prefix.length;
+  // A later edit or user selection cancels this delayed search jump.
+  setTimeout(()=>{
+   if(locateEditor.current!==locate||jumpHit.current!==hit||live.current.file?.path!==hit.path)return;
+   locate(Math.max(0,from-prefix),Math.max(0,to-prefix));
+  },150);
+ }
+ function returnToEdit(){
+  if(!canReturnToEdit||!file||!project||composing.current||chapterRead.current)return;
+  jumpHit.current=null;
+  if(liveHead===undefined&&savedPoint&&savedPoint.path!==file.path){
+   guarded(()=>void openFile(project,savedPoint.path,savedPoint));
+   return;
+  }
+  const head=liveHead??savedPoint?.head;
+  if(head!==undefined&&!locateEditor.current(head,head,parts.body))setNotice(translateUI('navigation:writingPointChanged'));
+ }
+
  function positionKey(){return project+':'+file?.path;}
+ function openParagraphs(){
+  if(page!=='write'||!file||loading||reading||composing.current)return;
+  const key=positionKey();
+  const head=positionBuffer.current[key]?.head??browsingPosition(prefs.editor_positions[key],file.etag,parts.body)?.head??0;
+  setParagraphTarget({key,body:parts.body,head});
+ }
+ function jumpParagraph(from:number,to:number){
+  const target=paragraphTarget,locate=locateEditor.current;
+  setParagraphTarget(null);
+  // Let the dialog release its focus trap before returning to CodeMirror.
+  requestAnimationFrame(()=>{
+   const s=live.current;
+   if(!target||s.page!=='write'||target.key!==s.project+':'+s.file?.path||locate!==locateEditor.current)return;
+   if(composing.current||!locate(from,to,target.body)){
+    setNotice(translateUI('navigation:paragraphMoved'));
+    return;
+   }
+   jumpHit.current=null;
+  });
+ }
+ useEffect(()=>{setParagraphTarget(null);},[project,file?.path,page,loading,reading]);
  function rememberPosition(position:EditorPosition){const s=live.current;if(!s.file||!s.project)return;const key=s.project+':'+s.file.path;positionBuffer.current[key]={...position,revision:s.file.etag};if(positionTimer.current)clearTimeout(positionTimer.current);positionTimer.current=setTimeout(flushPositions,800);}
- function moveChapter(delta:number){const written=board?.chapters.filter(c=>c.path)||[];const at=written.findIndex(c=>c.versions.some(v=>v.path===file?.path));const c=written[at+delta];if(c?.path)guarded(()=>{setPage('write');void openFile(project!,c.path!);});}
+ function moveChapter(delta:number){
+  if(writtenIndex<0||chapterRead.current)return;
+  const c=written[writtenIndex+delta];
+  if(c?.path)guarded(()=>{setPage('write');void openFile(project!,c.path!);});
+ }
 
  useEffect(()=>{const hide=()=>{if(document.visibilityState==='hidden'){flushPositions();void flushPrefs().catch(report);}};document.addEventListener('visibilitychange',hide);return()=>document.removeEventListener('visibilitychange',hide);},[]);
  useEffect(()=>{let active=true;setDeskEntityNames({});if(project&&page!=='write')void api<Data>('/api/projects/'+project+'/knowledge').then(v=>{if(active)setDeskEntityNames(Object.fromEntries(v.entities.map((x:Data)=>[x.id,x.name])));}).catch(()=>{});return()=>{active=false};},[project,page]);
@@ -295,96 +454,168 @@ export default function Studio(){
  function restoreView(view:WorkspaceView){setArrangement(arrangementFor(view));setNavOpen(view.nav_open);setAiOpen(view.ai_open);setFocus(view.focus_mode);setReferenceOpen(view.referenceOpen);setDeskLayout(view.layout);updatePrefs({nav_width:view.nav_width,ai_width:view.ai_width,reference_width:view.reference_width});}
  function applyWorkspace(key:LayoutPreset|'personal'|'reset'){if(unsavedMessage()){report(translateUI('interaction:savePanelFirst'));return;}const view=key==='personal'?prefs.workspaces[project!]?.personal_layout:presetView(key==='reset'?'writing':key);if(!view)return;if(view.ai_open)setCompanionOpen(false);restoreView(view);setNotice(translateUI('interaction:layoutApplied'));}
  function savePersonalLayout(){if(!project)return;updatePrefs({workspaces:{...live.current.prefs.workspaces,[project]:{...live.current.prefs.workspaces[project],personal_layout:workspaceView()}}});setNotice(translateUI('interaction:layoutSaved'));}
- function chapterLink(chapter:Chapter,padded=false){const open=()=>guarded(()=>{setPage('write');if(chapter.path)void openFile(project!,chapter.path);else{openNewChapter(chapter);}});const actions:ObjectAction[]=[{id:'open',label:translateUI('interaction:openDocument'),run:open}];if(chapter.path){actions.push({id:'split',label:translateUI('editor:openRight'),run:()=>pinReference({key:'write:'+chapter.path,page:'write',path:chapter.path!,title:chapter.title})},{id:'history',label:translateUI('editor:history'),run:()=>guarded(()=>{setPage('write');void openFile(project!,chapter.path!).then(()=>{if(live.current.project===project)setHistoryOpen(true);});})});}return <ObjectActions key={chapterKey(chapter)} label={chapter.title} actions={actions}><button className={'chapter-link '+(current===chapter&&page==='write'?'selected':'')} title={chapter.title+' · '+chapter.status} onClick={open}><span className="chapter-number">{chapter.kind==='story'?translateUI('navigation:textBadge'):padded?String(chapterNumber(chapter)).padStart(3,'0'):chapterNumber(chapter)}</span><span className="chapter-label">{chapter.title}</span><i className={chapter.status==='正式稿'?'final-dot':chapter.path?'draft-dot':'planned-dot'} aria-label={chapter.status}/></button></ObjectActions>;}
+ function openChapter(chapter:Chapter){
+  guarded(()=>{setPage('write');if(chapter.path)void openFile(project!,chapter.path);else openNewChapter(chapter);});
+ }
+ function chapterActions(key:string){
+  const chapter=chapterIndex.byKey.get(key);
+  if(!chapter)return;
+  const open=()=>openChapter(chapter);
+  const actions:ObjectAction[]=[{id:'open',label:translateUI('interaction:openDocument'),run:open}];if(chapter.path){actions.push({id:'split',label:translateUI('editor:openRight'),run:()=>pinReference({key:'write:'+chapter.path,page:'write',path:chapter.path!,title:chapter.title})},{id:'history',label:translateUI('editor:history'),run:()=>guarded(()=>{setPage('write');void openFile(project!,chapter.path!).then(opened=>{if(opened&&live.current.project===project)setHistoryOpen(true);});})});}
+  return {label:chapter.title,actions};
+ }
  useEffect(()=>{if(aiOpen&&project)setAiMountedProject(project);},[aiOpen,project]);
  useEffect(()=>{if(!project)return;const frame=requestAnimationFrame(()=>deskGroup.current?.setLayout(rightDockOpen&&!focus?deskLayout:{manuscript:100}));return()=>cancelAnimationFrame(frame);},[project,rightDockOpen,focus,deskLayout,referencePosition]);
  function pinReference(t:DeskTab){if(unsavedMessage()){report(translateUI("navigation:saveReferencesBeforeSplitView"));return;}setSplitReference(t);setReferenceOpen(true);setDeskRightTab('references');setFocus(false);}
 
- function observeRecovery(id:string,path:string,value:Data|null){const key=recoveryKey(id,path);if(value===null)recoveryRevisions.current.set(key,'missing');else if(typeof value.recovery_revision==='string'&&/^[0-9a-f]{64}$/.test(value.recovery_revision))recoveryRevisions.current.set(key,value.recovery_revision);else recoveryRevisions.current.delete(key);}
- function readLocalRecovery(id:string,path:string):string|null|undefined{try{return localStorage.getItem(recoveryKey(id,path));}catch{return undefined;}}
- function clearLocalRecovery(id:string,path:string,expected:string|null|undefined){if(typeof expected!=='string')return;try{const key=recoveryKey(id,path);if(localStorage.getItem(key)===expected)localStorage.removeItem(key);}catch{}}
+ function activeRecovery(id:string,path:string){
+  const session=recoverySession.current;
+  if(!session?.matches(id,path))throw new Error(translateUI('navigation:recoveryRevisionUnknown'));
+  return session;
+ }
  async function writeRecovery(id:string,path:string,etag:string,content:string){
-  const receipt=await api<Data>('/api/projects/'+id+'/studio/recovery',{path,etag,content},'PUT');
-  if(receipt?.saved!==true||typeof receipt.recovery_revision!=='string'||!/^[0-9a-f]{64}$/.test(receipt.recovery_revision)){recoveryRevisions.current.delete(recoveryKey(id,path));throw new Error(translateUI('errors:LOCAL_RESPONSE_INVALID'));}
-  observeRecovery(id,path,receipt);
+  const session=activeRecovery(id,path);
+  await session.writeWorkspace(etag,content,()=>session===recoverySession.current);
  }
- async function cleanRecovery(id:string,path:string){
-  const key=recoveryKey(id,path),revision=recoveryRevisions.current.get(key);if(!revision)throw new Error(translateUI('navigation:recoveryRevisionUnknown'));
-  const controller=new AbortController();let expired=false;const timer=window.setTimeout(()=>{expired=true;controller.abort();},RECOVERY_CLEANUP_MS);
-  try{const receipt=await api<Data>('/api/projects/'+id+'/studio/recovery?path='+encodeURIComponent(path),{},'DELETE',{signal:controller.signal,recoveryRevision:revision});
-   if(receipt?.deleted!==true||receipt.recovery_revision!=='missing')throw new Error(translateUI('errors:LOCAL_RESPONSE_INVALID'));
-   if(recoveryRevisions.current.get(key)===revision)recoveryRevisions.current.set(key,'missing');
-  }catch(e){if(expired)throw new Error(translateUI('navigation:recoveryCleanupTimedOut',{seconds:RECOVERY_CLEANUP_MS/1000}));throw e;}
-  finally{window.clearTimeout(timer);}
+ // Undo can happen before the debounce, during the PUT, or after its receipt.
+ // Only this editor's acknowledged copy is eligible for automatic removal.
+ function reconcileUndo(){
+  const s=live.current,session=recoverySession.current;
+  if(!s.project||!s.file||!session?.matches(s.project,s.file.path)||s.recovery||composing.current||
+     s.text!==normalized(s.file)||s.saveNeedsVerification||saveLock.current||s.saving)return;
+  if(session.ownLocal){
+   try{session.clearLocal(session.observedLocal);}catch(error){report(error);}
+  }
+  if(!session.ownRemote||session.writing)return;
+  session.ownRemote=false;
+  const owned=()=>session===recoverySession.current&&!live.current.recovery&&live.current.text===s.text&&!live.current.saveNeedsVerification;
+  void session.clearWorkspace().then(()=>{if(owned())setRecoveryStatus('');}).catch(e=>{if(owned())report(e);});
  }
- function restoreRecovery(){
-  const snapshot=live.current;if(chapterRead.current||saveLock.current||!snapshot.project||!snapshot.file||!snapshot.recovery||snapshot.recovery.path!==snapshot.file.path)return;
-  setText(snapshot.recovery.content);setRecovery(null);setNotice(translateUI("navigation:restoredToEditorReviewAndSave"));
+ function closeRecoveryPreview(){
+  recoveryDecision.current?.abort();
+  recoveryDecision.current=null;
+  setRecoveryBusy(false);
+  setRecoveryPreview(false);
  }
- async function keepDiskRecovery(){
-  const snapshot=live.current,copy=snapshot.recovery,generation=loadId.current;if(chapterRead.current||saveLock.current||!snapshot.project||!snapshot.file||!copy||copy.path!==snapshot.file.path)return;const id=snapshot.project,path=snapshot.file.path,cached=readLocalRecovery(id,path);
-  const owned=()=>live.current.project===id&&live.current.file?.path===path&&loadId.current===generation&&live.current.recovery===copy;
-  try{await cleanRecovery(id,path);if(!owned())return;setRecovery(null);if(live.current.text===normalized(snapshot.file)&&!live.current.saveNeedsVerification)clearLocalRecovery(id,path,cached);}
-  catch(e){if(owned())report(e);}
- }
- async function flushRecovery(manual=false){const s=live.current;if(!s.project||!s.file||!s.file.editable||s.text===normalized(s.file)&&!s.saveNeedsVerification)return;if(!s.prefs.recovery&&!manual)throw new Error(translateUI("navigation:autoRecoveryDisabledSaveText"));await writeRecovery(s.project,s.file.path,s.file.etag,s.text);const latest=live.current;if(latest.project===s.project&&latest.file?.path===s.file.path){setRecoveryStatus(latest.text===s.text?'恢复副本已保留':translateUI('navigation:newerInputUnsaved'));}}
- function closeDiskPreview(){previewRequest.current?.abort();previewRequest.current=null;setPreview(null);}
- async function viewDiskVersion(){
-  const snapshot=live.current,generation=loadId.current;if(!snapshot.project||!snapshot.file)return;
-  closeDiskPreview();const controller=new AbortController();previewRequest.current=controller;
-  const scope={project:snapshot.project,path:snapshot.file.path,title:current?.title||snapshot.file.name};
-  const owned=()=>previewRequest.current===controller&&loadId.current===generation&&live.current.project===scope.project&&live.current.file?.path===scope.path;
-  setPreview({...scope,status:'loading',content:'',error:''});let expired=false;
-  const timer=window.setTimeout(()=>{expired=true;controller.abort();},SAVE_RECEIPT_CHECK_MS);
+ async function chooseRecovery(choice:RecoveryCopy|null){
+  const snapshot=live.current,{project:id,file, recovery:review}=snapshot;
+  if(chapterRead.current||saveLock.current||recoveryDecision.current||!id||!file||!review||review.path!==file.path)return;
+  if(choice&&(!review.copies.includes(choice)||!file.editable||file.line_ending==='MIXED'))return;
+  const session=activeRecovery(id,file.path),generation=loadId.current;
+  const request=new AbortController();
+  recoveryDecision.current=request;
+  const owned=()=>recoveryDecision.current===request&&loadId.current===generation&&live.current.project===id&&
+   live.current.file===file&&live.current.recovery===review&&session===recoverySession.current;
+  setRecoveryBusy(true);
+  const timer=choice?window.setTimeout(()=>request.abort(),MANUSCRIPT_READ_MS):undefined;
   try{
-   const value=await api<Content>('/api/projects/'+scope.project+'/files/content?path='+encodeURIComponent(scope.path),undefined,'GET',{signal:controller.signal});
-   if(!owned())return;
-   if(!value||value.path!==scope.path||typeof value.content!=='string'||typeof value.etag!=='string'||!/^[0-9a-f]{64}$/.test(value.etag))throw new Error(translateUI('errors:LOCAL_RESPONSE_INVALID'));
-   setPreview({...scope,status:'ready',content:value.content,error:''});
-  }catch(e){if(owned())setPreview({...scope,status:'failed',content:'',error:expired?translateUI('navigation:diskPreviewTimedOut',{seconds:SAVE_RECEIPT_CHECK_MS/1000}):String(e).replace(/^Error: /,'')});}
-  finally{window.clearTimeout(timer);if(previewRequest.current===controller)previewRequest.current=null;}
+   if(choice){
+    await session.verifyChoice(request.signal);
+    if(!owned())return;
+    setText(choice.content);
+    setManualReview({kind:'recovery'});
+    setNotice(translateUI('navigation:restoredToEditorReviewAndSave'));
+   }else{
+    const cached=session.observedLocal;
+    await session.clearWorkspace(()=>{
+     if(!owned())throw new Error(translateUI('navigation:leaveContextChanged'));
+     session.assertLocalUnchanged();
+    });
+    if(!owned())return;
+    session.assertLocalUnchanged();
+    if(live.current.text===normalized(file)&&!live.current.saveNeedsVerification)session.clearLocal(cached);
+   }
+   setRecovery(null);
+   setRecoveryPreview(false);
+  }catch(error){
+   if(owned()){
+    setRecoveryPreview(false);
+    report(request.signal.aborted?translateUI('navigation:verifyRecoveryTimedOut'):error);
+   }
+  }finally{
+   window.clearTimeout(timer);
+   if(recoveryDecision.current===request){recoveryDecision.current=null;setRecoveryBusy(false);}
+  }
  }
- // Snapshot reads belong to one visible project/file and stop on close or scope change.
- useEffect(()=>{closeDiskPreview();return()=>{previewRequest.current?.abort();previewRequest.current=null;};},[project,file?.path]);
+ async function flushRecovery(manual=false){
+  const s=live.current;
+  if(!s.project||!s.file||!s.file.editable||s.text===normalized(s.file)&&!s.saveNeedsVerification)return;
+  if(composing.current)throw new Error(translateUI('navigation:finishComposition'));
+  if(!s.prefs.recovery&&!manual)throw new Error(translateUI('navigation:autoRecoveryDisabledSaveText'));
+  const session=activeRecovery(s.project,s.file.path);
+  await writeRecovery(s.project,s.file.path,s.file.etag,s.text);
+  if(session!==recoverySession.current)return;
+  const latest=live.current;
+  if(latest.project===s.project&&latest.file?.path===s.file.path){
+   if(latest.text===normalized(latest.file)&&!latest.saveNeedsVerification){reconcileUndo();return;}
+   setRecoveryStatus(latest.text===s.text?'恢复副本已保留':translateUI('navigation:newerInputUnsaved'));
+  }
+ }
+ const {preview,closeDiskPreview,viewDiskVersion,applyReviewedText}=useDiskReview(
+  live,loadId,current?.title,(disk,result,previousFile,previousText)=>{
+   if(composing.current||saveLock.current||chapterRead.current)throw new Error(translateUI('navigation:reviewContextChanged'));
+   setManualReview({kind:'merge',previousFile,previousText,result});
+   setFile(disk);setText(result);setConflict(false);setAutosaveFailed(false);
+   setNotice('');setError('');setSelection('');setRange({text:'',from:0,to:0});setSelectionToolsOpen(false);
+  }
+ );
+ function revertChoices(){
+  if(manualReview?.kind!=='merge'||manualReview.result!==live.current.text||composing.current||
+     saveLock.current||chapterRead.current||live.current.file?.path!==manualReview.previousFile.path)return;
+  setFile(manualReview.previousFile);setText(manualReview.previousText);setConflict(true);
+  setManualReview(null);setNotice('');setError('');
+ }
  function stopChapterRead(){const owned=chapterRead.current;chapterRead.current=null;owned?.controller.abort();}
  function cancelChapterOpen(){if(!chapterRead.current)return;loadId.current++;stopChapterRead();setLoading(false);setNotice(translateUI('navigation:chapterOpenCancelled'));}
  useEffect(()=>{const scope=project;return()=>{if(chapterRead.current?.project===scope)stopChapterRead();};},[project]);
- async function openFile(id:string,path:string):Promise<boolean>{
-  const previous=live.current;stopChapterRead();closeDiskPreview();setToolReturn(previous=>previous?.project===id&&previous.path===path?previous:null);flushPositions();if(jumpHit.current?.path!==path)jumpHit.current=null;
+ async function openFile(id:string,path:string,point?:WritingPoint):Promise<boolean>{
+  const previous=live.current;closeRecoveryPreview();stopChapterRead();closeDiskPreview();setToolReturn(previous=>previous?.project===id&&previous.path===path?previous:null);flushPositions();if(jumpHit.current?.path!==path)jumpHit.current=null;
   const ticket=++loadId.current,attempt={project:id,controller:new AbortController()};chapterRead.current=attempt;
   const owned=()=>chapterRead.current===attempt&&ticket===loadId.current&&live.current.project===id;
-  let expired=false,completed=false;const timer=window.setTimeout(()=>{expired=true;attempt.controller.abort();},CHAPTER_READ_MS);setLoading(true);setError('');
+  let expired=false,completed=false;const timer=window.setTimeout(()=>{expired=true;attempt.controller.abort();},MANUSCRIPT_READ_MS);setLoading(true);setError('');
   try{
-   const options={signal:attempt.controller.signal};
-   const [f,r]=await Promise.all([api<Content>('/api/projects/'+id+'/files/content?path='+encodeURIComponent(path),undefined,'GET',options),api<Data|null>('/api/projects/'+id+'/studio/recovery?path='+encodeURIComponent(path),undefined,'GET',options)]);
+   const {signal}=attempt.controller;
+   // A failed recovery read must never be treated as an empty recovery slot.
+   const [f,r]=await Promise.all([readManuscript(id,path,signal),readRecovery(id,path,signal)]);
    if(!owned())return false;
-   // Apply only a complete same-path response; a missing recovery read is not permission to discard recovery.
-   if(!f||f.path!==path||typeof f.content!=='string'||typeof f.etag!=='string'||!/^[0-9a-f]{64}$/.test(f.etag)||typeof f.editable!=='boolean'||typeof f.bom!=='boolean'||!['LF','CRLF','MIXED'].includes(f.line_ending)||r!==null&&(!r||r.path!==path||typeof r.content!=='string'))throw new Error(translateUI('errors:LOCAL_RESPONSE_INVALID'));
-   observeRecovery(id,path,r);
+   const {session,review}=RecoverySession.open(id,path,normalized(f),r);
+   recoverySession.current=session;
+   liveEdit.current=null;
+   pendingPoint.current=!review&&point?.project===id&&point.path===path?point:null;
+   if(pendingPoint.current)jumpHit.current=null;
    const hit=jumpHit.current,staleEvidence=!!(hit?.evidence&&hit.path===path&&hit.document_revision&&hit.document_revision!==f.etag);if(staleEvidence)jumpHit.current=null;
-   setFile(f);setText(normalized(f));setConflict(false);setNotice(staleEvidence?translateUI(hit?.origin==='replacement'?'navigation:replacementLocationChanged':'navigation:clueEvidenceChanged'):'');setSelection('');setRange({text:'',from:0,to:0});setSelectionToolsOpen(false);setAutosaveFailed(false);
-   let cached:Data|null=null;try{cached=JSON.parse(localStorage.getItem(recoveryKey(id,path))||'null');}catch{}
-   const recoveryCopy=cached?.path===path&&(!r||cached.saved_at>r.saved_at)?cached:r;setRecovery(recoveryCopy&&recoveryCopy.content!==normalized(f)?recoveryCopy:null);setRecoveryStatus('');
-   updatePrefs({last_project:id,last_files:{...live.current.prefs.last_files,[id]:path}});
+   setFile(f);setText(normalized(f));setManualReview(null);setConflict(false);setNotice(staleEvidence?translateUI(hit?.origin==='replacement'?'navigation:replacementLocationChanged':'navigation:clueEvidenceChanged'):'');setSelection('');setRange({text:'',from:0,to:0});setSelectionToolsOpen(false);setAutosaveFailed(false);
+   setRecovery(review);
+   setRecoveryStatus(session.localWarning);
+   if(live.current.prefs.last_project!==id||live.current.prefs.last_files[id]!==path)
+    updatePrefs({last_project:id,last_files:{...live.current.prefs.last_files,[id]:path}});
    if(previous.project===id&&previous.file?.path===path&&previous.saveNeedsVerification&&previous.file.etag!==f.etag&&isManuscriptPath(path))invalidateWritingMetrics(id,'save');
    completed=true;return true;
-  }catch(e){if(owned())report(expired?translateUI('navigation:chapterOpenTimedOut',{seconds:CHAPTER_READ_MS/1000}):e);return false;}
+  }catch(e){if(owned())report(expired?translateUI('navigation:chapterOpenTimedOut',{seconds:MANUSCRIPT_READ_MS/1000}):e);return false;}
   finally{window.clearTimeout(timer);if(!completed)attempt.controller.abort();if(chapterRead.current===attempt){chapterRead.current=null;setLoading(false);}}
  }
- async function openBook(id:string,resume=true,writingOnly=false){
-  const ticket=++bookLoadId.current;stopChapterRead();setLoading(false);deskLoading.current=true;deskLoaded.current=null;
+ async function openBook(id:string,resume=true,writingOnly=false,opening=false,requestedPath?:string){
+  pendingPoint.current=null;liveEdit.current=null;jumpHit.current=null;
+  setSearchName('');setSearchReturn(undefined);setToolReturn(null);
+  if(writingOnly)setReading(false);
+  const ticket=++bookLoadId.current;closeRecoveryPreview();stopChapterRead();setLoading(false);deskLoading.current=true;deskLoaded.current=null;
   const restoredDesk=live.current.prefs.workspaces?.[id];setDeskTabs(restoredDesk?.tabs||[]);setClosedTabs(restoredDesk?.closed||[]);setDeskLayout(restoredDesk?.layout||{manuscript:65,reference:35});setSplitReference(restoredDesk?.reference||null);setReferenceOpen(restoredDesk?.referenceOpen||false);if(restoredDesk?.view)restoreView(restoredDesk.view);else setArrangement({...defaultArrangement});setCustomizeLayout(false);
-  loadId.current++;stream.current?.close();setTask(null);setMessages('');setEntityTarget(null);setLinkerOpen(false);setTimelineEvent(null);setProject(id);setAssistantReview(null);setResumeRevision(null);setReplacementIntent(undefined);setFile(null);setText('');setBoard(null);setPage('write');setQuery('');setGraphNode(null);setWorldEntity(null);setTimelineCharacter(null);setTimelineChapter(null);updatePrefs({last_project:id});
+  loadId.current++;stream.current?.close();setTask(null);setMessages('');setEntityTarget(null);setLinkerOpen(false);setTimelineEvent(null);setProject(id);setAssistantReview(null);setResumeRevision(null);setReplacementIntent(undefined);setManualReview(null);setRecovery(null);setRecoveryStatus('');setConflict(false);setAutosaveFailed(false);setFile(null);setText('');setBoard(null);setPage('write');setQuery('');setGraphNode(null);setWorldEntity(null);setTimelineCharacter(null);setTimelineChapter(null);
   try{
-   const b=await refreshBoard(id);if(ticket!==bookLoadId.current||live.current.project!==id)return false;
+   const b=await refreshBoard(id,opening);if(ticket!==bookLoadId.current||live.current.project!==id)return false;
    const saved=live.current.prefs.last_files[id],written=b.chapters.filter(c=>c.path);
-   const preferred=writingOnly?b.continue_chapter?.path:resume&&saved&&b.chapters.some(c=>c.versions.some(v=>v.path===saved))?saved:written.at(-1)?.path;
+   const paths=indexChapters(b.chapters).byPath;
+   const preferred=requestedPath&&paths.has(requestedPath)?requestedPath:
+    writingOnly?b.continue_chapter?.path:resume&&saved&&paths.has(saved)?saved:written.at(-1)?.path;
    const tab=resume&&!writingOnly&&restoredDesk?.active?restoredDesk.tabs.find(t=>t.key===restoredDesk.active):undefined;
    let path=b.writing?.form==='anthology'?undefined:preferred?b.writing?.body_id&&written[0]?.kind==='story'&&!saved?written[0].path!:preferred:undefined;
    if(b.writing?.form==='anthology')setPage('collection');else if(!path&&b.writing?.form==='novella')setPage('structure');
    if(tab){setPage(tab.page);if(tab.path)path=tab.path;setTimelineCharacter(tab.page==='characters'?tab.target||null:null);setWorldEntity(tab.page==='world'?tab.target||null:null);setTimelineEvent(tab.page==='timeline'?tab.target||null:null);setDeskAsset(tab.page==='gallery'?tab.target||null:null);setInitialProfile(tab.target?.startsWith('profile:')?tab.target.slice(8):null);setInitialReference(['references','styles'].includes(tab.page)&&!tab.target?.startsWith('profile:')?tab.target||null:null);}
    // Resolve the restored target before reading: no intermediate chapter or duplicate retry on failure/cancel.
-   const opened=path?await openFile(id,path):true;if(ticket!==bookLoadId.current||live.current.project!==id)return false;deskLoaded.current=id;return opened;
+   if(!path&&live.current.prefs.last_project!==id)updatePrefs({last_project:id});
+   const prefs=live.current.prefs;
+   const point=writingOnly?savedWritingPoint(prefs.editor_positions,id,prefs.last_edited_files[id],paths):undefined;
+   const opened=path?await openFile(id,path,point):true;if(ticket!==bookLoadId.current||live.current.project!==id)return false;deskLoaded.current=id;return opened;
   }catch(e){if(ticket===bookLoadId.current)report(e);return false;}
   finally{if(ticket===bookLoadId.current)deskLoading.current=false;}
  }
@@ -416,60 +647,94 @@ export default function Studio(){
   }catch(e){if(pendingOwner.current===intent){intent.error=String(e).replace(/^Error: /,'');report(e);}}
   finally{if(pendingOwner.current===intent){intent.running=false;setPending({...intent});}}
  }
- function guarded(action:()=>void){flushPositions();const s=live.current;if(saveLock.current||s.saving){setNotice(translateUI('navigation:savingPleaseWait'));return;}if(unsavedMessage()){setError('请先保存或取消：'+unsavedMessage());return;}if(s.file&&(s.text!==normalized(s.file)||s.saveNeedsVerification)||s.domainDirty){const intent:PendingLeave={action,project:s.project,path:s.file?.path,page:s.page,generation:loadId.current,running:false};pendingOwner.current=intent;setPending({...intent});return;}dismissPendingLeave();action();}
- function navigate(next:string,replaceIntent?:{id:string;project:string;query:string;path?:string}){if(next==='finishWriting'){guarded(()=>{if(project)setRitual({project,phase:'end',complete:()=>{}});});return;}if(next==='focusTools'){window.dispatchEvent(new Event('novel-open-focus-tools'));return;}if(next==='plugins'){updatePrefs({settings_section:'plugins'});setSettingsOpen(true);return;}if(next==='python'){showControl();return;}guarded(()=>{setToolReturn(null);if(next==='replace'&&replaceIntent)setReplacementIntent(replaceIntent);if(next==='advanced'){setAdvanced(true);return;}if(next==='outline'&&compact)next=form==='anthology'?'collection':form==='novella'?'structure':'concept';setPage(next);if(next==='search')setSearchName('');setFocus(false);setQuery('');if(next==='home'){bookLoadId.current++;loadId.current++;stopChapterRead();setLoading(false);setProject(null);setFile(null);setText('');stream.current?.close();setTask(null);void refreshBooks();}if(next==='outline')void api<Content>(base+'/files/content?path=outlines/master-outline.md').then(v=>setMaster(v.content)).catch(report);});}
+ function guarded(action:()=>void){
+  if(composing.current){setNotice(translateUI('navigation:finishComposition'));return;}
+  flushPositions();
+  const s=live.current;
+  if(unsavedMessage()){setError('请先保存或取消：'+unsavedMessage());return;}
+  // A newer leave request owns its own prompt. An older save can only unlock its buttons.
+  if(s.file&&(s.text!==normalized(s.file)||s.saveNeedsVerification)||s.domainDirty){
+   const intent:PendingLeave={action,project:s.project,path:s.file?.path,page:s.page,generation:loadId.current,running:false};
+   pendingOwner.current=intent;
+   setPending({...intent});
+   return;
+  }
+  if(saveLock.current||s.saving){setNotice(translateUI('navigation:savingPleaseWait'));return;}
+  dismissPendingLeave();
+  action();
+ }
+ function navigate(next:string,replaceIntent?:{id:string;project:string;query:string;path?:string}){if(next==='finishWriting'){guarded(()=>{if(project)setRitual({project,phase:'end',complete:()=>{}});});return;}if(next==='focusTools'){window.dispatchEvent(new Event('novel-open-focus-tools'));return;}if(next==='plugins'){updatePrefs({settings_section:'plugins'});setSettingsOpen(true);return;}if(next==='python'){showControl();return;}guarded(()=>{setToolReturn(null);if(next==='replace'&&replaceIntent)setReplacementIntent(replaceIntent);if(next==='advanced'){setAdvanced(true);return;}if(next==='outline'&&compact)next=form==='anthology'?'collection':form==='novella'?'structure':'concept';setPage(next);if(next==='search'){setSearchName('');setSearchReturn(toolReturn?.project===project&&toolReturn.path===file?.path?toolReturn.search:undefined);}setFocus(false);setQuery('');if(next==='home'){bookLoadId.current++;loadId.current++;stopChapterRead();setLoading(false);setProject(null);setFile(null);setText('');stream.current?.close();setTask(null);void refreshBooks();}if(next==='outline')void api<Content>(base+'/files/content?path=outlines/master-outline.md').then(v=>setMaster(v.content)).catch(report);});}
  function findSelectedText(){const current=live.current;if(!current.project||!current.file||!isManuscriptPath(current.file.path)||!selection.trim())return;if(selection.length>300){setError(translateUI('navigation:selectionSearchTooLong'));return;}navigate('replace',{id:String(++replacementIntentSerial.current),project:current.project,query:selection,path:current.file.path});}
+ function openSearchHit(hit:SearchHit,search:SearchReturn){
+  if(!project||project!==search.project)return;
+  guarded(()=>{
+   setToolReturn({project,page:'search',path:hit.path,search});
+   setReading(false);setPage('write');
+   jumpHit.current={...hit,origin:'search'};
+   const opening=openFile(project,hit.path),ticket=loadId.current;
+   void opening.then(opened=>{
+    // Never let an obsolete failure change a newer navigation request.
+    if(opened||ticket!==loadId.current||live.current.project!==project||live.current.page!=='write')return;
+    jumpHit.current=null;
+    setToolReturn(null);setSearchName('');setSearchReturn(search);setPage('search');
+   });
+  });
+ }
+ function staleSearchPosition(){
+  toast.warning(translateUI('navigation:textPositionChangedSearchAgain'),{id:'search-result-moved'});
+ }
+ function stepSearchHit(hit:SearchHit,search:SearchReturn){
+  const state=live.current;
+  if(!state.file||state.page!=='write'||state.project!==search.project||pendingOwner.current||
+     chapterRead.current||composing.current||saveLock.current||state.saving||state.recovery||
+     state.domainDirty||state.saveNeedsVerification||state.text!==normalized(state.file))return;
+  if(state.file.path!==hit.path){
+   openSearchHit(hit,search);
+   return;
+  }
+  // Keep the existing editor and its undo history for a jump within this file.
+  const location=hit.revision===state.file.etag&&locateDocumentText(state.text,hit,state.file.etag,true);
+  if(!location){staleSearchPosition();return;}
+  const prefix=parts.prefix.length;
+  pendingPoint.current=null;
+  jumpHit.current={...hit,origin:'search'};
+  setSelectionToolsOpen(false);
+  if(!locateEditor.current(Math.max(0,location.from-prefix),Math.max(0,location.to-prefix),parts.body,'select')){
+   jumpHit.current=null;
+   staleSearchPosition();
+   return;
+  }
+  setToolReturn({project:search.project,page:'search',path:hit.path,search});
+ }
  async function save(automatic=false,onFailure?:(message:string)=>void):Promise<boolean>{
   const s=live.current;
   if(!s.file||!s.project||!s.file.editable||saveLock.current||s.saving||chapterRead.current||composing.current)return false;
+  if(automatic&&(manualReview||s.recovery))return false;
   if(s.text===normalized(s.file)&&!s.saveNeedsVerification)return true;
   if(s.file.line_ending==='MIXED'){const message=translateUI("navigation:mixedLineEndingsUseExternalEditor");setError(message);onFailure?.(message);return false;}
-  const generation=loadId.current,path=s.file.path,url='/api/projects/'+s.project+'/files/content';
+  const generation=loadId.current,path=s.file.path;
+  const submittedHead=editedHead(liveEdit.current,s.project,path,s.text);
   const sameScope=()=>loadId.current===generation&&live.current.project===s.project&&live.current.file?.path===path;
-  const output=s.file.line_ending==='CRLF'?s.text.replace(/\n/g,'\r\n'):s.text;
-  const matches=(f:Content|null|undefined):boolean=>!!f&&f.path===path&&typeof f.content==='string'&&f.content===output&&typeof f.etag==='string'&&/^[0-9a-f]{64}$/.test(f.etag)&&typeof f.line_ending==='string'&&f.bom===s.file!.bom&&typeof f.editable==='boolean';
   saveLock.current=true;setSaving(true);setError('');
   try{
-   let f:Content,verified=false;
-   try{
-    const receipt=await api<Content>(url,{path,content:output,etag:s.file.etag},'PUT');
-    if(!matches(receipt))throw Object.assign(new Error(translateUI('errors:LOCAL_RESPONSE_INVALID')),{code:'LOCAL_SERVICE_RESPONSE_INVALID'});
-    f=receipt;
-   }catch(error){
-    const info=error as {code?:string;httpStatus?:number};
-    const uncertain=['LOCAL_SERVICE_UNAVAILABLE','LOCAL_SERVICE_RESPONSE_INVALID','SERVICE_UNAVAILABLE'].includes(info?.code||'')||(info?.httpStatus||0)>=500;
-    if(!uncertain||!sameScope())throw error;
-    setRecoveryStatus(translateUI('navigation:saveReceiptChecking',{seconds:SAVE_RECEIPT_CHECK_MS/1000}));
-    let observed:Content|null=null,readError:unknown=null,timedOut=false;
-    const controller=new AbortController();
-    const timer=window.setTimeout(()=>{timedOut=true;controller.abort();},SAVE_RECEIPT_CHECK_MS);
-    try{observed=await api<Content>(url+'?path='+encodeURIComponent(path),undefined,'GET',{signal:controller.signal});}
-    catch(e){readError=timedOut?new Error(translateUI('navigation:saveReceiptTimedOut',{seconds:SAVE_RECEIPT_CHECK_MS/1000})):e;}
-    finally{window.clearTimeout(timer);}
-    if(!observed||!matches(observed)){
-     const different=!!observed&&typeof observed.etag==='string'&&observed.etag!==s.file.etag;
-     if(different&&sameScope())setConflict(true);
-     const reason=String(readError||error).replace(/^Error: /,'');
-     throw Object.assign(new Error(translateUI(different?'navigation:saveReceiptDifferent':'navigation:saveReceiptUncertain')+' '+reason),{code:different?'SAVE_RECEIPT_DIFFERENT':'SAVE_RECEIPT_UNCERTAIN'});
-    }
-    f=observed;verified=true;
-    // Invalidate existing statistics only. A read-back never creates a save event.
-    if(isManuscriptPath(path))invalidateWritingMetrics(s.project,'save');
-   }
+   const {saved:f,verified}=await saveManuscript({project:s.project,file:s.file,text:s.text,isCurrent:sameScope,onChecking:setRecoveryStatus});
+   if(verified&&isManuscriptPath(path))invalidateWritingMetrics(s.project,'save');
    if(sameScope()){
     const recoveryText=live.current.text;
+    recordConfirmedEdit(s.project,path,f.etag,submittedHead,recoveryText===s.text);
     setFile(f);if(recoveryText===s.text)setText(normalized(f));
-    setConflict(false);setRecovery(null);setAutosaveFailed(false);
+    setConflict(false);setManualReview(null);setRecovery(null);setAutosaveFailed(false);
     const body=path.startsWith('chapters/story/')?s.text:splitText(s.text).body;
-    const savedCounts={han:(body.match(/[\u3400-\u9fff]/g)||[]).length,characters:body.replace(/\s/g,'').length};
-    setBoard(old=>old?{...old,chapters:old.chapters.map(c=>c.versions.some(v=>v.path===f.path)?{...c,han:savedCounts.han,characters:savedCounts.characters}:c)}:old);
+    const savedCounts=countText(body);
+    setBoard(old=>old?{...old,chapters:old.chapters.map(c=>c.versions.some(v=>v.path===f.path)?{...c,summary_pending:undefined,han:savedCounts.han,characters:savedCounts.characters}:c)}:old);
     let retainedText:string|null=null,maintenanceError:string|null=null;
     try{
      if(recoveryText===s.text){
-      const cached=readLocalRecovery(s.project,path);await cleanRecovery(s.project,path);
+      const session=activeRecovery(s.project,path),cached=session.observedLocal;
+      await session.clearAfterSave();
       // A completed cleanup is not permission to delete a newer local edit.
-      if(sameScope()&&live.current.text===normalized(f))clearLocalRecovery(s.project,path,cached);
-     }else{
+      if(sameScope()&&live.current.text===normalized(f))session.clearLocal(cached);
+     }else if(!composing.current){
       await writeRecovery(s.project,path,f.etag,recoveryText);retainedText=recoveryText;
      }
     }catch(e){maintenanceError=String(e).replace(/^Error: /,'');}
@@ -477,16 +742,19 @@ export default function Studio(){
      const currentSaved=live.current.text===normalized(f);
      const maintenance=maintenanceError?translateUI(currentSaved?'navigation:manuscriptSavedRecoveryCleanupFailed':'navigation:manuscriptSavedRecoveryUpdateFailed')+' '+maintenanceError:null;
      setRecoveryStatus(maintenance||(!currentSaved?(retainedText===live.current.text?'恢复副本已保留':translateUI('navigation:newerInputUnsaved')):''));
-     setNotice(maintenance||(currentSaved?translateUI(verified?'navigation:saveReceiptVerified':automatic?'navigation:manuscriptAutoSaved':'navigation:manuscriptSaved'):''));
+     // The live status bar reports normal saves without obscuring the last line.
+     if(maintenance)toast.warning(maintenance,{id:'recovery-maintenance'});
+     else if(currentSaved&&verified)setNotice(translateUI('navigation:saveReceiptVerified'));
     }
    }
-   updatePrefs({last_edited_files:{...live.current.prefs.last_edited_files,[s.project]:path}});return true;
+   return true;
   }catch(e){if(sameScope()){
    const info=e as {code?:string;httpStatus?:number};
    // A rejected retry cannot establish the outcome of an earlier uncertain write.
    const different=info?.code==='SAVE_RECEIPT_DIFFERENT'||info?.httpStatus===409&&info?.code!=='WORKSPACE_BUSY'||s.saveNeedsVerification&&s.saveFailure==='conflict';
-   const reason=different?'conflict':info?.code==='SAVE_RECEIPT_UNCERTAIN'||s.saveNeedsVerification?'unconfirmed':'failed';setAutosaveFailed(reason);if(reason==='conflict')setConflict(true);
-   setRecoveryStatus(translateUI(reason==='conflict'?'navigation:saveReceiptDifferent':reason==='unconfirmed'?'navigation:saveReceiptUncertain':'navigation:manuscriptSaveFailed'));
+   const reason=different?'conflict':info?.code==='SAVE_RECEIPT_UNCERTAIN'||s.saveNeedsVerification?'unconfirmed':info?.code==='WORKSPACE_BUSY'?'busy':'failed';
+   setAutosaveFailed(reason);if(reason==='conflict')setConflict(true);
+   setRecoveryStatus(reason==='busy'?'':translateUI(reason==='conflict'?'navigation:saveReceiptDifferent':reason==='unconfirmed'?'navigation:saveReceiptUncertain':'navigation:manuscriptSaveFailed'));
    report(e);onFailure?.(String(e).replace(/^Error: /,''));
   }return false;}
   finally{saveLock.current=false;setSaving(false);}
@@ -550,43 +818,100 @@ export default function Studio(){
   if(chapter?.ambiguous){void inspectChapterIdentities();return;}
   const volume=chapter?.volume_id||current?.volume_id||board?.volumes[0]?.id||'';
   setNewChapterId(chapter?.chapter_id||chapter?.card_id||null);
-  setNewNumber(chapter?chapterNumber(chapter):Math.max(0,...(board?.chapters.filter(c=>c.volume_id===volume).map(chapterNumber)||[]))+1);
+  setNewNumber(chapter?chapterNumber(chapter):Math.max(0,...(chapterIndex.byVolume.get(volume)?.map(chapterNumber)||[]))+1);
   setNewTitle(chapter?.title||'');
   setNewVolume(volume);
   setNewOpen(true);
  }
  function newChapter(){openNewChapter(board?.chapters.find(c=>!c.path&&!c.ambiguous));}
- useEffect(()=>{void (async()=>{try{const s=await api<Data>('/api/studio/preferences');setSettings(s);document.documentElement.dataset.novelDemo=String(!!s.demo_mode);setPrefs({...defaults,...s.preferences});setNavOpen(s.preferences.nav_open??true);setAiOpen(s.preferences.ai_open??false);setFocus(s.preferences.focus_mode??false);setReading(s.preferences.reading_mode??false);live.current.prefs={...defaults,...s.preferences};await refreshBooks();setReady(true);if(s.preferences.opening==='last'&&s.preferences.last_project)await openBook(s.preferences.last_project);}catch(e){report(e);setReady(true);}})();},[]);
+ async function loadSession(first:boolean){
+  if(retryingPreferences.current)return;
+  retryingPreferences.current=true;
+  if(!first)setRetrying(true);
+  let loaded:Preferences;
+  try{
+   const data=first?takeInitialSettings():await api<Data>('/api/studio/preferences',undefined,'GET',{signal:AbortSignal.timeout(10000)});
+   const value=data?.preferences;
+   if(!value||typeof value.autosave!=='boolean'||typeof value.recovery!=='boolean'||
+      !['last','home'].includes(value.opening)||typeof value.font_size!=='number'||
+      !value.last_files||!value.workspaces||!value.editor_positions)throw new Error(translateUI('navigation:temporarySettings'));
+   loaded={...defaults,...value};
+   setSettings(data);document.documentElement.dataset.novelDemo=String(!!data.demo_mode);
+   preferencesLoaded.current=true;setTemporaryPrefs(false);setPrefSaveError('');setPrefSaveStatus('AUTO');
+  }catch{
+   preferencesLoaded.current=false;setTemporaryPrefs(true);setPrefSaveStatus('FAILED');
+   setPrefSaveError(translateUI('navigation:temporarySettings'));
+   if(!first)return;
+   loaded={...defaults,autosave:false};
+  }finally{retryingPreferences.current=false;setRetrying(false);}
+  live.current.prefs=loaded;setPrefs(loaded);
+  setNavOpen(loaded.nav_open);setAiOpen(loaded.ai_open);setFocus(loaded.focus_mode);setReading(loaded.reading_mode);
+  setReady(true);
+  if(live.current.project)return;
+  // The shelf and wizard drafts are unrelated to validating the active manuscript.
+  const revision=shelfRequest.current;
+  if(loaded.opening==='last'&&loaded.last_project){
+   const id=loaded.last_project;
+   await openBook(id,true,false,true);
+   if(revision!==shelfRequest.current)return;
+   // Do not leave a missing work masquerading as an empty editable book.
+   if(live.current.project===id&&deskLoaded.current!==id&&!deskLoading.current)setProject(null);
+  }
+  if(revision===shelfRequest.current)void loadShelf(live.current.project||undefined);
+ }
+ useEffect(()=>{if(initialized.current)return;initialized.current=true;void loadSession(true);},[]);
  useEffect(()=>{if(prefs.ui_language&&prefs.ui_language!==i18n.language)void i18n.changeLanguage(prefs.ui_language);},[prefs.ui_language]);
  useEffect(()=>{applyTheme(displayAppearance,themePreview?.customization||activeCustomizations?.[activeAppearance]||{});},[displayAppearance,activeAppearance,activeCustomizations,themePreview]);
  useEffect(()=>{let disposed=false,busy=false,timer:ReturnType<typeof setTimeout>;const check=async()=>{if(busy||document.hidden)return;busy=true;try{const [h,r]=await Promise.all([api<Health>('/api/health'),api<Data[]>('/api/studio/running-tasks')]);if(!disposed){setHealth(h);setRunning(r);}}catch{if(!disposed)setHealth(null);}finally{busy=false;}};const schedule=async()=>{await check();if(!disposed)timer=setTimeout(schedule,task&&!terminal(task.status)||aiOpen||softwareOpen||exitOpen?5000:30000);};void schedule();const visible=()=>{if(!document.hidden)void check();};document.addEventListener('visibilitychange',visible);return()=>{disposed=true;clearTimeout(timer);document.removeEventListener('visibilitychange',visible);};},[aiOpen,softwareOpen,exitOpen,task?.status]);
  useEffect(()=>{if(!(aiOpen||softwareOpen)||health?.codex||health?.checking)return;let active=true;void api<Health>('/api/studio/codex/check',{},'POST').then(h=>{if(active)setHealth(h);}).catch(()=>{});return()=>{active=false};},[aiOpen,softwareOpen]);
- useEffect(()=>{if(!dirty||!file?.editable||!prefs.recovery)return;const timer=setTimeout(()=>{if(!composing.current)void flushRecovery().catch(e=>{setRecoveryStatus('恢复副本保存失败');report(e);});},900);return()=>clearTimeout(timer);},[text,file?.path,dirty,prefs.recovery]);
- // Undo to the saved text must not resurrect this session's discarded edit on
- // the next launch. Unreviewed recovery found on open is never cleared here.
- useEffect(()=>{if(dirty||recovery||!project||!file||recoveryStatus!=='恢复副本已保留')return;
-  const id=project,path=file.path,revision=file.etag,content=normalized(file),generation=loadId.current,cached=readLocalRecovery(id,path);
-  const owned=()=>live.current.project===id&&live.current.file?.path===path&&live.current.file.etag===revision&&loadId.current===generation&&live.current.text===content&&!live.current.saveNeedsVerification;
-  void cleanRecovery(id,path).then(()=>{if(owned()){clearLocalRecovery(id,path,cached);setRecoveryStatus('');}}).catch(e=>{if(owned())report(e);});
- },[dirty,recovery,project,file?.path,recoveryStatus]);
- useEffect(()=>{if(!dirty||!file?.editable||!prefs.autosave||conflict||recovery||autosaveFailed||saving||loading)return;const timer=setTimeout(()=>{if(!composing.current)void save(true);},prefs.autosave_delay);return()=>clearTimeout(timer);},[text,file?.path,dirty,prefs.autosave,prefs.autosave_delay,conflict,recovery,compositionVersion,autosaveFailed,saving,loading]);
- useEffect(()=>{if(!project||!file)return;const check=async()=>{const s=live.current;try{if(document.hidden)return;const latest=await api<Pick<Content,'path'|'etag'>>('/api/projects/'+s.project+'/files/revision?path='+encodeURIComponent(s.file!.path));if(live.current.project===s.project&&live.current.file?.path===latest.path&&latest.etag!==live.current.file.etag)setConflict(true);}catch{}};const timer=setInterval(()=>void check(),15000);window.addEventListener('focus',check);return()=>{clearInterval(timer);window.removeEventListener('focus',check);};},[project,file?.path]);
+ useEffect(()=>{
+  if(!dirty||!file?.editable||!prefs.recovery||recovery||composing.current)return;
+  const session=recoverySession.current;
+  const timer=setTimeout(()=>{
+   if(session!==recoverySession.current||composing.current)return;
+   void flushRecovery().catch(e=>{if(session===recoverySession.current){setRecoveryStatus('恢复副本保存失败');report(e);}});
+  },900);
+  return()=>clearTimeout(timer);
+ },[text,project,file?.path,dirty,prefs.recovery,recovery,compositionVersion]);
+ useEffect(()=>{if(!dirty)reconcileUndo();},[text,dirty,recovery,project,file?.path,compositionVersion,saving]);
+ useEffect(()=>{if(!dirty||!file?.editable||!prefs.autosave||conflict||recovery||manualReview||autosaveFailed||saving||loading)return;const timer=setTimeout(()=>{if(!composing.current)void save(true);},prefs.autosave_delay);return()=>clearTimeout(timer);},[text,file?.path,dirty,prefs.autosave,prefs.autosave_delay,conflict,recovery,manualReview,compositionVersion,autosaveFailed,saving,loading]);
+ useDiskRevision(project,file,setConflict);
  useEffect(()=>{const before=(e:BeforeUnloadEvent)=>{const s=live.current;if(prefWrites.current.saved<prefWrites.current.version||unsavedMessage()||s.domainDirty||(s.file&&(s.text!==normalized(s.file)||s.saveNeedsVerification))){e.preventDefault();e.returnValue='';}};const close=()=>showExit();const init=()=>void window.pywebview?.api?.ready?.();window.addEventListener('beforeunload',before);window.addEventListener('novel-close-request',close);window.addEventListener('pywebviewready',init);init();return()=>{window.removeEventListener('beforeunload',before);window.removeEventListener('novel-close-request',close);window.removeEventListener('pywebviewready',init);};},[]);
  const ignoreHotkey=(e:KeyboardEvent)=>e.defaultPrevented||e.isComposing||e.keyCode===229||composing.current||!!(e.target as Element)?.closest?.('.monaco-editor,[role=dialog],[role=alertdialog]');
  const hotkeys={enableOnFormTags:true,enableOnContentEditable:true,ignoreEventWhen:ignoreHotkey};
+ useHotkeys('alt+j',e=>{if(canReturnToEdit){e.preventDefault();returnToEdit();}},hotkeys);
+ useHotkeys('alt+g',e=>{
+  if(page!=='write'||!file||reading||loading)return;
+  e.preventDefault();openParagraphs();
+ },hotkeys);
  useHotkeys('mod+p',e=>{e.preventDefault();setCommandOpen(true);},hotkeys,[]);
  useHotkeys('mod+k',e=>{e.preventDefault();setCommandOpen(true);},hotkeys,[]);
  useHotkeys('mod+s',e=>{if(page!=='write'||!project)return;e.preventDefault();void save();},hotkeys,[page,project]);
  useHotkeys('mod+f',e=>{if(page!=='write'||!file)return;e.preventDefault();searchEditor.current();},hotkeys,[page,file?.path]);
  useHotkeys('mod+shift+f',e=>{if(!project)return;e.preventDefault();navigate('search');},hotkeys,[project]);
  useHotkeys('mod+shift+h',e=>{if(!project)return;e.preventDefault();if(page==='write'&&file&&isManuscriptPath(file.path)&&selection.trim())findSelectedText();else navigate('replace');},hotkeys,[project,page,file?.path,selection]);
- useHotkeys('alt+left',e=>{if(page!=='write'||!toolReturn||toolReturn.project!==project||toolReturn.path!==file?.path)return;e.preventDefault();navigate(toolReturn.page);},hotkeys,[page,toolReturn,project,file?.path]);
+ useHotkeys('alt+left',e=>{
+  if(page!=='write'||!toolReturn||toolReturn.project!==project||toolReturn.path!==file?.path)return;
+  e.preventDefault();navigate(toolReturn.page);
+ },{...hotkeys,eventListenerOptions:{capture:true}});
  useHotkeys('mod+alt+enter',e=>{if(page!=='write'||!project||unsavedMessage())return;e.preventDefault();setFocus(v=>!v);},hotkeys,[page,project]);
  useHotkeys('escape',()=>{if(focus)setFocus(false);},hotkeys,[focus]);
- useEffect(()=>{if(!ready)return;updatePrefs({nav_open:navOpen,ai_open:aiOpen,focus_mode:focus,reading_mode:reading});},[navOpen,aiOpen,focus,reading,ready]);
+ useEffect(()=>{
+  if(!ready)return;
+  const p=live.current.prefs;
+  if(p.nav_open!==navOpen||p.ai_open!==aiOpen||p.focus_mode!==focus||p.reading_mode!==reading)
+   updatePrefs({nav_open:navOpen,ai_open:aiOpen,focus_mode:focus,reading_mode:reading});
+ },[navOpen,aiOpen,focus,reading,ready]);
  useEffect(()=>{if(project)setClosedVolumes(prefs.closed_volumes[project]||[]);},[project]);
- useEffect(()=>{if(ready&&project)updatePrefs({closed_volumes:{...live.current.prefs.closed_volumes,[project]:closedVolumes}});},[closedVolumes]);
- useEffect(()=>{const s=live.current;if(!dirty||!s.project||!s.file?.editable||!s.prefs.recovery)return;try{localStorage.setItem(recoveryKey(s.project,s.file.path),JSON.stringify({path:s.file.path,etag:s.file.etag,content:s.text,saved_at:new Date().toISOString()}));}catch{setRecoveryStatus('本地缓存不可用，仍保留服务端恢复副本');}},[text,dirty]);
+ useEffect(()=>{if(ready&&project&&JSON.stringify(live.current.prefs.closed_volumes[project]||[])!==JSON.stringify(closedVolumes))updatePrefs({closed_volumes:{...live.current.prefs.closed_volumes,[project]:closedVolumes}});},[closedVolumes]);
+ useEffect(()=>{
+  const s=live.current,session=recoverySession.current;
+  if(!dirty||!s.project||!s.file?.editable||!s.prefs.recovery||s.recovery||composing.current||
+     !session?.matches(s.project,s.file.path))return;
+  try{
+   session.writeLocal(s.file.etag,s.text);
+  }catch(error){setRecoveryStatus(String(error).replace(/^Error: /,''));}
+ },[text,dirty,recovery,compositionVersion,project,file?.path,prefs.recovery]);
  useEffect(()=>{
   const handoff=(event:Event)=>{const d=(event as CustomEvent).detail;if(!d||d.project!==live.current.project)return;setDirectorHandoff(d);setControlMounted(true);setControlOpen(true);};
   window.addEventListener('novel-director-python',handoff);return()=>window.removeEventListener('novel-director-python',handoff);
@@ -655,7 +980,14 @@ export default function Studio(){
  async function beforeRestore(){flushPositions();preferenceRestore.current=true;try{await flushPrefs();}catch(e){preferenceRestore.current=false;throw e;}}
  async function restoredBook(id:string){if(prefTimer.current){clearTimeout(prefTimer.current);prefTimer.current=null;}prefWrites.current.saved=prefWrites.current.version;if(prefWrites.current.pending)await prefWrites.current.pending;positionBuffer.current={};if(positionTimer.current)clearTimeout(positionTimer.current);const value=await api<Data>('/api/studio/preferences');const restored={...defaults,...value.preferences};live.current.prefs=restored;setPrefs(restored);setNavOpen(restored.nav_open);setAiOpen(restored.ai_open);setFocus(restored.focus_mode);setReading(restored.reading_mode);setClosedVolumes(restored.closed_volumes[id]||[]);await refreshBooks();await openBook(id);}
 
- const statusText=saving?'正在保存…':autosaveFailed==='unconfirmed'?translateUI('navigation:saveUnconfirmedLabel'):autosaveFailed==='conflict'?translateUI('navigation:saveDiskDifferentLabel'):dirty?'尚未保存':file?.editable?'已保存':file?'正式稿 · 只读':'就绪';
+ const statusText=composing.current?translateUI('navigation:composingText'):loading?translateUI('navigation:opening'):saving?translateUI('navigation:saving'):
+  autosaveFailed==='unconfirmed'?translateUI('navigation:saveUnconfirmedLabel'):
+  conflict?translateUI('navigation:saveDiskDifferentLabel'):
+  autosaveFailed==='busy'?translateUI('navigation:savePending'):
+  autosaveFailed==='failed'?translateUI('navigation:manuscriptSaveFailed'):
+  recovery?translateUI('navigation:recoveryWaiting'):
+  dirty?translateUI('navigation:savePending'):file?.editable?translateUI('navigation:saveComplete'):
+  file?translateUI('navigation:readOnlyText'):translateUI('navigation:sessionReady');
 
  async function selectWorkBuddyProject(id:string){
   const editor=live.current;
@@ -778,11 +1110,17 @@ export default function Studio(){
  const chapterLoadingView=<div className="studio-empty"><span role="status"><span className="loading-dot"/>{translateUI("navigation:opening")}</span><button onClick={cancelChapterOpen}>{translateUI("navigation:cancelChapterOpen")}</button></div>;
  const exitBusy=!!exitAttempt&&!['idle','failed'].includes(exitAttempt.phase),exitClosing=exitAttempt?.phase==='closing';
  const exitDialog=exitOpen&&<Modal title={translateUI("navigation:safeExit")} onClose={dismissExit}>{exitAttempt?.error&&<p role="alert" className="studio-alert">{exitAttempt.error}</p>}{!prefs.recovery&&live.current.saveNeedsVerification&&<p className="muted">{translateUI("navigation:manualRecoveryForVerification")}</p>}{exitBusy&&<p role="status">{translateUI('navigation:exitPhase_'+exitAttempt!.phase)}</p>}{running.length?<><p>{translateUI("navigation:codexRemainingTasksPrefix")}{running.length} {translateUI("navigation:codexRemainingTasksExplanation")}</p><button disabled={exitBusy} onClick={()=>void Promise.all(running.map(t=>api(t.cancel_url,{},'POST'))).then(()=>setNotice(translateUI("navigation:stopRequestedWaitBeforeExit"))).catch(report)}>{translateUI("navigation:requestTaskStop")}</button></>:<p>{domainDirty?translateUI("navigation:advancedDetailsUnsavedChanges"):dirty?translateUI("navigation:unsavedManuscriptExitOptions"):translateUI("navigation:noRunningTasksSafeToClose")}</p>}<div className="dialog-actions"><button disabled={exitClosing} onClick={dismissExit}>{translateUI("navigation:returnToWriting")}</button>{dirty&&<button disabled={running.length>0||saving||!prefs.recovery&&!live.current.saveNeedsVerification||exitBusy} onClick={()=>void exit(true)}>{translateUI("navigation:keepRecoveryCopyAndExit")}</button>}<button className="primary" disabled={running.length>0||saving||domainDirty||exitBusy} onClick={()=>void exit(false)}>{dirty?translateUI("navigation:saveAndExit"):translateUI("navigation:exitApplication")}</button></div></Modal>;
- const focusToolsNode=ready&&<div key="global-focus-tools" className="studio-focus-strip">{project&&page==='write'&&file&&!wizard&&!advanced&&<WritingProgressMini project={project} onOpen={()=>navigate('statistics')}/>}{project&&page==='write'&&file&&!wizard&&!advanced&&<WritingToolLinks project={project} path={file.path} focus={focus} source={toolReturn} onNavigate={navigate} onDismiss={()=>setToolReturn(null)} selection={isManuscriptPath(file.path)?selection:undefined} onFindSelection={findSelectedText}/>}<Suspense key="focus-controls" fallback={null}><FocusTools project={project} path={file?.path} visible={!!project&&page==='write'&&!!file&&!reading&&!wizard&&!advanced} focusMode={focus} onFocusMode={setFocus} onEditorOptions={setFocusOptions}/></Suspense></div>;
+ const searchSource=toolReturn?.project===project&&toolReturn?.path===file?.path?toolReturn?.search:undefined;
+ const stepper=searchSource&&file&&searchSource.total>1&&<ManuscriptStepper
+  source={searchSource}
+  blocked={dirty||saving||loading||reading||!!pending||!!manualReview||!!recovery||domainDirty||
+    file.etag!==searchSource.revision}
+  onOpen={stepSearchHit} onStale={staleSearchPosition} onError={report}/>;
+ const focusToolsNode=ready&&<div key="global-focus-tools" className="studio-focus-strip">{project&&page==='write'&&file&&!wizard&&!advanced&&<WritingProgressMini project={project} onOpen={()=>navigate('statistics')}/>}{project&&page==='write'&&file&&!wizard&&!advanced&&<WritingToolLinks project={project} path={file.path} focus={focus} source={toolReturn} stepper={stepper} onNavigate={navigate} onDismiss={()=>setToolReturn(null)} selection={isManuscriptPath(file.path)?selection:undefined} onFindSelection={findSelectedText}/>}<Suspense key="focus-controls" fallback={null}><FocusTools project={project} path={file?.path} visible={!!project&&page==='write'&&!!file&&!reading&&!wizard&&!advanced} focusMode={focus} onFocusMode={setFocus} onEditorOptions={setFocusOptions}/></Suspense></div>;
  const feedbackToaster=<Toaster key="global-feedback" theme={displayMode} richColors closeButton position="bottom-right" offset={{bottom:38,right:16}} toastOptions={{style:{background:'var(--surface)',color:'var(--ink)',borderColor:'var(--line)'}}}/>;
- if(wizard)return <MotionConfig reducedMotion={visualAnimations?'user':'always'}><div className="studio" style={style}>{focusToolsNode}{feedbackToaster}<Suspense fallback={loadingView}><Wizard draftId={wizardDraftId} entry={wizardEntry} onClose={()=>{setWizard(false);void refreshBooks();}} onCreated={(id,startPage)=>{setWizard(false);if(startPage==='world')void bookPage(id,'world').then(async()=>{try{const value=await api<Data>('/api/projects/'+id+'/bible');if(live.current.project!==id)return;const first=value.entities.find((e:Data)=>e.category==='overview')||value.entities[0];if(first)setWorldEntity(first.id);}catch(e){report(e);}});else void openBook(id);}}/></Suspense>{exitDialog}</div></MotionConfig>;
- if(advanced&&project)return <MotionConfig reducedMotion={visualAnimations?'user':'always'}><div className="studio advanced-shell" style={style}>{focusToolsNode}{feedbackToaster}<div className="advanced-bar"><button onClick={()=>{if(domainDirty){setExitOpen(true);return;}setAdvanced(false);}}>{translateUI("navigation:backToWritingWorkbench")}</button><span>{translateUI("navigation:advancedViewOriginalWorkflows")}</span></div><Suspense fallback={loadingView}><Legacy projectId={project} onBack={()=>setAdvanced(false)} onDirty={setDomainDirty}/></Suspense>{exitDialog}</div></MotionConfig>;
- return <MotionConfig reducedMotion={visualAnimations?'user':'always'}><div className={'studio '+(focus?'is-focused':'')} data-decorations={prefs.decorations} data-animations={visualAnimations} data-console-docked={softwareOpen&&!!assistantActivity.dock} data-console-side={arrangement.console_side} style={{...style,'--console-space':(assistantActivity.panelWidth||0)+'px'} as React.CSSProperties}>
+ if(wizard)return <div className="studio" style={style}>{focusToolsNode}{feedbackToaster}<Suspense fallback={loadingView}><Wizard draftId={wizardDraftId} entry={wizardEntry} onClose={()=>{setWizard(false);void refreshBooks();}} onCreated={(id,startPage)=>{setWizard(false);if(startPage==='world')void bookPage(id,'world').then(async()=>{try{const value=await api<Data>('/api/projects/'+id+'/bible');if(live.current.project!==id)return;const first=value.entities.find((e:Data)=>e.category==='overview')||value.entities[0];if(first)setWorldEntity(first.id);}catch(e){report(e);}});else void openBook(id);}}/></Suspense>{exitDialog}</div>;
+ if(advanced&&project)return <div className="studio advanced-shell" style={style}>{focusToolsNode}{feedbackToaster}<div className="advanced-bar"><button onClick={()=>{if(domainDirty){setExitOpen(true);return;}setAdvanced(false);}}>{translateUI("navigation:backToWritingWorkbench")}</button><span>{translateUI("navigation:advancedViewOriginalWorkflows")}</span></div><Suspense fallback={loadingView}><Legacy projectId={project} onBack={()=>setAdvanced(false)} onDirty={setDomainDirty}/></Suspense>{exitDialog}</div>;
+ return <div className={'studio '+(focus?'is-focused':'')} data-focus-writing={!!(project&&focus&&page==='write'&&file&&!reading)} data-decorations={prefs.decorations} data-animations={visualAnimations} data-console-docked={softwareOpen&&!!assistantActivity.dock} data-console-side={arrangement.console_side} style={{...style,'--console-space':(assistantActivity.panelWidth||0)+'px'} as React.CSSProperties}>
   {feedbackToaster}
   <header className="studio-top">
    <div className="studio-brand"><span className="book-mark"><BrandSeal/></span><div>Novel Studio<small>{translateUI('navigation:authorWorkspace')}</small></div></div>
@@ -805,24 +1143,59 @@ export default function Studio(){
     </StudioMenu>
    </div>
   </header>
+  {paragraphTarget&&file&&!loading&&!reading&&paragraphTarget.key===positionKey()&&<Suspense fallback={null}><ParagraphDialog
+   body={paragraphTarget.body} head={paragraphTarget.head} onJump={jumpParagraph} onClose={()=>setParagraphTarget(null)}/></Suspense>}
+  {recoveryPreview&&recovery&&file&&!loading&&<Suspense fallback={null}><RecoveryDialog
+   review={recovery} disk={normalized(file)} theme={displayMode} busy={recoveryBusy}
+   canRestore={file.editable&&file.line_ending!=='MIXED'} onChoose={chooseRecovery} onClose={closeRecoveryPreview}/></Suspense>}
+  {prefSaveStatus==='FAILED'&&!temporaryPrefs&&!settingsOpen&&<div role="alert" className="studio-alert">
+   {translateUI('navigation:preferencesWriteFailed')}<button onClick={()=>void flushPrefs().catch(report)}>{translateUI('navigation:retrySaving')}</button>
+  </div>}
+  {temporaryPrefs&&<div role="alert" className="studio-alert temporary-preferences">
+   {translateUI('navigation:temporarySettings')}
+   <button disabled={retrying||dirty||saving||loading||!!project} onClick={()=>void loadSession(false)}>{translateUI(project?'navigation:retrySettingsFromShelf':'navigation:retrySettings')}</button>
+  </div>}
   {error&&<div className="studio-alert" role="alert">{error}<button aria-label={translateUI("errors:dismiss")} onClick={()=>setError('')}>×</button></div>}
   {focusToolsNode}
   <div className="studio-workspace-body"><div className="studio-primary">
-  {!project?<main className="library"><div className="library-title"><LiteraryArt kind="welcome"/><div className="library-intro"><h1>{translateUI("dashboard:welcome")}</h1><p className="muted">{translateUI("dashboard:welcomeDescription")}</p><div className="library-welcome-actions"><button className="primary" onClick={()=>{setWizardDraftId(undefined);setWizardEntry(undefined);setWizard(true);}}>{translateUI("dashboard:createNovel")}</button><button onClick={()=>setQuickWriting(true)}>{translateUI("dashboard:blankWork")}</button><button onClick={()=>{setWizardDraftId(undefined);setWizardEntry('world');setWizard(true);}}>{translateUI('creation:worldStartEntry')}</button></div></div>{continueBook&&<BookshelfReturn book={continueBook} onOpen={id=>void openBook(id,true,true)}/>}</div>{!companionOpen&&<CompanionCard theme={displayAppearance} variant="welcome"/>}<div className="rl-home-entries"><button onClick={()=>setWritingKnowledgeOpen(true)}><Network size={15} aria-hidden="true"/>{translateUI("knowledge:publicTitle")}<span aria-hidden="true">↗</span></button><button onClick={()=>setPublicLibrary('reference')}><Library size={15} aria-hidden="true"/>{translateUI("navigation:referenceLibrary")}<span aria-hidden="true">↗</span></button><button onClick={()=>setPublicLibrary('style')}><Feather size={15} aria-hidden="true"/>{translateUI("navigation:styleLibrary")}<span aria-hidden="true">↗</span></button></div><div className="library-filter"><div className="library-catalog-title"><span aria-hidden="true"><BookOpen size={19}/></span><div><h2>{translateUI("navigation:bookshelf")}</h2><small>{query.trim()||formFilter?translateUI("dashboard:filteredCount",{count:filteredBooks.length,total:books.length}):books.length+' '+translateUI("dashboard:worksUnit")}</small></div></div><div className="library-search-field"><Search size={15} aria-hidden="true"/><input aria-label={translateUI("dashboard:searchNovels")} placeholder={translateUI("dashboard:searchPlaceholder")} value={query} onChange={e=>setQuery(e.target.value)}/></div><select aria-label={translateUI("dashboard:filterForm")} value={formFilter} onChange={e=>setFormFilter(e.target.value)}><option value="">{translateUI("dashboard:allWorks")}</option>{Object.entries(formNames).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select><button onClick={()=>void refreshBooks()}>{translateUI("common:refresh")}</button></div>{!ready?loadingView:books.length===0?<div className="studio-empty"><LiteraryArt kind="books"/><h2>{translateUI("dashboard:emptyHeading")}</h2><p>{translateUI("dashboard:emptyNextStep")}</p></div>:<div className="book-grid">{filteredBooks.map((b,i)=><motion.article initial={prefs.animations?{opacity:0}:false} animate={{opacity:1}} transition={{duration:.2}} className="book-card" key={b.id}><div className={'book-cover cover-'+i%3}>{!b.cover_url&&<CoverArtwork identity={b.id}/>} {b.cover_url&&<img loading="lazy" src={b.cover_url} alt={b.title+'封面'}/>}<span>{b.genre||'长篇小说'}</span><div>{b.title}</div></div><div className="book-info"><details className="book-more"><summary aria-label={b.title+'更多操作'}>···</summary><div><button onClick={()=>setCoverProject(b)}>{translateUI("navigation:editCover")}</button>{[['outline','查看大纲'],['characters','查看人物'],['world','查看设定']].map(([key,label])=><button key={key} onClick={()=>void bookPage(b.id,key)}>{label}</button>)}<button onClick={()=>void backupBook(b.id)}>{translateUI("navigation:backUpNovel")}</button><button disabled={!window.pywebview?.api.open_project_folder} onClick={()=>void window.pywebview?.api.open_project_folder(b.id).then(v=>{if(v.error)throw new Error(v.error);}).catch(report)}>{translateUI("navigation:openProjectDirectory")}</button></div></details><div className="book-card-tags"><span className="form-badge">{formNames[b.writing?.form||'novel']}</span><WritingTodayBadge progress={b.writing_progress}/></div><h2>{b.title}</h2><small className="muted">{b.author||'作者未署名'}</small><p>{b.writing?.form==='anthology'?translateUI("navigation:organizeWorkByEntries"):b.continue_chapter?b.continue_chapter.kind==='story'?'连续正文 · '+(b.continue_chapter.status==='FINAL'?'正式稿':'写作中'):'第 '+b.continue_chapter.number+' 章 · '+b.continue_chapter.title:['short','undecided'].includes(b.writing?.form||'')?translateUI("navigation:openBlankManuscriptDirectly"):translateUI("navigation:awaitingFirstChapter")}</p><div className="book-metrics"><span><b>{format(b.han)}</b> {translateUI("navigation:chineseCharacters")}</span><span>{['short','undecided'].includes(b.writing?.form||'')?translateUI("navigation:continuousManuscript"):b.writing?.form==='anthology'?(String((b as unknown as Data).collection_count||0)+' 篇'):<><b>{b.chapter_count||0}</b> {translateUI("navigation:chaptersWrittenSuffix")}</>}</span></div><small className="muted">{({IDEA:'构思中',FOUNDATION:'完善设定',OUTLINING:'规划中',WRITING:'写作中',REVISION:'修订中',COMPLETED:'已完成',ARCHIVED:'已归档'} as Data)[b.phase||'IDEA']} {translateUI("navigation:recentlyEditedSeparator")}{b.updated_at?new Date(b.updated_at).toLocaleString('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—'}</small>{b.error?<><p className="studio-alert">{b.error}</p>
-  {b.error_code==='STATE_TRANSACTION_PENDING'&&<button className="primary data-recovery" onClick={()=>void bookPage(b.id,'data')}>{translateUI('navigation:dataBackup')}</button>}</>:<button className="primary continue-writing" onClick={()=>void beginWriting(b.id,()=>openBook(b.id,true,true))}>{translateUI("dashboard:continueWriting")}<span>→</span></button>}</div></motion.article>)}</div>}{ready&&books.length>0&&!filteredBooks.length&&<section className="library-no-results" role="status"><Search size={27}/><h2>{translateUI("dashboard:noMatchingBooks")}</h2><p>{translateUI("dashboard:noMatchingBooksHelp")}</p><button onClick={()=>{setQuery('');setFormFilter('');}}>{translateUI("dashboard:clearFilters")}</button></section>}{creationDrafts.length>0&&<details className="creation-drafts"><summary><h2>{translateUI("navigation:unfinishedWork")}</h2><span>{creationDrafts.length}</span><small>{translateUI("dashboard:resumeDrafts")}</small></summary><div className="creation-drafts-grid">{creationDrafts.map(d=><article className="creation-draft-card" key={d.id}><span className="overline">CREATION DRAFT</span><h3>{d.input.title||'未命名作品'}</h3><p>{String(d.creation?.description||d.input.idea||'留下一点想法，稍后继续').slice(0,130)}</p><div className="cw-inline">{[['interview','继续访谈'],['profile',translateUI("creation:profile")],['cover','继续封面'],['create','确认创建']].map(([stage,label])=><button key={stage} onClick={()=>{setWizardDraftId(d.id);setWizardEntry(stage);setWizard(true);}}>{label}</button>)}<button onClick={()=>{if(window.confirm(translateUI("navigation:confirmDiscardCreativeDraft")))void api('/api/drafts/'+d.id+'/discard',{version:d.version,confirm:true},'POST').then(refreshBooks).catch(report);}}>{translateUI("navigation:discardDraft")}</button></div></article>)}</div></details>}<Suspense fallback={null}><HomeDesk books={books} lastProject={prefs.last_project} lastFiles={prefs.last_edited_files} onBook={(id,path)=>{void openBook(id,true,true).then(opened=>{if(opened&&path)void openFile(id,path);});}} onStatistics={id=>void bookPage(id,'statistics')} onRecent={openRecent} onAllRecent={id=>setRecentScope({project:id})}/></Suspense><p className="library-foot">{translateUI("navigation:localWorkAuthorControl")}</p></main>:
+  {!ready?loadingView:!project?<main className="library"><div className="library-title"><LiteraryArt kind="welcome"/><div className="library-intro"><h1>{translateUI("dashboard:welcome")}</h1><p className="muted">{translateUI("dashboard:welcomeDescription")}</p><div className="library-welcome-actions"><button className="primary" onClick={()=>{setWizardDraftId(undefined);setWizardEntry(undefined);setWizard(true);}}>{translateUI("dashboard:createNovel")}</button><button onClick={()=>setQuickWriting(true)}>{translateUI("dashboard:blankWork")}</button><button onClick={()=>{setWizardDraftId(undefined);setWizardEntry('world');setWizard(true);}}>{translateUI('creation:worldStartEntry')}</button></div></div>{continueBook&&<BookshelfReturn book={continueBook} onOpen={id=>void openBook(id,true,true)}/>}</div>{!companionOpen&&<CompanionCard theme={displayAppearance} variant="welcome"/>}<div className="rl-home-entries"><button onClick={()=>setWritingKnowledgeOpen(true)}><Network size={15} aria-hidden="true"/>{translateUI("knowledge:publicTitle")}<span aria-hidden="true">↗</span></button><button onClick={()=>setPublicLibrary('reference')}><Library size={15} aria-hidden="true"/>{translateUI("navigation:referenceLibrary")}<span aria-hidden="true">↗</span></button><button onClick={()=>setPublicLibrary('style')}><Feather size={15} aria-hidden="true"/>{translateUI("navigation:styleLibrary")}<span aria-hidden="true">↗</span></button></div>
+    <BookCatalog books={books} status={shelfState} loadingView={loadingView} animations={visualAnimations}
+      query={query} form={formFilter} onQuery={setQuery} onForm={setFormFilter}
+      onRefresh={refreshBooks} onCover={setCoverProject} onPage={bookPage} onBackup={backupBook}
+      onFolder={id => void window.pywebview?.api.open_project_folder(id).then(result => {
+        if (result.error) throw new Error(result.error);
+      }).catch(report)}
+      onContinue={id => void beginWriting(id, () => openBook(id, true, true))}/>
+    {creationDrafts.length>0&&<details className="creation-drafts"><summary><h2>{translateUI("navigation:unfinishedWork")}</h2><span>{creationDrafts.length}</span><small>{translateUI("dashboard:resumeDrafts")}</small></summary><div className="creation-drafts-grid">{creationDrafts.map(d=><article className="creation-draft-card" key={d.id}><span className="overline">CREATION DRAFT</span><h3>{d.input.title||'未命名作品'}</h3><p>{String(d.creation?.description||d.input.idea||'留下一点想法，稍后继续').slice(0,130)}</p><div className="cw-inline">{[['interview','继续访谈'],['profile',translateUI("creation:profile")],['cover','继续封面'],['create','确认创建']].map(([stage,label])=><button key={stage} onClick={()=>{setWizardDraftId(d.id);setWizardEntry(stage);setWizard(true);}}>{label}</button>)}<button onClick={()=>{if(window.confirm(translateUI("navigation:confirmDiscardCreativeDraft")))void api('/api/drafts/'+d.id+'/discard',{version:d.version,confirm:true},'POST').then(refreshBooks).catch(report);}}>{translateUI("navigation:discardDraft")}</button></div></article>)}</div></details>}<Suspense fallback={null}><HomeDesk books={books} lastProject={prefs.last_project} lastFiles={prefs.last_edited_files} onBook={(id,path)=>{void openBook(id,true,true,false,path);}} onStatistics={id=>void bookPage(id,'statistics')} onRecent={openRecent} onAllRecent={id=>setRecentScope({project:id})}/></Suspense><p className="library-foot">{translateUI("navigation:localWorkAuthorControl")}</p></main>:
   <div data-nav-side={arrangement.nav_side} className={'studio-layout '+(!navOpen||focus?'nav-closed ':'')+(aiOpen&&!companionOpen&&!focus?'with-ai':'')}>
-   {navOpen&&!focus&&<aside className="studio-nav"><div className="project-nav-heading"><button className="back-library" aria-label={translateUI('navigation:backBookshelf')} title={translateUI('navigation:backBookshelf')} onClick={()=>navigate('home')}><ArrowLeft size={17} aria-hidden="true"/></button><h2 title={board?.title}>{board?.title||translateUI('common:loading')}</h2></div><StudioNavigation page={page} form={form} simple={simpleNavigation} quickTools={arrangement.quick_tools} onCustomize={()=>setCustomizeLayout(true)} onSimple={setSimpleNavigation} onNavigate={page=>{if(page==='import')guarded(()=>setImportOpen(true));else navigate(page);}} onSettings={()=>setSettingsOpen(true)}/><CompanionCard theme={displayAppearance} variant="desk"/><div className="nav-divider"/><div className="chapter-nav-heading"><small>{light?translateUI("navigation:continuousManuscriptOptionalChapters"):translateUI("navigation:chapterContents")}</small><button title={translateUI("editor:createChapter")} aria-label={translateUI("editor:createChapter")} onClick={()=>guarded(newChapter)}>＋</button></div><input className="chapter-search" aria-label={translateUI("navigation:searchChapters")} placeholder={translateUI("navigation:searchChaptersPlaceholder")} value={query} onChange={e=>setQuery(e.target.value)}/>{light&&<Suspense fallback={null}><StoryNavigation project={project} onPage={navigate}/></Suspense>}<div className="chapter-tree">{query.trim()&&!board?.chapters.some(chapter=>chapterMatches(chapter,query))&&<div className="chapter-search-empty" role="status">{translateUI("navigation:noChapterMatch")}<button onClick={()=>setQuery('')}>{translateUI("navigation:clearChapterSearch")}</button></div>}{board?.chapters.filter(c=>(compact||!c.volume_id)&&chapterMatches(c,query)).map(c=>chapterLink(c))}{!compact&&board?.volumes.map(v=><section key={v.id}><button className="volume-heading" aria-expanded={!closedVolumes.includes(v.id)} onClick={()=>setClosedVolumes(a=>a.includes(v.id)?a.filter(x=>x!==v.id):[...a,v.id])}><span>{closedVolumes.includes(v.id)?'›':'⌄'}</span>{translateUI("navigation:ordinalPrefix")}{v.number} {translateUI("navigation:volumeSeparator")}{v.title}</button>{!closedVolumes.includes(v.id)&&board.chapters.filter(c=>c.volume_id===v.id&&chapterMatches(c,query)).map(c=>chapterLink(c,true))}</section>)}</div><div className="nav-bottom"><button onClick={()=>guarded(()=>setAdvanced(true))}>{translateUI("navigation:advancedWorkspaceLink")}</button><button onClick={()=>navigate('history')}>{translateUI("navigation:taskRecords")}</button></div><div role="separator" aria-label={translateUI("navigation:resizeNavigation")} aria-orientation="vertical" tabIndex={0} className="panel-resizer" onPointerDown={e=>dragPanel('nav',e)} onKeyDown={e=>{if(['ArrowLeft','ArrowRight'].includes(e.key))updatePrefs({nav_width:Math.min(340,Math.max(190,prefs.nav_width+(e.key==='ArrowRight'?10:-10)*(arrangement.nav_side==='start'?1:-1)*(getComputedStyle(e.currentTarget).direction==='rtl'?-1:1)))});}}/></aside>}
-   <section ref={workspaceCenter} className="studio-center"><DeskTabs tabs={deskTabs} active={activeDesk} dirty={dirty} onOpen={activateTab} onClose={closeTab} onPin={t=>setDeskTabs(v=>v.map(x=>x.key===t.key?{...x,pinned:!x.pinned}:x))} onCloseOthers={closeOtherTabs} onReopen={reopenTab} onMove={moveTab} onSplit={pinReference}/><div className="writing-toolbar" data-writing={page==='write'}><div className="workspace-controls"><WorkspaceLayout onCustomize={()=>setCustomizeLayout(true)} saved={prefs.workspaces[project]?.saved_layouts||[]} onSaved={applyCustomView} hasCustom={!!prefs.workspaces[project]?.personal_layout} onApply={applyWorkspace} onSave={savePersonalLayout} onCustom={()=>applyWorkspace('personal')} onReset={()=>applyWorkspace('reset')}/><button aria-label={translateUI("navigation:toggleNavigation")} title={translateUI("navigation:toggleNavigation")} aria-expanded={navOpen&&!focus} onClick={()=>{setFocus(false);setNavOpen(v=>!v);}}><Menu size={18}/></button>{['characters','world','timeline'].includes(page)||page==='write'&&!!range.text?<button onClick={()=>guarded(()=>{setLabSeed({key:page==='characters'&&timelineCharacter?'character:'+timelineCharacter:page==='world'&&worldEntity?'entity:'+worldEntity:page==='timeline'&&timelineEvent?'event:'+timelineEvent:undefined,text:page==='write'?range.text:undefined,nonce:crypto.randomUUID()});setPage('worldlogic');})}>{page==='world'?translateUI("navigation:validateSetting"):page==='characters'?translateUI("navigation:logicalConsistencyCheck"):page==='timeline'?translateUI("navigation:checkEventOrder"):translateUI("navigation:checkSelectedRules")}</button>:null}{page==='characters'&&timelineCharacter&&<button onClick={()=>guarded(()=>{setRoleSeed({character:timelineCharacter,nonce:crypto.randomUUID()});setPage('roleplay');})}>{translateUI('creative:talkToCharacter')}</button>}<span className="breadcrumb" data-manuscript={page==='write'}>{page==='write'?translateUI("navigation:manuscript"):({roleplay:translateUI('creative:roleplay'),literary:translateUI('creative:literaryReview'),outline:'大纲',board:'剧情看板',knowledge:'知识关联',graph:'关系图',search:'全文搜索',characters:'人物',world:'世界设定',worldlogic:'世界逻辑实验室',gallery:'素材图库',images:'AI 生图',timeline:'时间线',data:'数据与备份',references:'文献资料库',styles:'文风参考库',research:'研究资料',history:'任务记录',book:'成书与导出',clues:translateUI('navigation:clueBoard'),statistics:translateUI('dashboard:writingDashboard.title'),recent:'最近阅读',notes:'书签与便笺',concept:'故事构思',structure:'全篇结构',collection:'合集编排',mode:'作品模式'} as Data)[page]}{current&&page==='write'?current.kind==='story'?translateUI("navigation:standaloneManuscriptPathSuffix"):' / 第 '+current.number+' 章':''}</span></div><div className="workspace-actions">{page==='write'&&<>
+   {navOpen&&!focus&&<aside className="studio-nav"><div className="project-nav-heading"><button className="back-library" aria-label={translateUI('navigation:backBookshelf')} title={translateUI('navigation:backBookshelf')} onClick={()=>navigate('home')}><ArrowLeft size={17} aria-hidden="true"/></button><h2 title={board?.title}>{board?.title||translateUI('common:loading')}</h2></div><StudioNavigation page={page} form={form} simple={simpleNavigation} quickTools={arrangement.quick_tools} onCustomize={()=>setCustomizeLayout(true)} onSimple={setSimpleNavigation} onNavigate={page=>{if(page==='import')guarded(()=>setImportOpen(true));else navigate(page);}} onSettings={()=>setSettingsOpen(true)}/><CompanionCard theme={displayAppearance} variant="desk"/><div className="nav-divider"/><div className="chapter-nav-heading"><small>{light?translateUI("navigation:continuousManuscriptOptionalChapters"):translateUI("navigation:chapterContents")}</small><button title={translateUI("editor:createChapter")} aria-label={translateUI("editor:createChapter")} onClick={()=>guarded(newChapter)}>＋</button></div><input className="chapter-search" aria-label={translateUI("navigation:searchChapters")} placeholder={translateUI("navigation:searchChaptersPlaceholder")} value={query} onChange={e=>setQuery(e.target.value)}/>{light&&<Suspense fallback={null}><StoryNavigation project={project} onPage={navigate}/></Suspense>}
+     <ChapterDirectory key={project} resolve={chapterActions} index={chapterIndex}
+       volumes={board?.volumes} compact={compact} active={page === 'write' ? current : undefined}
+       query={query} setQuery={setQuery} closedVolumes={closedVolumes}
+       setClosedVolumes={setClosedVolumes} onOpen={openFromDirectory}/>
+     <div className="nav-bottom"><button onClick={()=>guarded(()=>setAdvanced(true))}>{translateUI("navigation:advancedWorkspaceLink")}</button><button onClick={()=>navigate('history')}>{translateUI("navigation:taskRecords")}</button></div><div role="separator" aria-label={translateUI("navigation:resizeNavigation")} aria-orientation="vertical" tabIndex={0} className="panel-resizer" onPointerDown={e=>dragPanel('nav',e)} onKeyDown={e=>{if(['ArrowLeft','ArrowRight'].includes(e.key))updatePrefs({nav_width:Math.min(340,Math.max(190,prefs.nav_width+(e.key==='ArrowRight'?10:-10)*(arrangement.nav_side==='start'?1:-1)*(getComputedStyle(e.currentTarget).direction==='rtl'?-1:1)))});}}/></aside>}
+   <section ref={workspaceCenter} className="studio-center"><DeskTabs tabs={deskTabs} active={activeDesk} dirty={dirty} onOpen={activateTab} onClose={closeTab} onPin={t=>setDeskTabs(v=>v.map(x=>x.key===t.key?{...x,pinned:!x.pinned}:x))} onCloseOthers={closeOtherTabs} onReopen={reopenTab} onMove={moveTab} onSplit={pinReference}/><div className="writing-toolbar" data-writing={page==='write'}>
+    {focus&&page==='write'&&file&&!reading&&<button className="focus-book-title" title={board?.title} aria-label={translateUI('navigation:backBookshelf')} onClick={()=>navigate('home')}><ArrowLeft size={15}/><span>{board?.title}</span></button>}<div className="workspace-controls"><WorkspaceLayout onCustomize={()=>setCustomizeLayout(true)} saved={prefs.workspaces[project]?.saved_layouts||[]} onSaved={applyCustomView} hasCustom={!!prefs.workspaces[project]?.personal_layout} onApply={applyWorkspace} onSave={savePersonalLayout} onCustom={()=>applyWorkspace('personal')} onReset={()=>applyWorkspace('reset')}/><button aria-label={translateUI("navigation:toggleNavigation")} title={translateUI("navigation:toggleNavigation")} aria-expanded={navOpen&&!focus} onClick={()=>{setFocus(false);setNavOpen(v=>!v);}}><Menu size={18}/></button>{['characters','world','timeline'].includes(page)||page==='write'&&!!range.text?<button onClick={()=>guarded(()=>{setLabSeed({key:page==='characters'&&timelineCharacter?'character:'+timelineCharacter:page==='world'&&worldEntity?'entity:'+worldEntity:page==='timeline'&&timelineEvent?'event:'+timelineEvent:undefined,text:page==='write'?range.text:undefined,nonce:crypto.randomUUID()});setPage('worldlogic');})}>{page==='world'?translateUI("navigation:validateSetting"):page==='characters'?translateUI("navigation:logicalConsistencyCheck"):page==='timeline'?translateUI("navigation:checkEventOrder"):translateUI("navigation:checkSelectedRules")}</button>:null}{page==='characters'&&timelineCharacter&&<button onClick={()=>guarded(()=>{setRoleSeed({character:timelineCharacter,nonce:crypto.randomUUID()});setPage('roleplay');})}>{translateUI('creative:talkToCharacter')}</button>}<span className="breadcrumb" data-manuscript={page==='write'}>{page==='write'?translateUI("navigation:manuscript"):({roleplay:translateUI('creative:roleplay'),literary:translateUI('creative:literaryReview'),outline:'大纲',board:'剧情看板',knowledge:'知识关联',graph:'关系图',search:'全文搜索',characters:'人物',world:'世界设定',worldlogic:'世界逻辑实验室',gallery:'素材图库',images:'AI 生图',timeline:'时间线',data:'数据与备份',references:'文献资料库',styles:'文风参考库',research:'研究资料',history:'任务记录',book:'成书与导出',clues:translateUI('navigation:clueBoard'),statistics:translateUI('dashboard:writingDashboard.title'),recent:'最近阅读',notes:'书签与便笺',concept:'故事构思',structure:'全篇结构',collection:'合集编排',mode:'作品模式'} as Data)[page]}{current&&page==='write'?current.kind==='story'?translateUI("navigation:standaloneManuscriptPathSuffix"):' / 第 '+chapterNumber(current)+' 章':''}</span></div><div className="workspace-actions">{page==='write'&&<>
     <StudioMenu className="toolbar-more workspace-tools-menu" label={translateUI('navigation:creativeTools')} trigger={<><WandSparkles size={16} aria-hidden="true"/><span className="workspace-control-label">{translateUI('navigation:creativeTools')}</span></>}><button disabled={!file} onClick={()=>setLinkerOpen(true)}>{selection?translateUI("navigation:linkEntitiesInSelection"):translateUI("navigation:manuscriptConnections")}</button><button onClick={()=>openReferenceTab('knowledge')}>{translateUI("navigation:chapterConnections")}</button>{[['todos',translateUI("editor:todos")],['inspiration',translateUI("navigation:inspiration")],['revision',translateUI("navigation:revisionCenter")],['overview','章节概览'],['replace','替换预览'],['snapshots','作品快照']].map(([p,n])=><button key={p} onClick={()=>navigate(p)}>{n}</button>)}<button onClick={()=>guarded(()=>setImportOpen(true))}>{translateUI("navigation:importExistingNovel")}</button><button onClick={()=>applyWorkspace('reset')}>{translateUI("navigation:restoreDefaultLayout")}</button></StudioMenu>
-    <div className="workspace-chapter-switch"><select aria-label={translateUI("navigation:currentVolumeChapterContents")} value={current?chapterKey(current):''} onChange={e=>guarded(()=>{const c=board?.chapters.find(c=>chapterKey(c)===e.target.value);if(c?.path)void openFile(project,c.path);else if(c){openNewChapter(c);}})}><option value="">{compact?translateUI("navigation:manuscriptContents"):translateUI("navigation:currentVolumeContents")}</option>{board?.chapters.filter(c=>compact||!current||c.volume_id===current.volume_id).map(c=><option key={chapterKey(c)} value={chapterKey(c)}>{c.kind==='story'?translateUI("navigation:standaloneManuscript"):'第 '+chapterNumber(c)+' 章'} · {c.title}{!c.path?translateUI("navigation:plannedIndicator"):''}</option>)}</select><button aria-label={translateUI("navigation:previousChapter")} title={translateUI("navigation:previousChapter")} disabled={!current||board?.chapters.filter(c=>c.path)[0]?.number===current.number} onClick={()=>moveChapter(-1)}><ChevronLeft size={17} aria-hidden="true"/></button><button aria-label={translateUI("navigation:nextChapter")} title={translateUI("navigation:nextChapter")} disabled={!current||board?.chapters.filter(c=>c.path).at(-1)?.number===current.number} onClick={()=>moveChapter(1)}><ChevronRight size={17} aria-hidden="true"/></button></div>
+    <ChapterSwitcher index={chapterIndex} current={current} compact={compact} loading={loading}
+      writtenIndex={writtenIndex} onMove={moveChapter} onOpen={openFromDirectory}/>
     <button className="workspace-icon-control" aria-label={translateUI('navigation:recentlyEdited')} title={translateUI('navigation:recentlyEdited')} onClick={()=>guarded(()=>{const path=(prefs.last_edited_files[project]||prefs.last_files[project]);if(path)void openFile(project,path);})}><HistoryIcon size={16} aria-hidden="true"/></button>
-    <StudioMenu className="toolbar-more workspace-actions-menu" label={translateUI('navigation:more')} trigger={<Ellipsis size={18} aria-hidden="true"/>}><button disabled={reading} onClick={()=>{jumpHit.current=null;restoreEditor.current();}}>{translateUI("navigation:returnToEditingPosition")}</button><button disabled={reading} onClick={()=>searchEditor.current()}>{translateUI("navigation:findAndReplace")}</button>{file&&!reading&&<select aria-label={translateUI("navigation:paragraphNavigation")} value="" onChange={e=>{const at=Number(e.target.value);locateEditor.current?.(at,at);}}><option value="">{translateUI("navigation:paragraphNavigation")}</option>{Array.from(parts.body.matchAll(/[^\n]+/g)).filter(m=>m[0].trim()).map((m,i)=><option key={m.index} value={m.index}>{translateUI("navigation:ordinalPrefix")}{i+1} {translateUI("navigation:paragraphCountSeparator")}{m[0].slice(0,14)}</option>)}</select>}<button disabled={!file||dirty} onClick={()=>{flushPositions();setReading(v=>!v);}}>{reading?translateUI("navigation:returnToEditing"):translateUI("navigation:readingAndAnnotations")}</button><button disabled={!file||dirty} onClick={()=>void addBookmark()}>{translateUI("navigation:addBookmark")}</button><button onClick={()=>openReferenceTab('notes')}>{translateUI("navigation:writingNotes")}</button><button onClick={()=>openReferenceTab('chapter')}>{current?.kind==='story'?translateUI("navigation:storyIdeaCards"):translateUI("navigation:chapterOutline")}</button><button onClick={returnToReading}>{translateUI("navigation:recentlyReadChapters")}</button><button onClick={()=>navigate('search')}>{translateUI("navigation:fullTextSearch")}</button><button className={referenceOpen?'selected':''} onClick={()=>{if(referenceOpen&&unsavedMessage()){report(translateUI("navigation:saveOrClearNotesFirst"));return;}setDeskRightTab('references');setReferenceOpen(v=>!v);}}>{translateUI("navigation:deskReferences")}</button><button disabled={!file} onClick={()=>guarded(()=>setHistoryOpen(true))}>{translateUI("editor:history")}</button></StudioMenu><button className="workspace-focus-button" aria-pressed={focus} aria-label={translateUI(focus?"navigation:exitFocusMode":"navigation:focusedWriting")} title={translateUI(focus?"navigation:exitFocusMode":"navigation:focusedWriting")} onClick={()=>{if(unsavedMessage()){report(translateUI("navigation:saveOrClearDetailsBeingEdited"));return;}setFocus(v=>!v);}}>{focus?<Minimize size={16} aria-hidden="true"/>:<Maximize size={16} aria-hidden="true"/>}<span className="workspace-control-label">{translateUI(focus?"navigation:exitFocusMode":"navigation:focusedWriting")}</span></button>{file?.editable?<button className="primary" disabled={!dirty||saving} onClick={()=>void save()}>{saving?translateUI("navigation:saving"):translateUI("common:save")}</button>:file&&<button className="primary" disabled={saving} onClick={()=>void createDraft(true)}>{translateUI("navigation:createRevision")}</button>}</>}<button className={"workspace-ai-button "+(aiOpen?"selected":"")} aria-label={translateUI("settings:assistant")} title={translateUI("settings:assistant")} aria-expanded={aiOpen&&!focus} onClick={()=>{closeWritingTools();setFocus(false);if(companionOpen){setCompanionOpen(false);setAiOpen(true);}else setAiOpen(v=>!v);}}><Sparkles size={16} aria-hidden="true"/><span className="workspace-control-label">{translateUI("settings:assistant")}</span></button>
+    <StudioMenu className="toolbar-more workspace-actions-menu" label={translateUI('navigation:more')} trigger={<Ellipsis size={18} aria-hidden="true"/>}><button disabled={reading} onClick={()=>{jumpHit.current=null;restoreEditor.current();}}>{translateUI("navigation:returnToEditingPosition")}</button><button disabled={reading} onClick={()=>searchEditor.current()}>{translateUI("navigation:findAndReplace")}</button>{file&&!reading&&<button className="paragraph-menu-trigger" disabled={loading} onClick={openParagraphs} aria-keyshortcuts="Alt+G">
+      {translateUI('navigation:paragraphNavigation')}<kbd>Alt+G</kbd>
+     </button>}
+     <button disabled={!file||dirty} onClick={()=>{flushPositions();setReading(v=>!v);}}>{reading?translateUI("navigation:returnToEditing"):translateUI("navigation:readingAndAnnotations")}</button><button disabled={!file||dirty} onClick={()=>void addBookmark()}>{translateUI("navigation:addBookmark")}</button><button onClick={()=>openReferenceTab('notes')}>{translateUI("navigation:writingNotes")}</button><button onClick={()=>openReferenceTab('chapter')}>{current?.kind==='story'?translateUI("navigation:storyIdeaCards"):translateUI("navigation:chapterOutline")}</button><button onClick={returnToReading}>{translateUI("navigation:recentlyReadChapters")}</button><button onClick={()=>navigate('search')}>{translateUI("navigation:fullTextSearch")}</button><button className={referenceOpen?'selected':''} onClick={()=>{if(referenceOpen&&unsavedMessage()){report(translateUI("navigation:saveOrClearNotesFirst"));return;}setDeskRightTab('references');setReferenceOpen(v=>!v);}}>{translateUI("navigation:deskReferences")}</button><button disabled={!file} onClick={()=>guarded(()=>setHistoryOpen(true))}>{translateUI("editor:history")}</button></StudioMenu><button className="workspace-focus-button" aria-pressed={focus} aria-label={translateUI(focus?"navigation:exitFocusMode":"navigation:focusedWriting")} title={translateUI(focus?"navigation:exitFocusMode":"navigation:focusedWriting")} onClick={()=>{if(unsavedMessage()){report(translateUI("navigation:saveOrClearDetailsBeingEdited"));return;}setFocus(v=>!v);}}>{focus?<Minimize size={16} aria-hidden="true"/>:<Maximize size={16} aria-hidden="true"/>}<span className="workspace-control-label">{translateUI(focus?"navigation:exitFocusMode":"navigation:focusedWriting")}</span></button>{file?.editable?<button className="primary" disabled={!dirty||saving||composing.current} onClick={()=>void save()}>{saving?translateUI("navigation:saving"):translateUI("common:save")}</button>:file&&<button className="primary" disabled={saving} onClick={()=>void createDraft(true)}>{translateUI("navigation:createRevision")}</button>}</>}<button className={"workspace-ai-button "+(aiOpen?"selected":"")} aria-label={translateUI("settings:assistant")} title={translateUI("settings:assistant")} aria-expanded={aiOpen&&!focus} onClick={()=>{closeWritingTools();setFocus(false);if(companionOpen||focus){setCompanionOpen(false);setAiOpen(true);}else setAiOpen(v=>!v);}}><Sparkles size={16} aria-hidden="true"/><span className="workspace-control-label">{translateUI("settings:assistant")}</span></button>
     <Suspense fallback={null}><SpeechPanel project={project} path={file?.path||''} revision={file?.etag||''} text={parts.body} selection={range} visible={page==='write'&&!!file} onFollow={(from,to)=>{if(page==='write'&&!reading&&!dirty)locateEditor.current(from,to);}}/></Suspense></div></div>
     {notice&&<div className="studio-notice" role="status">{notice}<button onClick={()=>setNotice('')}>×</button></div>}
     {file&&!loading&&(conflict||autosaveFailed==='unconfirmed')&&<div className="studio-alert">{translateUI(conflict?"navigation:externalFileChangePreservedEdits":"navigation:saveReceiptUncertain")}<button onClick={()=>void viewDiskVersion()}>{translateUI("navigation:viewDiskVersion")}</button><button onClick={()=>guarded(()=>void openFile(project,file!.path))}>{translateUI("navigation:reload")}</button></div>}
-    {recovery&&!loading&&<div className="studio-notice">{translateUI("navigation:unsavedRecoveryCopyFound")}{recovery.etag!==file?.etag?translateUI("navigation:originalUpdatedCompareAndMergeSuffix"):''}。<button disabled={saving} onClick={restoreRecovery}>{translateUI("navigation:restoreToEditor")}</button><button disabled={saving} onClick={()=>void keepDiskRecovery()}>{translateUI("navigation:keepDiskVersion")}</button></div>}
-    <Group key={project} className="desk-group" data-reference-position={referencePosition} orientation={referencePosition==='bottom'?'vertical':'horizontal'} groupRef={deskGroup} defaultLayout={deskLayout} onLayoutChanged={(_layout,meta)=>{if(rightDockOpen&&meta.isUserInteraction)setDeskLayout(meta.requestedLayout||_layout);}}><Panel id="manuscript" minSize="30%"><div className="desk-primary"><Suspense fallback={loadingView}>{page==='write'?(loading?chapterLoadingView:file?<div className={'writing-surface '+(prefs.indentation?'indent-paragraphs':'')}><div className="manuscript-heading"><span className="overline">{current?.kind==='story'?'STORY':current?'CHAPTER '+String(chapterNumber(current)).padStart(2,'0'):'MANUSCRIPT'}</span><h1>{current?.title||file.path.split('/').pop()}</h1><div className="manuscript-meta"><button data-quality-entry onClick={()=>navigate('literary')}>{translateUI("navigation:writingQuality")}</button><button className="manuscript-typography" title={translateUI("navigation:adjustManuscriptTypography")} onClick={()=>{updatePrefs({settings_section:'writing'});setSettingsOpen(true);}}>{translateUI("navigation:fontAndTypography")}</button><span>{file.editable?translateUI("navigation:writingDraft"):translateUI("navigation:completedProtected")}</span>{current&&current.versions.length>1&&<select aria-label={translateUI("navigation:manuscriptVersion")} value={file.path} onChange={e=>guarded(()=>void openFile(project,e.target.value))}>{current.versions.map(v=><option key={v.path} value={v.path}>{v.label}</option>)}</select>}</div></div>{light&&!reading&&<div className="wm-short-tools">{current?.kind==='story'&&file.editable&&<button disabled={dirty} onClick={()=>void finalizeStory()}>{translateUI("navigation:confirmStandaloneFinal")}</button>}<button onClick={()=>navigate('concept')}>{translateUI("navigation:optionalStoryIdeaCardsAndScenes")}</button><button onClick={()=>{setWritingAction('ending');navigate('concept');}}>{translateUI("navigation:discussEnding")}</button><button onClick={()=>{setWritingAction('review');navigate('concept');}}>{translateUI("navigation:fullManuscriptReview")}</button></div>}{!reading&&<WritingAssist onCandidateOpened={request=>setAssistantCandidate(value=>value?.request===request?null:value)} candidateOpen={assistantCandidate} toolsHost={writingHost} onDockChange={panel=>{const scope=project+':'+file.path;if(live.current.project!==project||live.current.file?.path!==file.path)return;if(panel){setWritingTool({scope,panel});setDeskRightTab('tools');setFocus(false);setAiOpen(false);}else setWritingTool(previous=>previous?.scope===scope?null:previous);}} planRequest={plannedScene?.project===project&&plannedScene.path===file.path?plannedScene:null} onPlanHandled={()=>setPlannedScene(null)} onOpenPath={(path,location)=>guarded(()=>{if(location?.report_id){setAssistantReview(location.report_id);setToolReturn({project,path,page:'literary'});}if(location?.origin==='accepted_revision'){jumpHit.current=null;setResumeRevision({...location,project,path});}else jumpHit.current=location?{...location,path}:null;void refreshBoard(project);void openFile(project,path);})} key={project+":"+file.path} onReference={m=>pinReference({key:'lookup:'+m.type+':'+(m.id||m.path),page:m.type==='chapter'?'write':m.type==='character'?'characters':m.type==='event'?'timeline':'world',title:m.name||m.title,path:m.type==='chapter'?m.path:undefined,target:m.id,entityType:m.type})} selectionOpen={selectionToolsOpen} onReview={()=>navigate("literary")} onWorkflow={()=>guarded(()=>setAdvanced(true))} onLocate={(start,end,quote)=>{if(live.current.text.slice(start,end)!==quote){report(translateUI("navigation:textPositionChangedSearchAgain"));return;}jumpHit.current={path:file.path,start,end,exact:quote,prefix:live.current.text.slice(Math.max(0,start-32),start),suffix:live.current.text.slice(end,end+32)};locateEditor.current?.(Math.max(0,start-parts.prefix.length),Math.max(0,end-parts.prefix.length));}} project={project} file={file} text={text} chapterId={current?.card_id} externalRequest={externalRevision} onExternalStarted={result=>{const ack=revisionAck.current;if(!ack||result.request_id!==ack.id)return;ack.resolve(result);revisionAck.current=null;setExternalRevision(current=>current?.id===ack.id?null:current);}} selection={range} prefix={parts.prefix.length} theme={displayMode} onReturn={location=>setResumeRevision({...location,project})} onSave={save} onApplied={(f,location,origin)=>{if(location)setResumeRevision({...location,project,path:f.path});setFile(f);setText(normalized(f));updatePrefs({last_edited_files:{...live.current.prefs.last_edited_files,[project]:f.path}});setNotice(origin==='state'?'':translateUI("navigation:localEditsSavedRevalidateState"));void refreshBoard(project);}}/>}{reading?<ManuscriptReader project={project} file={file} onEntity={setEntityTarget}/>:<div className="manuscript-editor"><WritingEditor {...focusOptions} activityScope={{project,path:file.path}} key={project+':'+file.path} documentKey={project+':'+file.path} value={parts.body} editable={file.editable&&file.line_ending!=='MIXED'} theme={displayMode} onChange={s=>{jumpHit.current=null;setText(parts.prefix+s);}} onSave={()=>void save()} onSelection={s=>{if(s.userInitiated)jumpHit.current=null;setSelection(old=>old===s.text?old:s.text);setRange(old=>old.text===s.text&&(!s.text||(old.from===s.from&&old.to===s.to))?old:s);if(s.text)setSelectionToolsOpen(true);}} initialPosition={prefs.editor_positions[positionKey()]} onPosition={rememberPosition} onRestore={restore=>{restoreEditor.current=restore;}} onLocate={locate=>{locateEditor.current=locate;const hit=jumpHit.current;if(hit){const full=live.current.text;const location=locateDocumentText(full,hit,live.current.file?.etag,!!live.current.file&&full===normalized(live.current.file));if(!location){setNotice(translateUI("navigation:textPositionChangedSearchAgain"));return;}const {from,to}=location;const prefix=current?.kind==='story'?0:splitText(full).prefix.length;setTimeout(()=>{if(locateEditor.current!==locate||live.current.file?.path!==hit.path)return;locate(Math.max(0,from-prefix),Math.max(0,to-prefix));// Preserve the target across tab/layout remounts; genuine user selection or input clears it.
-},150);}}} onComposition={v=>{composing.current=v;setCompositionVersion(n=>n+1);if(!v&&live.current.prefs.recovery)void flushRecovery().catch(report);}} onReady={f=>searchEditor.current=f}/></div>}</div>:<div className="studio-empty"><LiteraryArt kind="books"/><h2>{translateUI("navigation:leaveBlankPageForStory")}</h2><p>{translateUI("navigation:openOrCreateChapterHint")}</p><button className="primary" onClick={newChapter}>{translateUI("navigation:newChapterWithPlus")}</button></div>):<div className="studio-page">{['statistics','replace','clues'].includes(page)&&<DailyToolsNavigation page={page} chapterLabel={file&&isManuscriptPath(file.path)?(current?.title||file.path.split('/').at(-1)):undefined} onNavigate={navigate}/>} {page==='clues'?<ClueBoard key={project} project={project} onEntity={setEntityTarget} onOpen={openKnowledgeEntity}/>:page==='knowledge'?<KnowledgeHub key={project} project={project} theme={displayMode} path={file?.path} onEntity={setEntityTarget} onOpen={openKnowledgeEntity}/>:page==='card'?<WritingReference project={project} currentText={parts.body} chapterId={current?.card_id} path={file?.path} width={Math.max(420,prefs.editor_width)} tabRequest={{tab:'chapter',request:1}} onClose={()=>navigate('write')}/>:page==='inspiration'?<AuthorEntries key={project+':inspiration'} project={project} path={file?.path} onOpen={path=>guarded(()=>{setPage('write');void openFile(project,path);})}/>:page==='todos'?<AuthorEntries key={project+':todos'} project={project} path={file?.path} kind="todo" selection={{text:selection,from:range.from+parts.prefix.length}} onOpen={(path,anchor)=>guarded(()=>{jumpHit.current=anchor||null;setPage('write');void openFile(project,path);})}/>:page==='overview'?<ChapterOverview project={project} onOpen={path=>guarded(()=>{setPage('write');void openFile(project,path);})} onPlan={id=>guarded(()=>{const c=board?.chapters.find(c=>c.card_id===id);if(c?.path)void openFile(project,c.path);setPage('card');})} onPage={navigate}/>:page==='revision'?<RevisionDesk key={project+':'+(file?.path||'')} project={project} path={file?.path} theme={displayMode} onEntity={setEntityTarget} onOpen={path=>guarded(()=>{setPage('write');void refreshBoard(project);void openFile(project,path);})}/>:page==='plans'?<PlanningCenter key={project} project={project} path={file?.path} onNavigate={navigate} onEntity={openKnowledgeEntity} onOpen={path=>guarded(()=>{setToolReturn({project,page:'plans',path});setPage('write');void openFile(project,path);})}/>:page==='replace'?<ReplacePreview project={project} currentPath={file?.path} initialIntent={replacementIntent} onIntentConsumed={id=>setReplacementIntent(current=>current?.id===id?undefined:current)} onChanged={paths=>void refreshAfterReplacement(paths).catch(report)} onOpen={(path,location)=>guarded(()=>{setToolReturn({project,page:'replace',path});jumpHit.current=location?{...location,path,exact:location.exact||location.text||'',prefix:location.prefix||'',suffix:location.suffix||'',evidence:true,origin:'replacement'}:null;setPage('write');void refreshBoard(project);void openFile(project,path);})}/>:page==='snapshots'?<><ManualSnapshots project={project}/><button onClick={()=>navigate('data')}>{translateUI("navigation:compareRestoreOpenDataCenter")}</button></>:['concept','structure','collection','mode'].includes(page)?<WritingWorkspace onCover={()=>guarded(()=>setCoverProject(books.find(b=>b.id===project)||null))} onChapter={id=>guarded(()=>{const c=board?.chapters.find(c=>c.card_id===id);if(c?.path){setPage('write');void openFile(project,c.path);}else if(c){openNewChapter(c);}})} key={project} project={project} books={books} initialAction={writingAction} onBook={id=>guarded(()=>void openBook(id))} onPage={navigate} onChanged={()=>{void refreshBoard(project);void refreshBooks();}}/>:page==='book'?<BookCenter key={project} project={project} onOpen={(path,location)=>guarded(()=>{setPage('write');if(location)jumpHit.current={path,...location};void openFile(project,path)})}/>:page==='emotionCurve'||page==='readerPersonas'?<CreativeInsights key={project+page} project={project} initialTab={page==='readerPersonas'?'readers':'curve'} onOpen={(path,location)=>guarded(()=>{setPage('write');if(location)jumpHit.current={path,...location};void openFile(project,path)})}/>:page==='chapterVersions'?file&&isManuscriptPath(file.path)?<ChapterVersionsPanel key={project+file.path} project={project} path={file.path} theme={displayMode} onChanged={paths=>void refreshAfterReplacement(paths).catch(report)} onOpen={path=>guarded(()=>{setPage('write');void openFile(project,path)})}/>:<section className="studio-empty"><p>{translateUI('creativeTools:versionsSelectChapter')}</p><button onClick={()=>navigate('write')}>{translateUI('navigation:manuscript')}</button></section>:page==='worldmap'?<WorldMap key={project} project={project} initialMap={worldMapId} onEntity={(type,id)=>openKnowledgeEntity({type,id})} onOpen={openKnowledgeEntity}/>:page==='audioExport'?<AudioExport key={project} project={project}/>:page==='annual'?<WritingAnnualReport key={project} project={project}/>:page==='ritual'?<WritingRitualSettings key={project} project={project}/>:page==='statistics'?<WritingStatistics key={project} project={project} animate={prefs.animations} onNavigate={navigate}/>:page==='recent'?<RecentReadingPage key={project} project={project} onOpen={openRecent}/>:page==='notes'?<ReadingShelf key={project} project={project} chapters={board?.chapters||[]} onOpen={entry=>guarded(()=>{setReading(!!entry.reading);setPage('write');if(entry.exact)jumpHit.current=entry;void openFile(project,entry.path);})}/>:page==='graph'?<StoryGraph key={project} project={project} theme={displayMode} initialNode={graphNode} onCharacter={id=>guarded(()=>{setTimelineCharacter(id);setPage('characters');})} onEntity={id=>guarded(()=>{if(id.startsWith('entity_')){setWorldEntity(id);setPage('world');}else setEntityTarget({type:'faction',id});})} onTimeline={id=>guarded(()=>{setTimelineCharacter(id);setTimelineChapter(null);setPage('timeline');})}/>:page==='board'?<PlotBoard key={project} project={project} onDirty={setDomainDirty} onScene={(chapter,scene,path,intent)=>guarded(()=>{const c=board?.chapters.find(c=>c.card_id===chapter);const target=path||c?.path;if(!target){setNotice(translateUI('professional:needManuscript'));return;}setPlannedScene({project,path:target,scene_id:scene,intent,nonce:Date.now()});setPage('write');void openFile(project,target);})} onOpen={id=>guarded(()=>{const c=board?.chapters.find(c=>c.card_id===id);if(c?.path){setPage('write');void openFile(project,c.path);}else if(c){openNewChapter(c);}})} onTimeline={n=>guarded(()=>{setTimelineChapter(n);setTimelineCharacter(null);setPage('timeline');})}/>:page==='search'?<ManuscriptSearch key={project+searchName} project={project} initialQuery={searchName} onOpen={hit=>guarded(()=>{setReading(false);setPage('write');jumpHit.current=hit;void openFile(project,hit.path);})}/>:page==='characters'?<Characters compact={compact} onCharacterViewed={id=>{rememberCharacter(id);setTimelineCharacter(id);}} createRequest={characterCreate} onCreateHandled={()=>setCharacterCreate(0)} initialCharacter={timelineCharacter} onChapter={n=>guarded(()=>{const c=board?.chapters.find(c=>c.number===n);if(c?.path){setPage('write');void openFile(project,c.path);}else setNotice(translateUI("navigation:chapterHasNoOpenableText"));})} onTimeline={id=>guarded(()=>{setTimelineCharacter(id);setTimelineChapter(null);setPage('timeline');})} onEntity={id=>guarded(()=>{setWorldEntity(id);setPage('world');})} onGraph={id=>guarded(()=>{setGraphNode(id);setPage('graph');})} onKnowledge={setEntityTarget} onRelated={name=>guarded(()=>{setSearchName(name);setPage('search');})} onGenerate={generateImage} projectId={project} onRun={data=>void runExisting(data)} onOpen={()=>guarded(()=>setAdvanced(true))} onDirty={setDomainDirty}/>:page==='outline'?<><div className="page-title"><p className="overline">STORY STRUCTURE</p><h1>{translateUI("navigation:storyOutline")}</h1></div><details className="outline-master"><summary>{translateUI("navigation:masterOutline")}</summary><pre>{master||'尚未建立总纲'}</pre></details><Planning projectId={project} view="volumes" revision={0} onChapterOpen={id=>guarded(()=>{const c=board?.chapters.find(c=>c.card_id===id);if(c?.path){setPage('write');void openFile(project,c.path);}else if(c){openNewChapter(c);}})} onRun={data=>void runExisting(data)} onOpen={path=>{const c=board?.chapters.find(c=>c.card_id&&path.includes(c.card_id));if(c?.path){setPage('write');void openFile(project,c.path);}else guarded(()=>setAdvanced(true));}} onDirty={setDomainDirty}/></>:page==='roleplay'?<RoleplayWorkbench key={project} project={project} seed={roleSeed} onOpen={path=>{if(live.current.project!==project)return;guarded(()=>{setPage('write');void refreshBoard(project);void openFile(project,path);});}} onSource={(type,id)=>{if(live.current.project===project)openKnowledgeEntity({type,id});}} onExperiment={text=>{if(live.current.project!==project)return;guarded(()=>{setLabSeed({text,nonce:crypto.randomUUID()});setPage('worldlogic');});}}/>:page==='literary'?<><nav className="creative-tool-actions"><button onClick={()=>navigate('emotionCurve')}>{translateUI('navigation:emotionCurve')}</button><button onClick={()=>navigate('readerPersonas')}>{translateUI('navigation:readerPersonas')}</button></nav><LiteraryReview key={project} project={project} initialReport={assistantReview} initialPath={file?.path} theme={displayMode} onExperiment={text=>guarded(()=>{setLabSeed({text,nonce:crypto.randomUUID()});setPage('worldlogic');})} onOpen={(path,location)=>{if(live.current.project!==project)return;guarded(()=>{setReading(false);if(location?.report_id){setAssistantReview(location.report_id);setToolReturn({project,path,page:'literary'});}if(location?.origin==='accepted_revision'){jumpHit.current=null;setResumeRevision({...location,project,path});}else jumpHit.current=location?{path,...location}:null;setPage('write');void openFile(project,path);});}}/></>:page==='worldlogic'?<WorldLogicLab project={project} seed={labSeed} onDirty={setDomainDirty} onSource={(type,id)=>openKnowledgeEntity({type,id})}/>:page==='world'?<WorldBible onMap={id=>guarded(()=>{setWorldMapId(id);setPage('worldmap')})} onLogic={id=>guarded(()=>{setLabSeed({key:id&&!id.startsWith('exp_')?'entity:'+id:undefined,experiment:id?.startsWith('exp_')?id:undefined,nonce:crypto.randomUUID()});setPage('worldlogic');})} onEntityViewed={setWorldEntity} onKnowledge={setEntityTarget} compact={compact} key={project} project={project} initialEntity={worldEntity} onTarget={(type,id)=>guarded(()=>{if(type==='character'){setTimelineCharacter(id);setPage('characters');}else if(type==='chapter'){const c=board?.chapters.find(c=>c.card_id===id);if(c?.path){setPage('write');void openFile(project,c.path);}}else setWorldEntity(id);})} onAi={entity=>void runExisting({type:'custom_prompt',options:{read_only:true,resume:false},prompt:'作者设定完善建议，仅报告缺项、矛盾与可选方案。禁止写文件、改变 Canon/State 或创建子 Agent。未确认的建议不得当作事实。仅针对这项作者选定设定：'+JSON.stringify({name:entity.name,category:entity.category,summary:entity.summary,details:entity.details,fields:entity.fields})})} onDirty={setDomainDirty} onGenerate={generateImage}/>:page==='gallery'?<Gallery key={project} initialAsset={deskAsset} onAssetViewed={setDeskAsset} project={project} onGenerate={()=>{setImageEntity(null);setPage('images');}}/>:page==='images'?<Images key={project} project={project} initialEntity={imageEntity}/>:page==='data'?<DataCenter project={project} onBeforeRestore={beforeRestore} onAfterRestore={()=>{preferenceRestore.current=false;setPrefSaveStatus(s=>s.startsWith("正在恢复备份")?"设置已保存":s);}} onRestored={restoredBook} onOpen={path=>guarded(()=>{setPage('write');void refreshBoard(project);void openFile(project,path);})}/>:page==='timeline'?<Timeline onEventViewed={setTimelineEvent} key={project} project={project} initialEvent={timelineEvent} onKnowledge={setEntityTarget} initialCharacter={timelineCharacter} initialChapter={timelineChapter} onCharacter={id=>guarded(()=>{setTimelineCharacter(id);setPage('characters');})} onChapter={path=>guarded(()=>{setPage('write');void openFile(project,path);})} onEntity={id=>guarded(()=>{setWorldEntity(id);setPage('world');})} onAdvanced={()=>guarded(()=>setAdvanced(true))}/>:page==='references'?<ReferenceLibrary onDocumentViewed={id=>{setInitialProfile(null);setInitialReference(id);}} onProfileViewed={id=>{setInitialReference(null);setInitialProfile(id);}} key={project+'reference'} project={project} kind="reference" onTarget={openReferenceTarget} initialDocument={initialReference}/>:page==='styles'?<ReferenceLibrary onDocumentViewed={id=>{setInitialProfile(null);setInitialReference(id);}} onProfileViewed={id=>{setInitialReference(null);setInitialProfile(id);}} key={project+'style'} project={project} kind="style" onTarget={openReferenceTarget} initialProfile={initialProfile} initialDocument={initialReference}/>:page==='research'?<Research projectId={project} revision={0} onRun={data=>void runExisting(data)} onDirty={setDomainDirty}/>:page==='history'?<History projectId={project}/>:null}</div>}</Suspense></div></Panel>{rightDockOpen&&!focus&&<><Separator className="desk-separator"/><Panel id="reference" minSize="25%" maxSize="60%" className="desk-reference-panel"><div className="desk-right-heading"><div role="group" aria-label={translateUI('writing:sideTools')}>
+    {manualReview&&file&&!loading&&(dirty||manualReview.kind==='merge')&&<div className={'studio-notice recovery-review'+(manualReview.kind==='merge'?' merge-review':'')} role="status">
+     <span>{translateUI(manualReview.kind==='recovery'?'navigation:recoveryReview':dirty?'navigation:mergeReview':'navigation:mergeMatchesDisk')}</span>
+     {manualReview.kind==='merge'&&text===manualReview.result&&<button className="merge-revert" disabled={saving} onClick={revertChoices}>{translateUI('navigation:undoChoices')}</button>}
+     {dirty&&<button disabled={saving} onClick={()=>void viewDiskVersion()}>{translateUI('navigation:compareSavedText')}</button>}
+     {!dirty&&manualReview.kind==='merge'&&<button disabled={saving} onClick={()=>setManualReview(null)}>{translateUI('common:close')}</button>}
+    </div>}
+    {recovery&&file&&!loading&&<RecoveryNotice review={recovery} file={file} busy={saving||recoveryBusy}
+     onPreview={()=>setRecoveryPreview(true)} onChoose={chooseRecovery}/>}
+    <Group key={project} className="desk-group" data-reference-position={referencePosition} orientation={referencePosition==='bottom'?'vertical':'horizontal'} groupRef={deskGroup} defaultLayout={deskLayout} onLayoutChanged={(_layout,meta)=>{if(rightDockOpen&&meta.isUserInteraction)setDeskLayout(meta.requestedLayout||_layout);}}><Panel id="manuscript" minSize="30%"><div className="desk-primary"><Suspense fallback={loadingView}>{page==='write'?(!board&&deskLoading.current?loadingView:loading?chapterLoadingView:file?<div className={'writing-surface '+(prefs.indentation?'indent-paragraphs':'')}><div className="manuscript-heading"><span className="overline">{current?.kind==='story'?'STORY':current?'CHAPTER '+String(chapterNumber(current)).padStart(2,'0'):'MANUSCRIPT'}</span><ManuscriptHeading title={current?.title||file.path.split('/').pop()} prefix={parts.prefix} source={!dirty&&searchSource?.revision===file.etag?searchSource:undefined}/><div className="manuscript-meta"><button data-quality-entry onClick={()=>navigate('literary')}>{translateUI("navigation:writingQuality")}</button><button className="manuscript-typography" title={translateUI("navigation:adjustManuscriptTypography")} onClick={()=>{updatePrefs({settings_section:'writing'});setSettingsOpen(true);}}>{translateUI("navigation:fontAndTypography")}</button><span>{file.editable?translateUI("navigation:writingDraft"):translateUI("navigation:completedProtected")}</span>{current&&current.versions.length>1&&<select aria-label={translateUI("navigation:manuscriptVersion")} value={file.path} onChange={e=>guarded(()=>void openFile(project,e.target.value))}>{current.versions.map(v=><option key={v.path} value={v.path}>{v.label}</option>)}</select>}</div></div>{light&&!reading&&<div className="wm-short-tools">{current?.kind==='story'&&file.editable&&<button disabled={dirty} onClick={()=>void finalizeStory()}>{translateUI("navigation:confirmStandaloneFinal")}</button>}<button onClick={()=>navigate('concept')}>{translateUI("navigation:optionalStoryIdeaCardsAndScenes")}</button><button onClick={()=>{setWritingAction('ending');navigate('concept');}}>{translateUI("navigation:discussEnding")}</button><button onClick={()=>{setWritingAction('review');navigate('concept');}}>{translateUI("navigation:fullManuscriptReview")}</button></div>}{!reading&&<WritingAssist onCandidateOpened={request=>setAssistantCandidate(value=>value?.request===request?null:value)} candidateOpen={assistantCandidate} toolsHost={writingHost} onDockChange={panel=>{const scope=project+':'+file.path;if(live.current.project!==project||live.current.file?.path!==file.path)return;if(panel){setWritingTool({scope,panel});setDeskRightTab('tools');setFocus(false);setAiOpen(false);}else setWritingTool(previous=>previous?.scope===scope?null:previous);}} planRequest={plannedScene?.project===project&&plannedScene.path===file.path?plannedScene:null} onPlanHandled={()=>setPlannedScene(null)} onOpenPath={(path,location)=>guarded(()=>{if(location?.report_id){setAssistantReview(location.report_id);setToolReturn({project,path,page:'literary'});}if(location?.origin==='accepted_revision'){jumpHit.current=null;setResumeRevision({...location,project,path});}else jumpHit.current=location?{...location,path}:null;void refreshBoard(project);void openFile(project,path);})} key={project+":"+file.path} onReference={m=>pinReference({key:'lookup:'+m.type+':'+(m.id||m.path),page:m.type==='chapter'?'write':m.type==='character'?'characters':m.type==='event'?'timeline':'world',title:m.name||m.title,path:m.type==='chapter'?m.path:undefined,target:m.id,entityType:m.type})} selectionOpen={selectionToolsOpen} onReview={()=>navigate("literary")} onWorkflow={()=>guarded(()=>setAdvanced(true))} onLocate={(start,end,quote)=>{if(live.current.text.slice(start,end)!==quote){report(translateUI("navigation:textPositionChangedSearchAgain"));return;}jumpHit.current={path:file.path,start,end,exact:quote,prefix:live.current.text.slice(Math.max(0,start-32),start),suffix:live.current.text.slice(end,end+32)};locateEditor.current?.(Math.max(0,start-parts.prefix.length),Math.max(0,end-parts.prefix.length));}} project={project} file={file} text={text} chapterId={current?.card_id} externalRequest={externalRevision} onExternalStarted={result=>{const ack=revisionAck.current;if(!ack||result.request_id!==ack.id)return;ack.resolve(result);revisionAck.current=null;setExternalRevision(current=>current?.id===ack.id?null:current);}} selection={range} prefix={parts.prefix.length} theme={displayMode} onReturn={location=>setResumeRevision({...location,project})} onSave={save} onApplied={(f,location,origin)=>{if(location)setResumeRevision({...location,project,path:f.path});setFile(f);setText(normalized(f));updatePrefs({last_edited_files:{...live.current.prefs.last_edited_files,[project]:f.path}});setNotice(origin==='state'?'':translateUI("navigation:localEditsSavedRevalidateState"));void refreshBoard(project);}}/>}{reading?<ManuscriptReader project={project} file={file} onEntity={setEntityTarget}/>:<div className="manuscript-editor"><WritingEditor {...focusOptions} activityScope={{project,path:file.path}} key={project+':'+file.path} documentKey={project+':'+file.path} value={parts.body} editable={!recovery&&file.editable&&file.line_ending!=='MIXED'} theme={displayMode} onChange={editBody} onSave={()=>void save()} onSelection={updateSelection} initialPosition={browsingPosition(prefs.editor_positions[positionKey()],file.etag,parts.body)} onPosition={rememberPosition} onRestore={restore=>{restoreEditor.current=restore;}} onLocate={attachEditorLocator} onComposition={v=>{composing.current=v;setCompositionVersion(n=>n+1);}} onReady={f=>searchEditor.current=f}/></div>}</div>:<div className="studio-empty"><LiteraryArt kind="books"/><h2>{translateUI("navigation:leaveBlankPageForStory")}</h2><p>{translateUI("navigation:openOrCreateChapterHint")}</p><button className="primary" onClick={newChapter}>{translateUI("navigation:newChapterWithPlus")}</button></div>):<div className="studio-page">{['statistics','replace','clues'].includes(page)&&<DailyToolsNavigation page={page} chapterLabel={file&&isManuscriptPath(file.path)?(current?.title||file.path.split('/').at(-1)):undefined} onNavigate={navigate}/>} {page==='clues'?<ClueBoard key={project} project={project} onEntity={setEntityTarget} onOpen={openKnowledgeEntity}/>:page==='knowledge'?<KnowledgeHub key={project} project={project} theme={displayMode} path={file?.path} onEntity={setEntityTarget} onOpen={openKnowledgeEntity}/>:page==='card'?<WritingReference project={project} currentText={parts.body} chapterId={current?.card_id} path={file?.path} width={Math.max(420,prefs.editor_width)} tabRequest={{tab:'chapter',request:1}} onClose={()=>navigate('write')}/>:page==='inspiration'?<AuthorEntries key={project+':inspiration'} project={project} path={file?.path} onOpen={path=>guarded(()=>{setPage('write');void openFile(project,path);})}/>:page==='todos'?<AuthorEntries key={project+':todos'} project={project} path={file?.path} kind="todo" selection={{text:selection,from:range.from+parts.prefix.length}} onOpen={(path,anchor)=>guarded(()=>{jumpHit.current=anchor||null;setPage('write');void openFile(project,path);})}/>:page==='overview'?<ChapterOverview project={project} onOpen={path=>guarded(()=>{setPage('write');void openFile(project,path);})} onPlan={id=>guarded(()=>{const c=board?.chapters.find(c=>c.card_id===id);if(c?.path)void openFile(project,c.path);setPage('card');})} onPage={navigate}/>:page==='revision'?<RevisionDesk key={project+':'+(file?.path||'')} project={project} path={file?.path} theme={displayMode} onEntity={setEntityTarget} onOpen={path=>guarded(()=>{setPage('write');void refreshBoard(project);void openFile(project,path);})}/>:page==='plans'?<PlanningCenter key={project} project={project} path={file?.path} onNavigate={navigate} onEntity={openKnowledgeEntity} onOpen={path=>guarded(()=>{setToolReturn({project,page:'plans',path});setPage('write');void openFile(project,path);})}/>:page==='replace'?<ReplacePreview project={project} currentPath={file?.path} initialIntent={replacementIntent} onIntentConsumed={id=>setReplacementIntent(current=>current?.id===id?undefined:current)} onChanged={paths=>void refreshAfterReplacement(paths).catch(report)} onOpen={(path,location)=>guarded(()=>{setToolReturn({project,page:'replace',path});jumpHit.current=location?{...location,path,exact:location.exact||location.text||'',prefix:location.prefix||'',suffix:location.suffix||'',evidence:true,origin:'replacement'}:null;setPage('write');void refreshBoard(project);void openFile(project,path);})}/>:page==='snapshots'?<><ManualSnapshots project={project}/><button onClick={()=>navigate('data')}>{translateUI("navigation:compareRestoreOpenDataCenter")}</button></>:['concept','structure','collection','mode'].includes(page)?<WritingWorkspace onCover={()=>guarded(()=>setCoverProject(books.find(b=>b.id===project)||null))} onChapter={id=>guarded(()=>{const c=board?.chapters.find(c=>c.card_id===id);if(c?.path){setPage('write');void openFile(project,c.path);}else if(c){openNewChapter(c);}})} key={project} project={project} books={books} initialAction={writingAction} onBook={id=>guarded(()=>void openBook(id))} onPage={navigate} onChanged={()=>{void refreshBoard(project);void refreshBooks();}}/>:page==='book'?<BookCenter key={project} project={project} onOpen={(path,location)=>guarded(()=>{setPage('write');if(location)jumpHit.current={path,...location};void openFile(project,path)})}/>:page==='emotionCurve'||page==='readerPersonas'?<CreativeInsights key={project+page} project={project} initialTab={page==='readerPersonas'?'readers':'curve'} onOpen={(path,location)=>guarded(()=>{setPage('write');if(location)jumpHit.current={path,...location};void openFile(project,path)})}/>:page==='chapterVersions'?file&&isManuscriptPath(file.path)?<ChapterVersionsPanel key={project+file.path} project={project} path={file.path} theme={displayMode} onChanged={paths=>void refreshAfterReplacement(paths).catch(report)} onOpen={path=>guarded(()=>{setPage('write');void openFile(project,path)})}/>:<section className="studio-empty"><p>{translateUI('creativeTools:versionsSelectChapter')}</p><button onClick={()=>navigate('write')}>{translateUI('navigation:manuscript')}</button></section>:page==='worldmap'?<WorldMap key={project} project={project} initialMap={worldMapId} onEntity={(type,id)=>openKnowledgeEntity({type,id})} onOpen={openKnowledgeEntity}/>:page==='audioExport'?<AudioExport key={project} project={project}/>:page==='annual'?<WritingAnnualReport key={project} project={project}/>:page==='ritual'?<WritingRitualSettings key={project} project={project}/>:page==='statistics'?<WritingStatistics key={project} project={project} animate={visualAnimations} onNavigate={navigate}/>:page==='recent'?<RecentReadingPage key={project} project={project} onOpen={openRecent}/>:page==='notes'?<ReadingShelf key={project} project={project} chapters={board?.chapters||[]} onOpen={entry=>guarded(()=>{setReading(!!entry.reading);setPage('write');if(entry.exact)jumpHit.current=entry;void openFile(project,entry.path);})}/>:page==='graph'?<StoryGraph key={project} project={project} theme={displayMode} initialNode={graphNode} onCharacter={id=>guarded(()=>{setTimelineCharacter(id);setPage('characters');})} onEntity={id=>guarded(()=>{if(id.startsWith('entity_')){setWorldEntity(id);setPage('world');}else setEntityTarget({type:'faction',id});})} onTimeline={id=>guarded(()=>{setTimelineCharacter(id);setTimelineChapter(null);setPage('timeline');})}/>:page==='board'?<PlotBoard key={project} project={project} onDirty={setDomainDirty} onScene={(chapter,scene,path,intent)=>guarded(()=>{const c=board?.chapters.find(c=>c.card_id===chapter);const target=path||c?.path;if(!target){setNotice(translateUI('professional:needManuscript'));return;}setPlannedScene({project,path:target,scene_id:scene,intent,nonce:Date.now()});setPage('write');void openFile(project,target);})} onOpen={id=>guarded(()=>{const c=board?.chapters.find(c=>c.card_id===id);if(c?.path){setPage('write');void openFile(project,c.path);}else if(c){openNewChapter(c);}})} onTimeline={n=>guarded(()=>{setTimelineChapter(n);setTimelineCharacter(null);setPage('timeline');})}/>:page==='search'?board&&<ManuscriptSearch key={project+':'+searchName} project={project} initialQuery={searchName} board={board} resume={searchReturn} onOpen={openSearchHit}/>:page==='characters'?<Characters compact={compact} onCharacterViewed={id=>{rememberCharacter(id);setTimelineCharacter(id);}} createRequest={characterCreate} onCreateHandled={()=>setCharacterCreate(0)} initialCharacter={timelineCharacter} onChapter={n=>guarded(()=>{const c=board?.chapters.find(c=>c.number===n);if(c?.path){setPage('write');void openFile(project,c.path);}else setNotice(translateUI("navigation:chapterHasNoOpenableText"));})} onTimeline={id=>guarded(()=>{setTimelineCharacter(id);setTimelineChapter(null);setPage('timeline');})} onEntity={id=>guarded(()=>{setWorldEntity(id);setPage('world');})} onGraph={id=>guarded(()=>{setGraphNode(id);setPage('graph');})} onKnowledge={setEntityTarget} onRelated={name=>guarded(()=>{setSearchReturn(undefined);setSearchName(name);setPage('search');})} onGenerate={generateImage} projectId={project} onRun={data=>void runExisting(data)} onOpen={()=>guarded(()=>setAdvanced(true))} onDirty={setDomainDirty}/>:page==='outline'?<><div className="page-title"><p className="overline">STORY STRUCTURE</p><h1>{translateUI("navigation:storyOutline")}</h1></div><details className="outline-master"><summary>{translateUI("navigation:masterOutline")}</summary><pre>{master||'尚未建立总纲'}</pre></details><Planning projectId={project} view="volumes" revision={0} onChapterOpen={id=>guarded(()=>{const c=board?.chapters.find(c=>c.card_id===id);if(c?.path){setPage('write');void openFile(project,c.path);}else if(c){openNewChapter(c);}})} onRun={data=>void runExisting(data)} onOpen={path=>{const c=board?.chapters.find(c=>c.card_id&&path.includes(c.card_id));if(c?.path){setPage('write');void openFile(project,c.path);}else guarded(()=>setAdvanced(true));}} onDirty={setDomainDirty}/></>:page==='roleplay'?<RoleplayWorkbench key={project} project={project} seed={roleSeed} onOpen={path=>{if(live.current.project!==project)return;guarded(()=>{setPage('write');void refreshBoard(project);void openFile(project,path);});}} onSource={(type,id)=>{if(live.current.project===project)openKnowledgeEntity({type,id});}} onExperiment={text=>{if(live.current.project!==project)return;guarded(()=>{setLabSeed({text,nonce:crypto.randomUUID()});setPage('worldlogic');});}}/>:page==='literary'?<><nav className="creative-tool-actions"><button onClick={()=>navigate('emotionCurve')}>{translateUI('navigation:emotionCurve')}</button><button onClick={()=>navigate('readerPersonas')}>{translateUI('navigation:readerPersonas')}</button></nav><LiteraryReview key={project} project={project} initialReport={assistantReview} initialPath={file?.path} theme={displayMode} onExperiment={text=>guarded(()=>{setLabSeed({text,nonce:crypto.randomUUID()});setPage('worldlogic');})} onOpen={(path,location)=>{if(live.current.project!==project)return;guarded(()=>{setReading(false);if(location?.report_id){setAssistantReview(location.report_id);setToolReturn({project,path,page:'literary'});}if(location?.origin==='accepted_revision'){jumpHit.current=null;setResumeRevision({...location,project,path});}else jumpHit.current=location?{path,...location}:null;setPage('write');void openFile(project,path);});}}/></>:page==='worldlogic'?<WorldLogicLab project={project} seed={labSeed} onDirty={setDomainDirty} onSource={(type,id)=>openKnowledgeEntity({type,id})}/>:page==='world'?<WorldBible onMap={id=>guarded(()=>{setWorldMapId(id);setPage('worldmap')})} onLogic={id=>guarded(()=>{setLabSeed({key:id&&!id.startsWith('exp_')?'entity:'+id:undefined,experiment:id?.startsWith('exp_')?id:undefined,nonce:crypto.randomUUID()});setPage('worldlogic');})} onEntityViewed={setWorldEntity} onKnowledge={setEntityTarget} compact={compact} key={project} project={project} initialEntity={worldEntity} onTarget={(type,id)=>guarded(()=>{if(type==='character'){setTimelineCharacter(id);setPage('characters');}else if(type==='chapter'){const c=board?.chapters.find(c=>c.card_id===id);if(c?.path){setPage('write');void openFile(project,c.path);}}else setWorldEntity(id);})} onAi={entity=>void runExisting({type:'custom_prompt',options:{read_only:true,resume:false},prompt:'作者设定完善建议，仅报告缺项、矛盾与可选方案。禁止写文件、改变 Canon/State 或创建子 Agent。未确认的建议不得当作事实。仅针对这项作者选定设定：'+JSON.stringify({name:entity.name,category:entity.category,summary:entity.summary,details:entity.details,fields:entity.fields})})} onDirty={setDomainDirty} onGenerate={generateImage}/>:page==='gallery'?<Gallery key={project} initialAsset={deskAsset} onAssetViewed={setDeskAsset} project={project} onGenerate={()=>{setImageEntity(null);setPage('images');}}/>:page==='images'?<Images key={project} project={project} initialEntity={imageEntity}/>:page==='data'?<DataCenter project={project} onBeforeRestore={beforeRestore} onAfterRestore={()=>{preferenceRestore.current=false;setPrefSaveStatus(s=>s.startsWith("正在恢复备份")?"设置已保存":s);}} onRestored={restoredBook} onOpen={path=>guarded(()=>{setPage('write');void refreshBoard(project);void openFile(project,path);})}/>:page==='timeline'?<Timeline onEventViewed={setTimelineEvent} key={project} project={project} initialEvent={timelineEvent} onKnowledge={setEntityTarget} initialCharacter={timelineCharacter} initialChapter={timelineChapter} onCharacter={id=>guarded(()=>{setTimelineCharacter(id);setPage('characters');})} onChapter={path=>guarded(()=>{setPage('write');void openFile(project,path);})} onEntity={id=>guarded(()=>{setWorldEntity(id);setPage('world');})} onAdvanced={()=>guarded(()=>setAdvanced(true))}/>:page==='references'?<ReferenceLibrary onDocumentViewed={id=>{setInitialProfile(null);setInitialReference(id);}} onProfileViewed={id=>{setInitialReference(null);setInitialProfile(id);}} key={project+'reference'} project={project} kind="reference" onTarget={openReferenceTarget} initialDocument={initialReference}/>:page==='styles'?<ReferenceLibrary onDocumentViewed={id=>{setInitialProfile(null);setInitialReference(id);}} onProfileViewed={id=>{setInitialReference(null);setInitialProfile(id);}} key={project+'style'} project={project} kind="style" onTarget={openReferenceTarget} initialProfile={initialProfile} initialDocument={initialReference}/>:page==='research'?<Research projectId={project} revision={0} onRun={data=>void runExisting(data)} onDirty={setDomainDirty}/>:page==='history'?<History projectId={project}/>:null}</div>}</Suspense></div></Panel>{rightDockOpen&&!focus&&<><Separator className="desk-separator"/><Panel id="reference" minSize="25%" maxSize="60%" className="desk-reference-panel"><div className="desk-right-heading"><div role="group" aria-label={translateUI('writing:sideTools')}>
  {writingToolsVisible&&<button aria-pressed={rightDockTab==='tools'} onClick={()=>setDeskRightTab('tools')}>{translateUI('writing:'+writingTool!.panel)}</button>}
  <button aria-pressed={rightDockTab==='references'} onClick={()=>{setReferenceOpen(true);setDeskRightTab('references');}}>{translateUI('navigation:creativeReferences')}</button></div>
  <button aria-label={translateUI('common:close')} onClick={()=>{if(rightDockTab==='tools')closeWritingTools();else{if(unsavedMessage()){report(translateUI('navigation:saveOrClearReferencesBeingEdited'));return;}setReferenceOpen(false);}}}>×</button></div>
@@ -832,7 +1205,16 @@ export default function Studio(){
    {(aiOpen||aiMountedProject===project)&&<aside key={project} className="studio-ai" hidden={!aiOpen||companionOpen||focus}><div role="separator" aria-label={translateUI("navigation:resizeAssistant")} aria-orientation="vertical" tabIndex={0} className="panel-resizer left" onPointerDown={e=>dragPanel('ai',e)}/><div className="assistant-heading"><h3><Sparkles size={16}/> {translateUI("navigation:writingAssistant")}</h3><button aria-label={translateUI("navigation:closeAiPanel")} onClick={()=>setAiOpen(false)}>×</button></div><p className="muted">{translateUI("navigation:authorInitiatedSuggestions")}</p><div className="selection-note">{selection?'已选择 '+selection.length+' 个字符':translateUI("navigation:selectTextForFocusedSuggestions")}</div><Suspense fallback={loadingView}><ReferenceShelf project={project} currentText={selection||parts.body}/></Suspense><button onClick={openSoftware}>{translateUI("navigation:openApplicationHelpAssistant")}</button><button onClick={()=>{updatePrefs({settings_section:'api'});setSettingsOpen(true);}}>{translateUI("navigation:aiApiAndModelSettings")}</button><Suspense fallback={loadingView}><LLMWritingPanel project={project} text={selection||''}/></Suspense><h4>Codex Agent</h4><div className="assistant-actions">{[['dialogue','检查对白'],['character','人物 OOC'],['continuity','连续性'],['suggest','修改建议'],['polish','润色选段'],['explain','解释设定']].map(([value,label])=><button key={value} disabled={!health?.codex||!!task&&!terminal(task.status)} onClick={()=>void runAssistant(value)}>{label}</button>)}</div><label>{translateUI("navigation:additionalRequirements")}<textarea aria-label={translateUI("navigation:additionalAiRequirements")} rows={3} value={instruction} onChange={e=>setInstruction(e.target.value)} placeholder={translateUI("navigation:dialogueOverexplainingPrompt")}/></label>{!health?.codex&&<p className="studio-notice">{health?.reason||'Codex 检查中，手动写作不受影响。'}</p>}{taskError&&<p role="alert" className="studio-alert">{taskError}</p>}{task&&<div className="assistant-result"><TaskReceipt task={task}/><div className="task-status"><span className={'status-pill '+task.status}>{taskName(task)}</span>{!terminal(task.status)&&<button onClick={()=>void api<Task>(base+'/tasks/'+task.id+'/cancel',{},'POST').then(setTask).catch(report)}>{translateUI("assistant:cancelTask")}</button>}</div>{task.error&&<p role="alert" className="studio-alert">{task.error}</p>}<pre>{messages||String(task.result?.summary||'正在准备建议…')}</pre>{terminal(task.status)&&<><button onClick={()=>void navigator.clipboard.writeText(messages).then(()=>setNotice(translateUI("navigation:suggestionCopied"))).catch(report)}>{translateUI("navigation:copySuggestion")}</button><button onClick={()=>{setTask(null);setMessages('');}}>{translateUI("navigation:rejectAndCollapse")}</button></>}<details><summary>{translateUI("navigation:advancedTaskInformation")}</summary><p>{task.id}</p><p>{task.provider||'Codex'}</p><button onClick={()=>navigate('history')}>{translateUI("navigation:viewFullLog")}</button></details></div>}</aside>}
   </div>}
   </div></div>{companionOpen&&!focus&&<aside className="companion-floating-layer" aria-label={translateUI("settings:l2d_title")}><Suspense fallback={loadingView}><LiveCompanion project={project} initialCharacter={companionCharacter} onClose={()=>showCompanion(false)} getContext={assistantContext} onCharacter={setCompanionCharacter} activity={controlActivity.active?controlActivity:assistantActivity} onOpen={openSoftware} onRequest={r=>{setAssistantRequest(r);openSoftware();}}/></Suspense></aside>}
-  <footer className="studio-status"><span className={dirty?'unsaved':''}>{statusText}</span>{current&&<span>{current.kind==='story'?translateUI("navigation:standaloneManuscript"):translateUI('chapters:chapterNumberLabel',{number:format(current.number)})}</span>}{file&&<span>{prefs.count_mode!=='characters'?translateUI('editor:hanMetric')+' '+format(counts.han):''}{prefs.count_mode==='both'?' · ':''}{prefs.count_mode!=='han'?translateUI('editor:characterMetric')+' '+format(counts.characters):''}</span>}<span className="status-spacer"/>{recoveryStatus&&<span>{recoveryStatus}</span>}<span>{running.length?translateUI('assistant:runningTasks',{count:running.length}):translateUI("navigation:savedLocallyWrittenByYou")}</span></footer>
+  <footer className="studio-status"><span role="status" aria-live="polite" className={'document-status '+(autosaveFailed||conflict?'has-error':dirty||recovery?'unsaved':file?'is-saved':'')}>{statusText}</span>{current&&<span>{current.kind==='story'?translateUI("navigation:standaloneManuscript"):translateUI('chapters:chapterNumberLabel',{number:format(chapterNumber(current))})}</span>}{file&&<span>{prefs.count_mode!=='characters'?translateUI('editor:hanMetric')+' '+format(counts.han):''}{prefs.count_mode==='both'?' · ':''}{prefs.count_mode!=='han'?translateUI('editor:characterMetric')+' '+format(counts.characters):''}</span>}
+   {page==='write'&&file&&!reading&&!loading&&<button type="button" className="paragraph-trigger"
+    onClick={openParagraphs} aria-keyshortcuts="Alt+G" title={translateUI('navigation:paragraphNavigation')+' · Alt+G'}>
+    <ListOrdered size={13} aria-hidden="true"/>{translateUI('navigation:paragraphNavigation')}
+   </button>}
+   {canReturnToEdit&&<button type="button" className="writing-point-trigger" onClick={returnToEdit}
+    aria-keyshortcuts="Alt+J" aria-label={translateUI('navigation:writingPoint')} title={translateUI('navigation:writingPoint')+' · Alt+J'}>
+    <CornerDownLeft size={14} aria-hidden="true"/><span>{translateUI('navigation:writingPoint')}</span>
+   </button>}
+   <span className="status-spacer"/>{recoveryStatus&&<span>{recoveryStatus}</span>}<span>{running.length?translateUI('assistant:runningTasks',{count:running.length}):translateUI("navigation:savedLocallyWrittenByYou")}</span></footer>
   {writingKnowledgeOpen&&<Suspense fallback={loadingView}><WritingKnowledge onClose={()=>setWritingKnowledgeOpen(false)}/></Suspense>}
   {publicLibrary&&<Modal title={publicLibrary==='reference'?'我的文献资料库':'我的文风参考库'} onClose={()=>{if(unsavedMessage()){setError('请先保存或取消：'+unsavedMessage());return;}setPublicLibrary(null);}}><Suspense fallback={loadingView}><ReferenceLibrary kind={publicLibrary} initialProfile={initialProfile} initialDocument={initialReference||undefined}/></Suspense></Modal>}{coverProject&&<Modal title={coverProject.title+" · 封面"} onClose={()=>{setCoverProject(null);void refreshBooks();}}><Suspense fallback={loadingView}><CoverEditor scope={coverProject.id} title={coverProject.title}/></Suspense></Modal>}
   {controlMounted&&project&&<Suspense fallback={loadingView}><PythonControl directorHandoff={directorHandoff as any} onReturnDirector={value=>guarded(()=>{if(value.project!==live.current.project)return;setControlOpen(false);setPage('write');void openFile(value.project,value.path).then(async()=>{await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));window.dispatchEvent(new CustomEvent('novel-director-reopen',{detail:value}));}).catch(report);})} initialSession={controlLaunch} open={controlOpen} onClose={()=>setControlOpen(false)} project={project} persona={companionCharacter||'assistant'} onPersona={value=>setCompanionCharacter(value as any)} getContext={assistantContext} onAction={assistantAction} onChanged={()=>{void refreshBooks();if(live.current.project)void refreshBoard(live.current.project).catch(report);}} onActivity={setControlActivity}/></Suspense>}
@@ -858,7 +1240,7 @@ help:<><section className="type-card"><h3>Novel Studio {settings.release?.versio
         onChange={e=>setIdentityChoices({...identityChoices,[conflict.storage_number]:e.target.value})}>
         <option value="">{translateUI('navigation:chapterIdentityOwner')}</option>
         {conflict.chapter_ids.map(id=>{
-          const chapter=board?.chapters.find(c=>chapterKey(c)===id);
+          const chapter=chapterIndex.byKey.get(id);
           const volume=board?.volumes.find(v=>v.id===chapter?.volume_id);
           return <option key={id} value={id}>{chapter?[(volume?.title||volume?.number),chapterNumber(chapter),chapter.title].filter(Boolean).join(' · '):id}</option>;
         })}
@@ -871,8 +1253,9 @@ help:<><section className="type-card"><h3>Novel Studio {settings.release?.versio
     </div>
   </Modal>}
   {newOpen&&<Modal title={translateUI("navigation:createBlankChapter")} onClose={()=>setNewOpen(false)}><p>{translateUI("navigation:unusedChapterNumberHint")}</p><label>{compact?translateUI("navigation:optionalParentPart"):translateUI("navigation:parentVolumeLabel")}<select aria-label={translateUI("navigation:parentVolumeLabel")} value={newVolume} disabled={!!newChapterId} onChange={e=>setNewVolume(e.target.value)}>{compact&&<option value="">{translateUI("navigation:noVolumeOrPart")}</option>}{board?.volumes.map(v=><option key={v.id} value={v.id}>{translateUI("navigation:ordinalPrefix")}{v.number} {translateUI("navigation:volumeSeparator")}{v.title}</option>)}</select></label><label>{translateUI("navigation:bookChapterPosition")}<input aria-label={translateUI("navigation:chapterPositionLabel")} type="number" min={1} max={99999} value={newNumber} disabled={!!newChapterId} onChange={e=>setNewNumber(+e.target.value)}/></label><label>{translateUI("navigation:chapterTitleLabel")}<input aria-label={translateUI("navigation:chapterTitleLabel")} value={newTitle} onChange={e=>setNewTitle(e.target.value)} maxLength={200}/></label><div className="dialog-actions"><button onClick={()=>setNewOpen(false)}>{translateUI("common:cancel")}</button><button className="primary" disabled={saving||!compact&&!newVolume} onClick={()=>void createDraft()}>{translateUI("navigation:createAndWriteChapter")}</button></div></Modal>}
-  {pending&&<Modal title={translateUI("navigation:preserveCurrentEdits")} onClose={dismissPendingLeave}><p>{translateUI("navigation:unsavedContentLeavePrompt")}</p>{!prefs.recovery&&live.current.saveNeedsVerification&&<p className="muted">{translateUI("navigation:manualRecoveryForVerification")}</p>}{pending.error&&<p className="studio-alert" role="alert">{pending.error}</p>}{pending.running&&<p role="status">{translateUI(pending.kind==='recovery'?'navigation:leavePreparingRecovery':'navigation:leavePreparingSave')}</p>}<div className="dialog-actions"><button onClick={dismissPendingLeave}>{translateUI("navigation:continueEditingContent")}</button><button disabled={domainDirty||pending.running||!prefs.recovery&&!live.current.saveNeedsVerification} title={!prefs.recovery&&!live.current.saveNeedsVerification?translateUI('navigation:autoRecoveryDisabledSaveText'):undefined} onClick={()=>void finishPendingLeave(true)}>{translateUI("navigation:keepRecoveryCopyAndLeave")}</button><button className="primary" disabled={domainDirty||pending.running} onClick={()=>void finishPendingLeave(false)}>{translateUI("navigation:saveAndLeaveEditor")}</button></div>{domainDirty&&<p>{translateUI("navigation:saveOrCancelInformationEdits")}</p>}</Modal>}
-  {preview&&<Modal title={translateUI("navigation:latestDiskVersionReadOnly")} onClose={closeDiskPreview}><p className="muted">{preview.title}</p>{preview.status==='loading'?<p role="status">{translateUI("navigation:readingDiskVersion")}</p>:preview.status==='failed'?<><p role="alert">{preview.error}</p><button onClick={()=>void viewDiskVersion()}>{translateUI("common:retry")}</button></>:<>{preview.content?<pre className="version-preview">{preview.content}</pre>:<p role="status">{translateUI("navigation:diskPreviewEmpty")}</p>}<p>{translateUI("navigation:diskVersionMergeHint")}</p><button onClick={()=>void navigator.clipboard.writeText(preview.content).then(()=>setNotice(translateUI("navigation:diskVersionCopied"))).catch(report)}>{translateUI("navigation:copyThisVersion")}</button></>}</Modal>}
+  {pending&&<Modal title={translateUI("navigation:preserveCurrentEdits")} onClose={dismissPendingLeave}><p>{translateUI("navigation:unsavedContentLeavePrompt")}</p>{!prefs.recovery&&live.current.saveNeedsVerification&&<p className="muted">{translateUI("navigation:manualRecoveryForVerification")}</p>}{pending.error&&<p className="studio-alert" role="alert">{pending.error}</p>}{saving&&!pending.running&&<p role="status">{translateUI("navigation:savingPleaseWait")}</p>}{pending.running&&<p role="status">{translateUI(pending.kind==='recovery'?'navigation:leavePreparingRecovery':'navigation:leavePreparingSave')}</p>}<div className="dialog-actions"><button onClick={dismissPendingLeave}>{translateUI("navigation:continueEditingContent")}</button><button disabled={domainDirty||saving||pending.running||!prefs.recovery&&!live.current.saveNeedsVerification} title={!prefs.recovery&&!live.current.saveNeedsVerification?translateUI('navigation:autoRecoveryDisabledSaveText'):undefined} onClick={()=>void finishPendingLeave(true)}>{translateUI("navigation:keepRecoveryCopyAndLeave")}</button><button className="primary" disabled={domainDirty||saving||pending.running} onClick={()=>void finishPendingLeave(false)}>{translateUI("navigation:saveAndLeaveEditor")}</button></div>{domainDirty&&<p>{translateUI("navigation:saveOrCancelInformationEdits")}</p>}</Modal>}
+  {preview&&<Suspense fallback={null}><DiskDialog preview={preview} theme={displayMode} onClose={closeDiskPreview} onRetry={viewDiskVersion}
+   onApply={dirty&&autosaveFailed!=='unconfirmed'&&!loading&&!reading?applyReviewedText:undefined}/></Suspense>}
   {project&&file&&historyOpen&&<Modal title={translateUI("navigation:manuscriptVersionHistory")} onClose={()=>setHistoryOpen(false)}><Suspense fallback={loadingView}><VersionHistory project={project} path={file.path} onRestored={path=>{setHistoryOpen(false);void refreshBoard(project);void openFile(project,path);}}/></Suspense></Modal>}
   {project&&customizeLayout&&<WorkspaceCustomizer saveStatus={translateUI('settings:'+({AUTO:'preferencesAutosave',SAVED:'preferencesSaved',FAILED:'preferencesFailed',RESTORING:'preferencesRestoring',SAVING:'savingPreferences'}[prefSaveStatus]||'preferencesAutosave'))} saveError={prefSaveStatus==='FAILED'?prefSaveError:''} onRetrySave={()=>void flushPrefs().catch(report)} value={workspaceView()} form={form} saved={prefs.workspaces[project]?.saved_layouts||[]} onChange={applyCustomView} onSave={storeLayout} onRename={(id,name)=>editLayout(id,{name})} onUpdate={id=>editLayout(id,{view:workspaceView()})} onDelete={id=>editLayout(id,null)} onClose={()=>setCustomizeLayout(false)}/>}
   {quickWriting&&<Suspense fallback={loadingView}><QuickWriting onClose={()=>setQuickWriting(false)} onCreated={id=>{setQuickWriting(false);void openBook(id);}}/></Suspense>}
@@ -880,12 +1263,12 @@ help:<><section className="type-card"><h3>Novel Studio {settings.release?.versio
   {project&&file&&linkerOpen&&<Suspense fallback={loadingView}><EntityLinker project={project} file={file} selection={range} prefix={parts.prefix.length} dirty={dirty} onClose={()=>setLinkerOpen(false)} onSelect={target=>{setLinkerOpen(false);setEntityTarget(target);}}/></Suspense>}
   {captureOpen&&project&&<Modal title={translateUI("navigation:captureIdea")} onClose={()=>{if(unsavedMessage()){report(translateUI("navigation:saveOrClearInspiration"));return;}setCaptureOpen(false);}}><Suspense fallback={loadingView}><AuthorEntries project={project} path={file?.path}/></Suspense></Modal>}
   {importOpen&&project&&<Suspense fallback={loadingView}><ImportManuscript project={project} onClose={()=>setImportOpen(false)} onImported={path=>{void refreshBoard(project);setPage('write');void openFile(project,path);}}/></Suspense>}
-  {commandOpen&&<Suspense fallback={loadingView}><CommandPalette onSideReference={pinReference} localActions={project?[{id:'python-control',label:'Python Control · Python 操作',run:showControl},{id:'save-current',label:translateUI('interaction:saveCurrent'),run:()=>void save(),disabled:!dirty||!file?.editable},...layoutPresets.map(key=>({id:'layout:'+key,label:translateUI('interaction:layout_'+key),run:()=>applyWorkspace(key)})),{id:'layout:customize',label:translateUI('interaction:customizeWorkspace'),run:()=>setCustomizeLayout(true)},...(prefs.workspaces[project]?.saved_layouts||[]).map(row=>({id:'layout:saved:'+row.id,label:row.name,run:()=>applyCustomView(row.view)})),{id:'layout:personal',label:translateUI('interaction:restorePersonalLayout'),run:()=>applyWorkspace('personal'),disabled:!prefs.workspaces[project]?.personal_layout},{id:'layout:save',label:translateUI('interaction:savePersonalLayout'),run:savePersonalLayout},{id:'history:current',label:translateUI('interaction:currentHistory'),run:()=>guarded(()=>setHistoryOpen(true)),disabled:!file}]:[]} onNewNovel={()=>setQuickWriting(true)} onImport={()=>guarded(()=>setImportOpen(true))} onKnowledge={setEntityTarget} project={project} books={books} chapters={board?.chapters||[]} onClose={()=>setCommandOpen(false)} onNavigate={navigate} onBook={id=>guarded(()=>void openBook(id))} onChapter={path=>guarded(()=>{setPage('write');void openFile(project!,path);})} onCharacter={id=>guarded(()=>{setTimelineCharacter(id);setPage('characters');})} onEntity={id=>guarded(()=>{setWorldEntity(id);setPage('world');})} onNewChapter={()=>guarded(newChapter)} onNewCharacter={()=>guarded(()=>{setTimelineCharacter(null);setCharacterCreate(n=>n+1);setPage('characters');})} onBackup={()=>{if(project)void backupBook(project);}} onReference={(kind,id,isProfile)=>guarded(()=>{setInitialProfile(isProfile?id:null);setInitialReference(isProfile?null:id||null);if(project)setPage(kind==='style'?'styles':'references');else setPublicLibrary(kind);})} onSettings={()=>setSettingsOpen(true)} onContinue={()=>guarded(()=>{if(project){void beginWriting(project,()=>setPage('write'));return;}const id=prefs.last_project||books[0]?.id;if(id)void beginWriting(id,()=>openBook(id));})}/></Suspense>}
+  {commandOpen&&<Suspense fallback={loadingView}><CommandPalette key={project ?? "home"} onSideReference={pinReference} localActions={project?[{id:'python-control',label:'Python Control · Python 操作',run:showControl},{id:'save-current',label:translateUI('interaction:saveCurrent'),run:()=>void save(),disabled:!dirty||!file?.editable},...layoutPresets.map(key=>({id:'layout:'+key,label:translateUI('interaction:layout_'+key),run:()=>applyWorkspace(key)})),{id:'layout:customize',label:translateUI('interaction:customizeWorkspace'),run:()=>setCustomizeLayout(true)},...(prefs.workspaces[project]?.saved_layouts||[]).map(row=>({id:'layout:saved:'+row.id,label:row.name,run:()=>applyCustomView(row.view)})),{id:'layout:personal',label:translateUI('interaction:restorePersonalLayout'),run:()=>applyWorkspace('personal'),disabled:!prefs.workspaces[project]?.personal_layout},{id:'layout:save',label:translateUI('interaction:savePersonalLayout'),run:savePersonalLayout},{id:'history:current',label:translateUI('interaction:currentHistory'),run:()=>guarded(()=>setHistoryOpen(true)),disabled:!file}]:[]} onNewNovel={()=>setQuickWriting(true)} onImport={()=>guarded(()=>setImportOpen(true))} onKnowledge={setEntityTarget} project={project} books={books} chapters={project ? chapterIndex.chapters : []} onClose={()=>setCommandOpen(false)} onNavigate={navigate} onBook={id=>guarded(()=>void openBook(id))} onChapter={path=>guarded(()=>{setPage('write');void openFile(project!,path);})} onCharacter={id=>guarded(()=>{setTimelineCharacter(id);setPage('characters');})} onEntity={id=>guarded(()=>{setWorldEntity(id);setPage('world');})} onNewChapter={()=>guarded(newChapter)} onNewCharacter={()=>guarded(()=>{setTimelineCharacter(null);setCharacterCreate(n=>n+1);setPage('characters');})} onBackup={()=>{if(project)void backupBook(project);}} onReference={(kind,id,isProfile)=>guarded(()=>{setInitialProfile(isProfile?id:null);setInitialReference(isProfile?null:id||null);if(project)setPage(kind==='style'?'styles':'references');else setPublicLibrary(kind);})} onSettings={()=>setSettingsOpen(true)} onContinue={()=>guarded(()=>{if(project){void beginWriting(project,()=>setPage('write'));return;}const id=prefs.last_project||books[0]?.id;if(id)void beginWriting(id,()=>openBook(id));})}/></Suspense>}
   {ritual&&<Modal title={translateUI('creativeTools:ritualDialog')} onClose={()=>{if(ritualCloseRef.current){ritualCloseRef.current();return;}const pending=ritual;setRitual(null);pending.complete();}}><Suspense fallback={loadingView}><WritingRitual key={ritual.project+ritual.phase} project={ritual.project} phase={ritual.phase} onCloseRequestReady={handler=>{ritualCloseRef.current=handler;}} onDone={()=>{const pending=ritual;setRitual(null);pending.complete();}} onSkip={()=>{const pending=ritual;setRitual(null);pending.complete();}} onClose={()=>{const pending=ritual;setRitual(null);pending.complete();}}/></Suspense></Modal>}
   {recentScope&&<Modal title={translateUI("navigation:recentReading")} onClose={()=>setRecentScope(null)}><Suspense fallback={loadingView}><RecentReadingPage key={recentScope.project||'public'} project={recentScope.project} onOpen={openRecent}/></Suspense></Modal>}
   {quickDocument&&<Suspense fallback={loadingView}><ReferenceDocument key={quickDocument.scope+quickDocument.source+quickDocument.id} scope={quickDocument.source} id={quickDocument.id!} project={quickDocument.scope==='public'?undefined:quickDocument.scope} onClose={()=>setQuickDocument(null)}/></Suspense>}
   {exitDialog}
- </div></MotionConfig>;
+ </div>;
 }
 
 

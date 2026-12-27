@@ -1,3 +1,82 @@
 .studio-focus-strip{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-shrink:0;min-width:0;padding-inline:16px;background:var(--paper);z-index:45}.studio-focus-strip>.writing-progress-mini{flex:1;padding-inline:0;border:0;min-width:0}.studio-focus-strip>.focus-tools:not([hidden]){padding-block:4px}.studio-focus-strip .focus-tools-popover>summary{min-height:28px;padding-block:4px;font-size:11px}.studio-focus-strip .focus-tools-panel{z-index:85}.studio.is-focused .studio-focus-strip{background:var(--paper)}@media(max-width:650px){.studio-focus-strip{gap:5px;padding-inline:8px}.studio-focus-strip .writing-progress-mini>button{font-size:10px;gap:4px}}@media(prefers-reduced-motion:reduce){.studio-focus-strip *{scroll-behavior:auto!important}}
 
 .studio-focus-strip{flex-wrap:wrap;column-gap:10px;row-gap:2px}.writing-tool-links{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:5px;min-width:0}.writing-tool-links button{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:4px 8px;font-size:11px;line-height:1.4;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);white-space:normal;cursor:pointer}.writing-tool-links button:hover{background:var(--wash);border-color:var(--accent)}.writing-tool-links button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.writing-tool-return{display:inline-flex;max-width:100%;align-items:stretch;border-radius:8px;background:var(--wash)}.writing-tool-return>button:first-child{color:var(--accent);border-start-end-radius:0;border-end-end-radius:0}.writing-tool-return>.writing-tool-dismiss{padding-inline:5px;border-inline-start:0;border-start-start-radius:0;border-end-start-radius:0}.studio.is-focused .studio-focus-strip>.writing-progress-mini{flex:1 1 230px}.studio-focus-strip>.focus-tools{max-width:100%}@media(max-width:760px){.studio-focus-strip>.writing-progress-mini{flex:1 1 220px}.writing-tool-links{justify-content:flex-start}.studio-focus-strip .focus-quick-controls{flex-wrap:wrap}}
+
+.studio .studio-status .writing-point-trigger,
+.studio .studio-status .paragraph-trigger {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  font-size: inherit;
+  color: var(--accent);
+  border-color: transparent;
+  background: transparent;
+  padding: 1px 5px;
+  line-height: 1.5;
+}
+.studio .studio-status .writing-point-trigger:hover,
+.studio .studio-status .paragraph-trigger:hover { background: var(--wash); }
+.studio .studio-status .writing-point-trigger { min-height: 24px; max-width: 20em; }
+.studio .writing-point-trigger span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  .studio .writing-point-trigger span { display: none; }
+}
+.studio .workspace-actions-menu .paragraph-menu-trigger {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.studio .paragraph-menu-trigger kbd {
+  font: inherit;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.studio .manuscript-heading h1 mark {
+  color: inherit;
+  background: color-mix(in srgb, #e8b34f 42%, var(--paper));
+  border-radius: 2px;
+}
+.studio .manuscript-stepper {
+  display: inline-flex;
+  align-items: stretch;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.studio .writing-tool-return .manuscript-stepper button {
+  padding-inline: 6px;
+  border-radius: 0;
+  border-inline-start: 0;
+  background: var(--surface);
+}
+.studio .manuscript-stepper button:hover:not(:disabled) { background: var(--wash); }
+.studio .manuscript-stepper:dir(rtl) button svg { transform: scaleX(-1); }
+.studio .manuscript-stepper .step-position {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 6ch;
+  padding-inline: 5px;
+  border-block: 1px solid var(--line);
+  font-size: var(--ui-meta, 12px);
+  white-space: nowrap;
+}
+.studio .manuscript-stepper .step-position svg { animation: manuscript-progress .9s linear infinite; }
+@keyframes manuscript-progress { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .studio .manuscript-stepper .step-position svg { animation: none; }
+}
+
+/* Keep the passage visible when the result controls share a short window
+   with the progress counter and focus tools. Every icon keeps its name. */
+.studio .writing-tool-links > button > .planning-shortcut-icon { display: none; }
+@media (max-width: 1110px) {
+  .studio .writing-tool-links:has(.manuscript-stepper) > button > span { display: none; }
+  .studio .writing-tool-links:has(.manuscript-stepper) > button > svg { display: block; }
+  .studio .writing-tool-links:has(.manuscript-stepper) > button { padding-inline: 7px; }
+}
+@media (max-width: 940px) {
+  .studio .writing-tool-return:has(.manuscript-stepper) > button:first-child > span { display: none; }
+}

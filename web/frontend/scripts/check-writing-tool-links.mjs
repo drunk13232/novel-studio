@@ -20,15 +20,26 @@ const path='chapters/chapter-1/draft.txt';const origin={project:'p',page:'replac
 equal(matchingToolReturn(null,'p',path),null);equal(matchingToolReturn(origin,'other',path),null);equal(matchingToolReturn(origin,'p','chapters/chapter-2/draft.txt'),null);equal(matchingToolReturn(origin,'p',path),origin);
 async function render(props={}){await act(async()=>{root.render(React.createElement(WritingToolLinks,{project:'p',path,focus:false,source:null,onNavigate:page=>navigations.push(page),onDismiss:()=>dismissed++,...props}));});}
 async function click(text){const button=[...document.querySelectorAll('button')].find(e=>e.textContent===text||e.getAttribute('aria-label')===text);assert(button,text);await act(async()=>button.dispatchEvent(new MouseEvent('click',{bubbles:true})));}
-await render();equal(document.querySelectorAll('nav').length,1);equal(document.querySelectorAll('button').length,2);await click('查找替换');equal(navigations.pop(),'replace');await click('伏笔看板');equal(navigations.pop(),'clues');
-await render({source:origin});equal(document.querySelectorAll('button').length,3);await click('返回替换结果');equal(navigations.pop(),'replace');await click('收起返回提示');equal(dismissed,1);
+const labels=()=>[...document.querySelectorAll('button')].map(button=>button.getAttribute('aria-label')||button.textContent);
+await render();equal(document.querySelectorAll('nav').length,1);
+equal(labels(),['计划中心','查找替换','伏笔看板']);
+await click('计划中心');equal(navigations.pop(),'plans');
+await click('查找替换');equal(navigations.pop(),'replace');await click('伏笔看板');equal(navigations.pop(),'clues');
+await render({source:origin});equal(labels(),['返回替换结果','收起返回提示','计划中心','伏笔看板']);
+await click('返回替换结果');equal(navigations.pop(),'replace');await click('收起返回提示');equal(dismissed,1);
 await render({source:origin,project:'q'});equal(document.body.textContent.includes('返回替换结果'),false);
 await render({source:origin,path:'chapters/chapter-2/draft.txt'});equal(document.body.textContent.includes('返回替换结果'),false);
 await render({focus:true});equal(document.querySelectorAll('nav').length,0);
 await render({focus:true,source:origin});equal(document.querySelectorAll('button').length,2);await click('返回替换结果');equal(navigations.pop(),'replace');
-for(const page of ['clues','knowledge']){await render({source:{...origin,page}});await click(strings['returnToTool_'+page]);equal(navigations.pop(),page);}
+for(const page of ['clues','knowledge','plans','literary','search']){
+ await render({source:{...origin,page}});
+ await click(strings['returnToTool_'+page]);equal(navigations.pop(),page);
+ if(page==='plans')equal(labels(),['返回计划中心','收起返回提示','查找替换','伏笔看板']);
+ if(page==='search')equal(document.querySelector('.writing-tool-return button').getAttribute('aria-keyshortcuts'),'Alt+ArrowLeft');
+}
 let finds=0;
-await render({selection:'春风',onFindSelection:()=>finds++});equal(document.querySelectorAll('button').length,3);await click(strings.selectionSearch);equal(finds,1);
+await render({selection:'春风',onFindSelection:()=>finds++});
+equal(labels(),[strings.selectionSearch,'计划中心','查找替换','伏笔看板']);await click(strings.selectionSearch);equal(finds,1);
 const selectedButton=[...document.querySelectorAll('button')].find(node=>node.textContent===strings.selectionSearch),down=new MouseEvent('mousedown',{bubbles:true,cancelable:true});await act(async()=>selectedButton.dispatchEvent(down));equal(down.defaultPrevented,true,'Selection control preserves the editor focus on mouse-down');
 await render({selection:'x'.repeat(301),onFindSelection:()=>finds++});equal([...document.querySelectorAll('button')].find(node=>node.textContent===strings.selectionSearch).disabled,true);await act(async()=>[...document.querySelectorAll('button')].find(node=>node.textContent===strings.selectionSearch).click());equal(finds,1,'An overlong selection never gets silently truncated');
 await render({focus:true,selection:'春风',onFindSelection:()=>finds++});equal(document.querySelectorAll('button').length,1);await click(strings.selectionSearch);equal(finds,2);

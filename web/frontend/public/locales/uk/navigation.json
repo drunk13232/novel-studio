@@ -265,5 +265,8 @@
   "commandTodos": "Завдання розділу",
   "commandOverview": "Огляд розділів",
   "commandReplace": "Попередній перегляд заміни в усій книзі",
-  "commandSnapshots": "Знімки твору"
+  "commandSnapshots": "Знімки твору",
+  "writingPoint": "До останньої правки",
+  "writingPointChanged": "Текст змінено. Позиція останньої правки більше не відповідає цій версії.",
+  "returnToTool_search": "До результатів пошуку"
 }

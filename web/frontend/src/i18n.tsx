@@ -6,6 +6,16 @@ import {activateUiLanguage} from './ui-language-switch';
 import {languages,isUiLocale,type UiLocale} from './i18n-locales';
 import './i18n.css';
 export {languages,isUiLocale};
+declare const __MISSING_UI_FEATURES__:string[];
+const unavailable = new Set(__MISSING_UI_FEATURES__);
+
+function localePath([language]:string[],[ns]:string[]) {
+ // Only skip known missing optional resources. Core failures and genuine
+ // network errors must remain visible to activateUiLanguage.
+ if (unavailable.has(language+'/'+ns)) return '';
+ return import.meta.env.BASE_URL+'locales/{{lng}}/{{ns}}.json';
+}
+
 export function detectLocale(values:readonly string[] = navigator.languages):UiLocale {
  for(const raw of values){
   if(isUiLocale(raw))return raw;
@@ -18,10 +28,17 @@ export function detectLocale(values:readonly string[] = navigator.languages):UiL
  return 'zh-CN';
 }
 function applyDirection(code:string){const locale=languages.find(l=>l.code===code);document.documentElement.lang=code;document.title='Novel Studio';document.documentElement.dir=locale?.dir||'ltr';}
+// Language and workspace restoration must use one successful snapshot.
+let initialSettings:Record<string,any>|null=null;
+export function takeInitialSettings(){
+ const value=initialSettings;
+ initialSettings=null;
+ return value;
+}
 export async function initializeI18n(){
  let initial:UiLocale=detectLocale(),resourceVersion='';
- try{const r=await fetch('/api/studio/preferences');if(r.ok){const v=await r.json();resourceVersion=String(v.release?.version||'');if(isUiLocale(v.preferences?.ui_language))initial=v.preferences.ui_language;}}catch{}
- await i18n.use(HttpBackend).use(initReactI18next).init({lng:initial,supportedLngs:languages.map(l=>l.code),load:'currentOnly',fallbackLng:(code)=>code==='en'?['zh-CN']:code==='zh-CN'?['en']:['en','zh-CN'],ns:['common','navigation','errors'],defaultNS:'common',returnEmptyString:false,interpolation:{escapeValue:false},react:{useSuspense:false},backend:{loadPath:import.meta.env.BASE_URL+'locales/{{lng}}/{{ns}}.json',queryStringParams:resourceVersion?{v:resourceVersion}:{},requestOptions:{cache:'no-cache'}},saveMissing:false});
+ try{const r=await fetch('/api/studio/preferences',{signal:AbortSignal.timeout(10000)});if(r.ok){const v=await r.json();initialSettings=v;resourceVersion=String(v.release?.version||'');if(isUiLocale(v.preferences?.ui_language))initial=v.preferences.ui_language;}}catch{}
+ await i18n.use(HttpBackend).use(initReactI18next).init({lng:initial,supportedLngs:languages.map(l=>l.code),load:'currentOnly',fallbackLng:(code)=>code==='en'?['zh-CN']:code==='zh-CN'?['en']:['en','zh-CN'],ns:['common','navigation','errors'],defaultNS:'common',returnEmptyString:false,interpolation:{escapeValue:false},react:{useSuspense:false},backend:{loadPath:localePath,queryStringParams:resourceVersion?{v:resourceVersion}:{},requestOptions:{cache:'no-cache'}},saveMissing:false});
  applyDirection(i18n.language);i18n.on('languageChanged',applyDirection);
 }
 export function useUiTranslation(ns:string|string[]){return useTranslation(ns,{useSuspense:false});}

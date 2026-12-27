@@ -266,5 +266,8 @@
   "commandNewChapter": "Criar capítulo em branco",
   "groupRecent": "Utilizados recentemente",
   "groupLocations": "Local",
-  "groupChapters": "Capítulo associado"
+  "groupChapters": "Capítulo associado",
+  "writingPoint": "Voltar à última edição",
+  "writingPointChanged": "O texto mudou. A posição de escrita anterior já não corresponde a esta versão.",
+  "returnToTool_search": "Voltar aos resultados"
 }

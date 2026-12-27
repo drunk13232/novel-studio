@@ -13,13 +13,24 @@ export function useDialogFocusReturn(){
  };
 }
 
-export function StudioDialog({title,children,onClose,className=''}:{title:string;children:ReactNode;onClose:()=>void;className?:string}){
+export function StudioDialog({title,children,onClose,className='',onCloseAutoFocus}:{
+ title:string;
+ children:ReactNode;
+ onClose:()=>void;
+ className?:string;
+ onCloseAutoFocus?:(event:Event)=>void;
+}){
  useUiTranslation('common');
  const focusReturn=useDialogFocusReturn();
  return <Dialog.Root open onOpenChange={open=>{if(!open)onClose();}}>
   <Dialog.Portal container={document.querySelector<HTMLElement>('.studio')||undefined}>
    <Dialog.Overlay className="studio-overlay"/>
-   <Dialog.Content className={'studio-dialog night-dialog '+className} aria-describedby={undefined} {...focusReturn}>
+   <Dialog.Content className={'studio-dialog night-dialog '+className} aria-describedby={undefined}
+    onOpenAutoFocus={focusReturn.onOpenAutoFocus}
+    onCloseAutoFocus={event=>{
+     onCloseAutoFocus?.(event);
+     if(!event.defaultPrevented)focusReturn.onCloseAutoFocus(event);
+    }}>
     <div className="dialog-heading"><Dialog.Title>{title}</Dialog.Title><button type="button" aria-label={translateUI('common:closeDialog')} onClick={onClose}><span aria-hidden="true">×</span></button></div>
     {children}
    </Dialog.Content>

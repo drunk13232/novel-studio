@@ -254,5 +254,8 @@
   "groupRecent": "Terakhir digunakan",
   "groupLocations": "Lokasi",
   "groupChapters": "Bab terkait",
-  "commandWorld": "Elemen dunia"
+  "commandWorld": "Elemen dunia",
+  "writingPoint": "Kembali ke suntingan terakhir",
+  "writingPointChanged": "Teks telah berubah. Posisi penulisan sebelumnya tidak lagi sesuai dengan versi ini.",
+  "returnToTool_search": "Kembali ke hasil pencarian"
 }

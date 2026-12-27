@@ -1,5 +1,59 @@
 # Changelog / 更新记录
 
+## 2.29.0 — Full-text search and match navigation (2026-12-27)
+
+- Count all literal, non-overlapping hits in the current manuscript scope. Page through 64 matches per request, eight at a time. Existing review and automation callers retain their bounded response.
+- Step between verified matches, highlight chapter headings and return to an occurrence after other chapters change. Cancel obsolete navigation if the writer starts editing.
+- Reuse one directory traversal per chapter catalog or search refresh. Keep formal-source verification, safe file reads and post-read consistency checks. Reuse unchanged project manifests after comparing their bytes.
+- Improve the compact toolbar and skip known missing optional language requests. Core translation failures remain visible.
+- Order delayed preference writes against local edits and recovery saves while retaining external lease and revision checks.
+- Wait briefly for Windows to release the temporary Edge profile before publishing a print preview. Keep permission errors and cancellations visible.
+
+## 2.28.0 — Long-form writing and full-text search (2026-12-27)
+
+- Keep the full-book index off the chapter save path. Reconcile approved sources at query time, repair duplicate index rows and bound repeated matches.
+- Order local index reads against HTTP writes. Keep OS-level conflict checks, revision checks and recovery decisions in place.
+- Capture the last edit separately from browsing. Alt+J and Continue writing check the project, manuscript revision and UTF-16 cursor before moving.
+- Filter, cancel and page through highlighted matches. Return with Alt+Left and refresh the selected result after opening its chapter.
+- Keep automatic recovery cleanup tied to the editor's own confirmed writes. Show routine saves in the status bar.
+
+## 2.27.0 — Paragraph navigation and manuscript review (2026-12-26)
+
+- Jump to a paragraph number or phrase with Alt+G. Build a bounded results list on demand and retain the editor's undo history.
+- Index chapter metadata and quick actions separately from the bookshelf. Count Unicode characters consistently in the editor and saved chapter totals.
+- Filter redundant recovery copies before sorting. Review both distinct sources and confirm any decision that would replace the other draft.
+- Ignore obsolete revision responses. Compare saved and editor text locally, choose each changed block, and verify the disk snapshot again before applying it to the editor.
+- Keep recovered and reviewed changes behind manual save. Preserve existing file formats, chapter identities and workspace storage.
+
+## 2.26.1 — Writing recovery (2026-12-17)
+
+- Wait for input-method composition to finish before recording recovery text or switching chapters.
+- Remove only the current session's discarded edits when undo reaches the saved manuscript.
+- Reject stale conditional recovery writes and preserve damaged copies for inspection.
+
+## 2.26.0 — Daily Writing (2026-12-17)
+
+- Restore the last manuscript before loading the shelf. Update other draft summaries only when chapter identity, path and file revision still match.
+- Preserve settings on startup errors, expose retry and keep temporary preferences out of the saved profile.
+- Compact the focus view, follow the active chapter, display volume-local numbering and keep save status visible.
+- Preview recovery copies before editing and wait for manual approval to save restored text.
+- Keep Windows Edge print rendering in the original supervised process.
+
+## 2.25.14 — Formal Manuscript Reliability Preview (2026-12-02)
+
+- Explain the pending semantic Diff at the normal author review and commit entry points.
+
+## 2.25.13 — Formal Manuscript Reliability Preview (2026-12-02)
+
+- Select Checker scope using the same byte estimate as the model budget. Serialize compact JSON and deliver one copy of the Final witness to Diff review.
+
+## 2.25.12 — Formal Manuscript Reliability Preview (2026-12-02)
+
+- Protect committed chapter layout before planning changes are saved. Seal volume and chapter labels with each new formal publication.
+- Use the active formal manuscript in Writer references, keyword search and book export. Mark explicitly selected historical text as author reference.
+- Correct Proposed Diff evidence in the current chapter or historical review workflow, then obtain a new semantic review before author approval.
+- Send selected prior evidence to Checker and retain the complete pre-chapter State for replay.
+
 ## 2.25.11 — Long-form Creative Loop Preview (2026-12-01)
 
 - Keep chapter, manuscript, scene and anchor identities stable when volumes share display numbers or chapters move.

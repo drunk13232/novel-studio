@@ -86,7 +86,7 @@ class WorkspaceService:
                         continue
         return sorted(files, key=lambda row: row['path'])
 
-    def content(self, relative: str, *, allow_reviews: bool = False) -> dict[str, Any]:
+    def content(self, relative: str, *, allow_reviews: bool = False, read_only: bool = False) -> dict[str, Any]:
         path = self.resolve(relative, allow_reviews=allow_reviews)
         if not path.is_file():
             raise WorkspaceError('文件尚未生成', 404)
@@ -95,7 +95,7 @@ class WorkspaceService:
         data = path.read_bytes()
         if len(data) > self.max_bytes:
             raise WorkspaceError('文件超过编辑上限', 413)
-        return text_document(relative, data, modified(path.stat()), relative.split('/')[0] != 'reviews')
+        return text_document(relative, data, modified(path.stat()), not read_only and relative.split('/')[0] != 'reviews')
 
     def save(self, relative: str, content: str, etag: str) -> dict[str, Any]:
         path = self.resolve(relative)

@@ -266,5 +266,8 @@
   "commandNewChapter": "สร้างบทว่างใหม่",
   "groupRecent": "ใช้ล่าสุด",
   "groupLocations": "สถานที่",
-  "groupChapters": "บทที่เชื่อมโยง"
+  "groupChapters": "บทที่เชื่อมโยง",
+  "writingPoint": "กลับไปยังจุดที่แก้ไขล่าสุด",
+  "writingPointChanged": "ข้อความเปลี่ยนไปแล้ว ตำแหน่งที่เขียนไว้ก่อนหน้านี้ไม่ตรงกับฉบับนี้",
+  "returnToTool_search": "กลับไปยังผลการค้นหา"
 }

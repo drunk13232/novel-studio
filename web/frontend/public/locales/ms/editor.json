@@ -276,5 +276,19 @@
   "followParagraph": "Ikuti perenggan",
   "chineseVoiceUnavailable": "Sistem tiada suara bahasa Cina; bacaan suara tidak tersedia.",
   "windowsLocalSpeech": "Suara setempat Windows",
-  "createChapter": "Bab baharu"
+  "createChapter": "Bab baharu",
+  "searchingManuscript": "Mencari dalam manuskrip…",
+  "searchTermLimit": "Masukkan sehingga 200 aksara.",
+  "searchHitCount": "{{matches}} padanan · {{documents}} manuskrip",
+  "searchOrder": "Isih hasil carian",
+  "searchDefaultOrder": "Susunan lalai",
+  "searchReadingOrder": "Susunan bab",
+  "previousSearchHit": "Padanan sebelumnya",
+  "nextSearchHit": "Padanan seterusnya",
+  "firstSearchPage": "Halaman pertama",
+  "lastSearchPage": "Halaman terakhir",
+  "jumpSearchPage": "Pergi ke halaman",
+  "jumpSearchHint": "Masukkan nombor halaman dan tekan Enter",
+  "previousSearchPage": "Halaman sebelumnya",
+  "nextSearchPage": "Halaman seterusnya"
 }

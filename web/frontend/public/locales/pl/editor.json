@@ -276,5 +276,19 @@
   "followParagraph": "Podążaj za akapitem",
   "chineseVoiceUnavailable": "W systemie brakuje chińskiego głosu. Czytanie na głos jest niedostępne.",
   "windowsLocalSpeech": "Lokalne głosy Windows",
-  "createChapter": "Nowy rozdział"
+  "createChapter": "Nowy rozdział",
+  "searchingManuscript": "Przeszukiwanie rękopisów…",
+  "searchTermLimit": "Wpisz maksymalnie 200 znaków.",
+  "searchHitCount": "Liczba dopasowań {{matches}} · Liczba rękopisów {{documents}}",
+  "searchOrder": "Sortuj wyniki wyszukiwania",
+  "searchDefaultOrder": "Kolejność domyślna",
+  "searchReadingOrder": "Kolejność rozdziałów",
+  "previousSearchHit": "Poprzednie dopasowanie",
+  "nextSearchHit": "Następne dopasowanie",
+  "firstSearchPage": "Pierwsza strona",
+  "lastSearchPage": "Ostatnia strona",
+  "jumpSearchPage": "Przejdź do strony",
+  "jumpSearchHint": "Wpisz numer strony i naciśnij Enter",
+  "previousSearchPage": "Poprzednia strona",
+  "nextSearchPage": "Następna strona"
 }

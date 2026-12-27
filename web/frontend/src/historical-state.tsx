@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {api, terminal, type Task} from './api';
 import {TaskReceipt, useCreativeTask} from './creative-task';
 import {t} from './i18n';
+import {ProposalCorrection, ProposalReview, type ProposalEdits, type ProposalEvidence} from './state-proposal-editor';
 
 const tr = (key: string, options?: Record<string, unknown>) => t('reliability:' + key, options);
 type Source = {path: string; revision: string; version_id?: string};
@@ -21,6 +22,7 @@ type Work = {
   changes?: {through_chapter: number; total: number; truncated: boolean;
     rows: {file: string; pointer: string; domain: string; before: unknown; after: unknown}[]};
   next?: {chapter: number; stage: Stage; story_time: string; source: Source; working_versions: Source[];
+    proposal?: ProposalEvidence;
     task_id?: string; review_failed: boolean; findings: {kind: string; priority: string; message: string; evidence: string}[]};
 };
 type Evidence = {edition_id: string; proposal_id: string; formal_version: {version_id: string};
@@ -96,6 +98,13 @@ export function HistoricalState({project, url, source, existingId, canPreview, d
   async function refresh(id: string) {
     const value = await api<Work>(url + '/history/' + id);
     if (activeId.current === id) setWork(value);
+  }
+
+  async function correct(changes: ProposalEdits) {
+    if (!work || !next) return;
+    const {path, revision} = next.source;
+    await api(url + '/history/' + work.id + '/correction', {path, revision, ...changes}, 'POST');
+    await refresh(work.id);
   }
 
   useEffect(() => {
@@ -229,6 +238,11 @@ export function HistoricalState({project, url, source, existingId, canPreview, d
           <p>{finding.priority} · {finding.message}</p>
           {finding.evidence && <blockquote>{finding.evidence}</blockquote>}
         </div>)}
+        {next.proposal && <>
+          <ProposalReview key={next.proposal.id} proposal={next.proposal}/>
+          <ProposalCorrection key={next.proposal.id + '-correction'} proposal={next.proposal} disabled={blocked}
+            onSave={changes => void act(() => correct(changes))}/>
+        </>}
         <div className="state-controls">
           <button className="primary" type="button" disabled={blocked || next.stage === 'memory' && !time.trim()}
             onClick={() => void act(() => stage(next.stage))}>{tr('historyRun_' + next.stage)}</button>

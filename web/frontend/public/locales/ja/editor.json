@@ -276,5 +276,19 @@
   "followParagraph": "段落に追従",
   "chineseVoiceUnavailable": "システムに中国語の音声がないため、読み上げを利用できません。",
   "windowsLocalSpeech": "Windows のローカル音声",
-  "createChapter": "章を作成"
+  "createChapter": "章を作成",
+  "searchingManuscript": "本文を検索中…",
+  "searchTermLimit": "検索語は200文字以内で入力してください。",
+  "searchHitCount": "{{matches}} 件の一致 · 原稿 {{documents}} 件",
+  "searchOrder": "検索結果の並べ替え",
+  "searchDefaultOrder": "既定の順序",
+  "searchReadingOrder": "章の順序",
+  "previousSearchHit": "前の一致箇所",
+  "nextSearchHit": "次の一致箇所",
+  "firstSearchPage": "最初のページ",
+  "lastSearchPage": "最後のページ",
+  "jumpSearchPage": "ページへ移動",
+  "jumpSearchHint": "ページ番号を入力して Enter キーを押す",
+  "previousSearchPage": "前のページ",
+  "nextSearchPage": "次のページ"
 }

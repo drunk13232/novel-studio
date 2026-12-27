@@ -1,4 +1,4 @@
-import hashlib,json,uuid
+import json,uuid
 from pydantic import Field
 from app.errors import ConsoleError
 from app.domain.characters import Strict,Text
@@ -24,9 +24,7 @@ class PlanningTasks:
         self.registry=registry;self.planning=planning;self.characters=characters;self.proposals=proposals;self.foundation=foundation
     def start(self,project,request,manager):
         ws=self.characters.writable(project);kind=request.type;board=self.planning.board(project,request.target)
-        resources,proof=self.foundation.resources()
-        scene_path=self.foundation.engine/'docs/vendor/screenwriting-skills/plugins/screenwriting/skills/sw-scene-craft/SKILL.md'
-        resources+='\n共享 Scene Craft 源文：'+str(scene_path)+'\n'+scene_path.read_text(encoding='utf-8-sig');proof.append({'path':str(scene_path),'sha256':hashlib.sha256(scene_path.read_bytes()).hexdigest()})
+        resources,proof=self.foundation.resources(('sw-scene-craft',))
         volume=self.planning.get(project,request.target,'volume')['value'] if request.target else None
         if kind not in ['volume_outline_generate'] and not volume:raise ConsoleError('请选择已接受的卷纲',422)
         selected=[self.planning.get(project,id,'chapter')['value'] for id in request.chapter_ids]

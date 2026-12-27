@@ -30,6 +30,18 @@ def test_ledger_parser_rejects_unsafe_alias():
     with pytest.raises(ConsoleError):committed_chapters('entries: &a []\ncopy: *a\n')
 
 
+def test_display_summary_does_not_repeat_editability_lookup(tmp_path,monkeypatch):
+    file=tmp_path/'chapters/chapter-1/draft.md'
+    file.parent.mkdir(parents=True)
+    file.write_text('第一章 试读\n甲乙','utf8')
+    def unexpected(*_):
+        pytest.fail('read-only counts should not load the edit permission ledger per draft')
+    monkeypatch.setattr(NovelWorkspace,'protected_body',unexpected)
+    s=file.stat()
+    summary=manuscript_summary(str(tmp_path),'chapters/chapter-1/draft.md',s.st_mtime_ns,s.st_ctime_ns,s.st_size)
+    assert summary['han']==2 and 'editable' not in summary and 'content' not in summary
+
+
 def test_continuation_uses_valid_saved_prose_not_other_project_or_unread_path():
     from app.studio import continuation
     rows=[{'number':1,'path':'chapters/chapter-1/final.md','modified_at':'2026-10-17','versions':[{'path':'chapters/chapter-1/final.md'}]},

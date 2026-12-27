@@ -266,5 +266,8 @@
   "commandNewChapter": "יצירת פרק ריק",
   "groupRecent": "בשימוש לאחרונה",
   "groupLocations": "מקומות",
-  "groupChapters": "פרק מקושר"
+  "groupChapters": "פרק מקושר",
+  "writingPoint": "חזרה לעריכה האחרונה",
+  "writingPointChanged": "הטקסט השתנה. מיקום הכתיבה הקודם כבר אינו תואם לגרסה זו.",
+  "returnToTool_search": "חזרה לתוצאות החיפוש"
 }

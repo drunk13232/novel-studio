@@ -11,7 +11,14 @@ export interface Status {title:string|null;genre:string|null;volume:number|null;
 let token='';
 let mutations:Promise<unknown>=Promise.resolve();
 /** beforeSend is synchronous and runs at actual dispatch, including queued/auth/preflight retries. */
-export type LocalRequestOptions={signal?:AbortSignal;beforeSend?:()=>void;recoveryRevision?:string};
+export type LocalRequestOptions={
+  signal?:AbortSignal;
+  beforeSend?:()=>void;
+  recoveryRevision?:string | (()=>string);
+  recoveryWriteRevision?:()=>string;
+};
+const validRevision = (value: unknown): value is string =>
+  typeof value === 'string' && /^(?:[0-9a-f]{64}|missing)$/.test(value);
 export type LocalReadOptions=LocalRequestOptions;
 /** Ephemeral local operation proof. Never persist it or include it in model prompts. */
 export type FrontendOrigin={session_id:string;token:string};
@@ -58,7 +65,12 @@ async function request<T>(url:string,body:unknown,method:string,signal?:AbortSig
 }
 export function api<T>(url:string,body?:unknown,method='GET',options:LocalRequestOptions={}):Promise<T>{
   const independent=method==='GET'||independentLocalOperation(url,method);
-  const conditionalCleanup=method==='DELETE'&&/^\/api\/projects\/[^/?#]+\/studio\/recovery\?[^#]+$/.test(url)&&typeof options.recoveryRevision==='string'&&/^(?:[0-9a-f]{64}|missing)$/.test(options.recoveryRevision)&&new URLSearchParams(url.split('?')[1]).getAll('path').length===1&&!!new URLSearchParams(url.split('?')[1]).get('path');
+  const cleanupRevision=options.recoveryRevision;
+  const conditionalCleanup=method==='DELETE'&&/^\/api\/projects\/[^/?#]+\/studio\/recovery\?[^#]+$/.test(url)&&
+    (typeof cleanupRevision==='function'||validRevision(cleanupRevision))&&
+    new URLSearchParams(url.split('?')[1]).getAll('path').length===1&&!!new URLSearchParams(url.split('?')[1]).get('path');
+  const writeRevision=options.recoveryWriteRevision;
+  if(writeRevision!==undefined&&(method!=='PUT'||!/^\/api\/projects\/[^/?#]+\/studio\/recovery$/.test(url)))return Promise.reject(new Error(t('errors:REQUEST_REJECTED')));
   if(options.recoveryRevision!==undefined&&!conditionalCleanup)return Promise.reject(Object.assign(new Error(t('errors:REQUEST_REJECTED')),{code:'CANCELLATION_NOT_SUPPORTED'}));
   // Cancel a preview/read, never mislabel an already-submitted save or paid task as cancelled.
   if(options.signal&&!independent&&!conditionalCleanup)return Promise.reject(Object.assign(new Error(t('errors:REQUEST_REJECTED')),{code:'CANCELLATION_NOT_SUPPORTED'}));
@@ -66,7 +78,13 @@ export function api<T>(url:string,body?:unknown,method='GET',options:LocalReques
   // Preserve the existing backend mutation boundary, including preference saves.
   // Never retry etag conflicts or serialize GETs; tasks retain their own manager.
   const enqueue=()=>{
-    const result=mutations.catch(()=>{}).then(()=>request<T>(url,body,method,conditionalCleanup?options.signal:undefined,options.beforeSend,conditionalCleanup?options.recoveryRevision:undefined));
+    const result=mutations.catch(()=>{}).then(()=>{
+      // Read this editor's last acknowledged version after older writes settle.
+      const expected=writeRevision??cleanupRevision;
+      const revision=typeof expected==='function'?expected():expected;
+      if(expected!==undefined&&!validRevision(revision))throw new Error(t('errors:RECOVERY_INVALID'));
+      return request<T>(url,body,method,conditionalCleanup?options.signal:undefined,options.beforeSend,revision);
+    });
     mutations=result.then(()=>undefined,()=>undefined);
     // A queued cleanup can stop waiting, but never release or cancel an older write.
     if(!conditionalCleanup||!options.signal)return result;

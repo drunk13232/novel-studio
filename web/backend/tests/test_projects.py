@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 import shutil
 from pathlib import Path
 import pytest
@@ -11,6 +12,7 @@ from app.errors import ConsoleError
 from app.projects.models import Idea,ProjectCreate,FoundationTask,Proposal
 from app.projects.service import DraftStore,ProjectRegistry,validate_locks,sha
 from app.projects.foundation import Foundation
+from app.workspace.service import WorkspaceService
 
 ENGINE=Path(__file__).resolve().parents[3]
 
@@ -44,6 +46,56 @@ def test_draft_no_formal_pollution_and_confirm(setup):
         assert (ws.root/f).is_file()
     assert ws.yaml_file('state/knowledge-state.yaml')=={'facts':{}}
     assert not list((ws.root/'chapters').glob('*.md'))
+
+def test_one_project_access_is_local_and_reuses_only_unchanged_manifests(setup, monkeypatch):
+    client, registry, _ = setup
+    first = create(client, 'Ferry')
+    other = create(client, 'Cloud')
+    path = registry.root / first['id'] / 'project.yaml'
+    reads, parses = [], []
+    open_file, parse = Path.open, WorkspaceService.parse_yaml
+
+    def observe_open(file, *args, **kwargs):
+        if file.name == 'project.yaml':
+            reads.append(file.parent.name)
+        return open_file(file, *args, **kwargs)
+
+    def observe_parse(raw):
+        parses.append(raw)
+        return parse(raw)
+
+    monkeypatch.setattr(Path, 'open', observe_open)
+    monkeypatch.setattr(WorkspaceService, 'parse_yaml', staticmethod(observe_parse))
+    registry.get(first['id'])['genre']['primary'] = 'must stay local'
+    registry.workspace(first['id'])
+    assert registry.get(first['id'])['genre'] == first['genre']
+    assert set(reads) == {first['id']}
+    assert not parses
+
+    # A file sync tool may preserve both timestamps and file size.
+    original = path.read_bytes()
+    saved = path.stat()
+    path.write_bytes(original.replace(b'Ferry', b'River'))
+    os.utime(path, ns=(saved.st_atime_ns, saved.st_mtime_ns))
+    assert registry.get(first['id'])['title'] == 'River'
+    assert len(parses) == 1
+    assert set(reads) == {first['id']}
+    assert registry.scan()[other['id']]['title'] == 'Cloud'
+    assert other['id'] in reads and len(parses) == 1
+
+    path.write_bytes(b'broken: []')
+    with pytest.raises(ConsoleError):
+        registry.get(first['id'])
+    assert first['id'] not in registry.rows
+    assert [row['id'] for row in registry.errors] == [first['id']]
+    path.write_bytes(original)
+    assert registry.get(first['id'])['title'] == 'Ferry'
+    assert not registry.errors
+    path.unlink()
+    with pytest.raises(ConsoleError):
+        registry.workspace(first['id'])
+    assert list(registry.scan()) == [other['id']]
+
 
 def test_registry_archive_rebuild_and_no_delete(setup):
     c,r,d=setup;p=create(c)

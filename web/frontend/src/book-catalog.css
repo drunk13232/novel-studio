@@ -1,0 +1,8 @@
+@keyframes book-card-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .studio .book-card[data-fade=true] { animation: book-card-appear 200ms ease-out; }
+}

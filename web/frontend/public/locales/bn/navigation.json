@@ -265,5 +265,8 @@
   "commandNewChapter": "নতুন খালি অধ্যায় তৈরি করুন",
   "groupRecent": "সম্প্রতি ব্যবহৃত",
   "groupLocations": "স্থান",
-  "groupChapters": "সংযুক্ত অধ্যায়"
+  "groupChapters": "সংযুক্ত অধ্যায়",
+  "writingPoint": "শেষ সম্পাদনায় ফিরুন",
+  "writingPointChanged": "লেখা বদলেছে। আগের অবস্থানটি এই সংস্করণের সঙ্গে আর মিলছে না।",
+  "returnToTool_search": "অনুসন্ধানের ফলাফলে ফিরুন"
 }

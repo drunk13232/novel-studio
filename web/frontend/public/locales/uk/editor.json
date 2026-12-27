@@ -276,5 +276,19 @@
   "fileContentsIdentical": "Вміст файлів однаковий.",
   "nameLabel": "Назва:",
   "fileLabelSuffix": "· Файли:",
-  "verificationLabelSuffix": "· Перевірка:"
+  "verificationLabelSuffix": "· Перевірка:",
+  "searchingManuscript": "Пошук у рукописах…",
+  "searchTermLimit": "Введіть не більше ніж 200 символів.",
+  "searchHitCount": "Збігів {{matches}} · Рукописів {{documents}}",
+  "searchOrder": "Сортування результатів пошуку",
+  "searchDefaultOrder": "Типовий порядок",
+  "searchReadingOrder": "За порядком розділів",
+  "previousSearchHit": "Попередній збіг",
+  "nextSearchHit": "Наступний збіг",
+  "firstSearchPage": "Перша сторінка",
+  "lastSearchPage": "Остання сторінка",
+  "jumpSearchPage": "Перейти до сторінки",
+  "jumpSearchHint": "Введіть номер сторінки й натисніть Enter",
+  "previousSearchPage": "Попередня сторінка",
+  "nextSearchPage": "Наступна сторінка"
 }

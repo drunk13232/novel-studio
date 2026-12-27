@@ -453,3 +453,102 @@
 @media (prefers-reduced-motion: reduce) {
   .studio .night-dialog[data-state=open] { animation: none; }
 }
+
+/* Keep the normal workbench accessible. A focused manuscript has just
+   one toolbar and a live save indicator. Dialogs and alerts stay visible. */
+.studio[data-focus-writing=true] :is(.studio-top, .studio-focus-strip, .desk-tabs),
+.studio[data-focus-writing=true] .writing-toolbar > .workspace-controls,
+.studio[data-focus-writing=true] .manuscript-meta > button,
+.studio[data-focus-writing=true] .writing-ai:has(> .wa-toolbar:only-child) {
+  display: none;
+}
+.studio[data-focus-writing=true] .writing-toolbar {
+  justify-content: space-between;
+  background: var(--paper);
+  padding: 6px var(--app-gutter);
+  min-block-size: 48px;
+}
+.studio .focus-book-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-inline-size: 32px;
+  max-inline-size: 28%;
+  padding: 4px;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 15px;
+  box-shadow: none;
+  border-color: transparent;
+  background: transparent;
+}
+.studio .focus-book-title svg { flex: none; }
+.studio .focus-book-title span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.studio[data-focus-writing=true] .writing-toolbar > .workspace-actions {
+  margin-inline-start: auto;
+  gap: 6px;
+}
+.studio[data-focus-writing=true] .writing-surface .manuscript-heading {
+  padding-block: 18px 10px;
+  border: 0;
+  box-shadow: none;
+  background: var(--paper);
+}
+.studio[data-focus-writing=true] .manuscript-heading .overline {
+  color: var(--accent);
+  letter-spacing: .15em;
+}
+.studio[data-focus-writing=true] .manuscript-heading h1 {
+  font-size: clamp(21px, 3cqi, 27px);
+}
+.studio .studio-status .document-status {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+.studio .document-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.studio .document-status.is-saved::before { background: var(--accent); }
+.studio .document-status.unsaved::before { background: #c78b2c; }
+.studio .document-status.has-error::before { background: #d85143; }
+.studio .chapter-tree .chapter-link[aria-current=page] {
+  box-shadow: inset 3px 0 var(--accent);
+  font-weight: 600;
+}
+.studio .chapter-tree .chapter-link { scroll-margin-block: 10px; }
+.studio .recovery-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  max-block-size: 56dvh;
+  font: inherit;
+  line-height: 1.9;
+  padding: 16px;
+  user-select: text;
+}
+.studio :is(.temporary-preferences, .recovery-choice, .recovery-review) {
+  flex-wrap: wrap;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+@container workbench (max-width: 880px) {
+  .studio[data-focus-writing=true] .focus-book-title span { display: none; }
+  .studio[data-focus-writing=true] .writing-toolbar { padding-inline: 10px; }
+  .studio[data-focus-writing=true] .writing-toolbar > .workspace-actions { gap: 2px; }
+}
+@media (max-height: 800px) {
+  .studio:not([data-focus-writing=true]) .writing-surface .manuscript-heading { padding-block: 6px; }
+  .studio:not([data-focus-writing=true]) .desk-tabs { min-block-size: 34px; padding-block: 3px; }
+}
+@media (max-height: 590px) {
+  .studio[data-focus-writing=true] .writing-surface .manuscript-heading { padding-block: 5px; }
+  .studio[data-focus-writing=true] .writing-toolbar { min-block-size: 40px; padding-block: 3px; }
+}

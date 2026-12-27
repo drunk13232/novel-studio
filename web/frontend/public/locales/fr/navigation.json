@@ -266,5 +266,8 @@
   "commandContinue": "Reprendre l’écriture",
   "commandNewChapter": "Créer un chapitre vierge",
   "groupRecent": "Utilisés récemment",
-  "groupLocations": "Lieu"
+  "groupLocations": "Lieu",
+  "writingPoint": "Revenir à la dernière modification",
+  "writingPointChanged": "Le texte a changé. Votre dernière position ne correspond plus à cette version.",
+  "returnToTool_search": "Retour aux résultats"
 }

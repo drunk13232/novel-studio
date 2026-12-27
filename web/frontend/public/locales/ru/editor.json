@@ -276,5 +276,19 @@
   "followParagraph": "Следовать за читаемым абзацем",
   "chineseVoiceUnavailable": "В системе нет китайского голоса; чтение вслух недоступно.",
   "windowsLocalSpeech": "Локальные голоса Windows",
-  "createChapter": "Создать главу"
+  "createChapter": "Создать главу",
+  "searchingManuscript": "Поиск по рукописям…",
+  "searchTermLimit": "Введите не более 200 символов.",
+  "searchHitCount": "Совпадений {{matches}} · Рукописей {{documents}}",
+  "searchOrder": "Сортировка результатов",
+  "searchDefaultOrder": "По умолчанию",
+  "searchReadingOrder": "По порядку глав",
+  "previousSearchHit": "Предыдущее совпадение",
+  "nextSearchHit": "Следующее совпадение",
+  "firstSearchPage": "Первая страница",
+  "lastSearchPage": "Последняя страница",
+  "jumpSearchPage": "Перейти к странице",
+  "jumpSearchHint": "Укажите номер страницы и нажмите Enter",
+  "previousSearchPage": "Предыдущая страница",
+  "nextSearchPage": "Следующая страница"
 }

@@ -266,5 +266,8 @@
   "commandNewChapter": "ایجاد فصل خالی",
   "groupRecent": "اخیراً استفاده‌شده",
   "groupLocations": "مکان",
-  "groupChapters": "فصل مرتبط"
+  "groupChapters": "فصل مرتبط",
+  "writingPoint": "بازگشت به آخرین ویرایش",
+  "writingPointChanged": "متن تغییر کرده است. محل قبلی نوشتن دیگر با این نسخه مطابقت ندارد.",
+  "returnToTool_search": "بازگشت به نتایج جستجو"
 }

@@ -92,6 +92,27 @@ const after=await previewProbe(current,false);
 // Conditional recovery cleanup is the only newly cancellable queued mutation.
 const cleanup='/api/projects/fixture/studio/recovery?path=chapters%2Fstory%2Fdraft.txt',revision='a'.repeat(64);
 {
+ const d=driver(),{api}=await module(current),hold=deferred();
+ const endpoint=cleanup.split('?')[0];
+ d.handlers.set(endpoint,()=>hold.promise);
+ let acknowledged='missing',reads=0;
+ const write=api(endpoint,{},'PUT',{recoveryWriteRevision:()=>acknowledged}).then(answer=>{
+  acknowledged=answer.recovery_revision;
+ });
+ const remove=api(cleanup,{},'DELETE',{recoveryRevision:()=>{reads++;return acknowledged;}});
+ await settle();
+ equal(reads,0);
+ hold.resolve(response({saved:true,recovery_revision:revision}));
+ await Promise.all([write,remove]);
+ equal(reads,1);
+ equal(d.trace.find(x=>x.url===cleanup).headers['If-Match'],'"'+revision+'"');
+ const sent=d.trace.length;
+ for(const invalid of [undefined,'bad','*',null]){
+  await assert.rejects(api(cleanup,{},'DELETE',{recoveryRevision:()=>invalid}));checks++;
+ }
+ equal(d.trace.length,sent);
+}
+{
  const d=driver(),{api}=await module(current),controller=new AbortController();
  d.handlers.set(cleanup,options=>new Promise((resolve,reject)=>{options.signal.addEventListener('abort',()=>reject(new DOMException('Cancelled','AbortError')),{once:true});}));
  const pending=api(cleanup,{},'DELETE',{signal:controller.signal,recoveryRevision:revision});await settle();

@@ -9,6 +9,42 @@ from app.main import create_app
 
 ENGINE=Path(__file__).resolve().parents[3]
 
+def test_first_lease_initializes_marker_under_lock(tmp_path, monkeypatch):
+    from app.errors import ConsoleError
+    from app.tasks.lease import acquire, release
+
+    marker = tmp_path / 'web/.runtime/studio-data.lock'
+    open_path = Path.open
+    competing = []
+
+    def observe_first_write(path, *args, **kwargs):
+        stream = open_path(path, *args, **kwargs)
+        if path == marker and not competing:
+            write = stream.write
+
+            def interleave(data):
+                competing.append('started')
+                try:
+                    second = acquire(tmp_path, marker.name)
+                except ConsoleError as error:
+                    competing.append(error.status)
+                else:
+                    release(second)
+                    competing.append('entered')
+                return write(data)
+
+            stream.write = interleave
+        return stream
+
+    monkeypatch.setattr(Path, 'open', observe_first_write)
+    first = acquire(tmp_path, marker.name)
+    release(first)
+    assert competing == ['started', 409]
+    assert marker.read_bytes() == b'0'
+    release(acquire(tmp_path, marker.name))
+    assert marker.read_bytes() == b'0'
+
+
 @pytest.fixture
 def local(tmp_path,monkeypatch):
     workspace=tmp_path/'workspace';shutil.copytree(ENGINE/'desktop/preview-template',workspace)
@@ -74,3 +110,52 @@ def test_concurrent_new_copy_always_survives_old_cleanup(local):
         # latest-copy retry is safe; never retry the stale destructive cleanup.
         if written.status_code==409:put(local,'Public isolated B')
         assert get(local).json()['content']=='Public isolated B'
+
+
+def conditional_put(local, text, revision):
+    client, base, path, doc, _ = local
+    return client.put(base+'/studio/recovery',
+                      json={'path':path,'etag':doc['etag'],'content':text},
+                      headers={'If-Match':f'"{revision}"'})
+
+
+def test_recovery_put_requires_observed_version_when_conditional(local):
+    first = conditional_put(local, 'first', 'missing')
+    assert first.status_code == 200
+    old = first.json()['recovery_revision']
+    second = conditional_put(local, 'second', old)
+    assert second.status_code == 200
+    snapshot = local[-1].read_bytes()
+    for stale in ('missing', old):
+        denied = conditional_put(local, 'outdated', stale)
+        assert denied.status_code == 412 and denied.json()['code'] == 'RECOVERY_CHANGED'
+        assert local[-1].read_bytes() == snapshot
+    assert delete(local, second.json()['recovery_revision']).status_code == 200
+    assert conditional_put(local, 'late write', old).status_code == 412
+    assert not local[-1].exists()
+
+
+def test_two_clients_cannot_replace_each_others_recovery(local):
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        replies = list(pool.map(lambda text: conditional_put(local,text,'missing'), ['left','right']))
+    # A simultaneous request can be refused before it reaches the recovery lock.
+    # Once the lease is released the same stale precondition must still fail.
+    for i,reply in enumerate(replies):
+        if reply.status_code == 409:
+            assert reply.json()['code'] == 'WORKSPACE_BUSY'
+            replies[i] = conditional_put(local, ['left','right'][i], 'missing')
+    assert sorted(reply.status_code for reply in replies) == [200, 412]
+    assert next(reply for reply in replies if reply.status_code == 412).json()['code'] == 'RECOVERY_CHANGED'
+    assert get(local).json()['content'] == ('left' if replies[0].status_code == 200 else 'right')
+
+
+def test_recovery_put_rejects_invalid_header_and_damaged_backup(local):
+    put(local, 'stable')
+    original = local[-1].read_bytes()
+    assert conditional_put(local, 'ignored', '*').status_code == 422
+    assert local[-1].read_bytes() == original
+    local[-1].write_bytes(b'{damaged')
+    client, base, path, doc, _ = local
+    reply = client.put(base+'/studio/recovery',json={'path':path,'etag':doc['etag'],'content':'ignored'})
+    assert reply.status_code == 422 and reply.json()['code'] == 'RECOVERY_INVALID'
+    assert local[-1].read_bytes() == b'{damaged'

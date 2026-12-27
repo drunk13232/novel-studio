@@ -127,6 +127,48 @@ class ChapterRef:
         return None
 
 
+def chapter_catalog(chapter, volumes):
+    """The human-facing identity stored beside the approved manuscript."""
+    return {
+        'volume_id': chapter.volume_id,
+        'volume_title': next(((v.get('title') or '') for v in volumes
+                              if v['id'] == chapter.volume_id), ''),
+        'display_number': chapter.display_number,
+        'reading_order': chapter.reading_order,
+        'title': chapter.title or '',
+    }
+
+
+def preserve_formal_layout(current, proposed, entries):
+    """Reject writes that leave the existing formal chain without the same addresses."""
+    addresses = committed_addresses(current.workspace, entries)
+    for entry in entries:
+        sequence = entry['chapter']
+        slot = addresses[sequence]
+        publication = entry.get('publication') or {}
+        before = current.by_slot.get(slot)
+        identity = publication.get('chapter_id') or (before.chapter_id if before else '')
+        after = proposed.by_id.get(identity) if identity else proposed.by_slot.get(slot)
+        sealed = publication.get('catalog')
+        if sealed is None and before and (before.card or not CARD_ID.fullmatch(before.chapter_id)):
+            if not current.uses_reading_order(before) or before.reading_order == sequence:
+                sealed = chapter_catalog(before, current.volumes)
+        if after is None or after.storage_number != slot or (before and before.card and not after.card):
+            reason = '删除、合并或改绑已提交章节会失去正式目录归属'
+        elif proposed.uses_reading_order(after) and after.reading_order != sequence:
+            reason = '插章、移卷或排序会改变已提交章节的阅读顺序'
+        elif sealed is not None and chapter_catalog(after, proposed.volumes) != sealed:
+            reason = '该操作会改变已提交章节的卷、编号、顺序或正式标题'
+        else:
+            continue
+        details = sealed or (chapter_catalog(before, current.volumes) if before else {})
+        label = details.get('title') or f'第 {details.get("display_number", sequence)} 章'
+        raise ConsoleError(f'已提交章节「{label}」：{reason}。当前规划未写入。',
+                           409, code='FORMAL_LAYOUT_CONFLICT', params={
+                               'chapter_id': identity, 'sequence': sequence, 'reason': reason, **details,
+                           })
+
+
 class ChapterIndex:
     def __init__(self, workspace, volumes, cards, *, bindings=None, files=None, claim_legacy=True):
         if not hasattr(workspace,'list_files'):

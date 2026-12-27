@@ -265,5 +265,8 @@
   "commandNewChapter": "Crea un capitolo vuoto",
   "groupRecent": "Usati di recente",
   "groupLocations": "Luoghi",
-  "groupChapters": "Capitolo collegato"
+  "groupChapters": "Capitolo collegato",
+  "writingPoint": "Torna all’ultima modifica",
+  "writingPointChanged": "Il testo è cambiato. La posizione di scrittura precedente non corrisponde più a questa versione.",
+  "returnToTool_search": "Torna ai risultati"
 }

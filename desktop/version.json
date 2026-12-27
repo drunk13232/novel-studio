@@ -1,13 +1,15 @@
 {
-  "version": "2.25.11",
-  "release_date": "2026-12-01",
+  "version": "2.29.0",
+  "release_date": "2026-12-27",
   "changes": [
-    "Keep manuscript, scene, anchor and State references bound to stable chapter identities across volumes.",
-    "Preserve the configured Writer and Checker routes, model receipts and author-confirmed manuscript versions.",
-    "Review historical revisions against their original State, recover interrupted commits and export archived formal editions."
+    "Search all saved manuscript matches, filter by volume or chapter, and jump straight to a page.",
+    "Choose chapter order, step through matches in the editor and return with Alt+Left. Changed and unsaved text stays protected.",
+    "See matches in chapter headings as well as the body. Return to the same occurrence when earlier chapters change.",
+    "Open long books and refresh searches with fewer file checks. Accessing one book no longer parses every project.",
+    "Skip requests for uninstalled optional language files and keep the existing fallback languages."
   ],
-  "runtime_validation": "Preview with separate source, model and Windows installation evidence. See the accompanying verification report for coverage.",
-  "edition": "Long-form Creative Loop Preview",
+  "runtime_validation": "Local Windows build. See the 2.29.0 acceptance report for scope and limitations.",
+  "edition": "Daily Writing",
   "features": [
     "Character assistants, Python SDK and Codex MCP reuse one typed Action Registry and existing domain services.",
     "On-demand Python Control uses genuine CPython WASI in a bounded owned subprocess, without host project mounts, network or shell.",

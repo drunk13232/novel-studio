@@ -265,5 +265,8 @@
   "commandNewChapter": "Leeres Kapitel erstellen",
   "groupRecent": "Zuletzt verwendet",
   "groupLocations": "Ort",
-  "groupChapters": "Verknüpftes Kapitel"
+  "groupChapters": "Verknüpftes Kapitel",
+  "writingPoint": "Zur letzten Änderung",
+  "writingPointChanged": "Der Text wurde geändert. Die letzte Schreibposition passt nicht mehr zu dieser Fassung.",
+  "returnToTool_search": "Zurück zu den Suchergebnissen"
 }

@@ -164,6 +164,9 @@
 }
 .state-history .state-fields, .state-history .state-controls { margin-block-start: 9px; }
 .state-task { overflow-wrap: anywhere; }
+.state-correction { display: grid; gap: .65rem; }
+.state-correction label { display: grid; gap: .25rem; min-width: 0; }
+.state-correction :is(input, textarea, select) { width: 100%; }
 @media (max-width: 640px) {
   .state-steps, .state-diff-values, .state-fields { grid-template-columns: 1fr 1fr; }
   .state-diff-values { grid-template-columns: 1fr; }

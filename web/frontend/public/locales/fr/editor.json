@@ -276,5 +276,19 @@
   "followParagraph": "Suivre les paragraphes",
   "chineseVoiceUnavailable": "Aucune voix chinoise n’est installée sur le système. La lecture à voix haute est indisponible.",
   "windowsLocalSpeech": "Voix locales Windows",
-  "createChapter": "Nouveau chapitre"
+  "createChapter": "Nouveau chapitre",
+  "searchingManuscript": "Recherche dans les manuscrits…",
+  "searchTermLimit": "Saisissez 200 caractères au maximum.",
+  "searchHitCount": "{{matches}} occurrences · {{documents}} manuscrits",
+  "searchOrder": "Trier les résultats",
+  "searchDefaultOrder": "Ordre par défaut",
+  "searchReadingOrder": "Ordre des chapitres",
+  "previousSearchHit": "Occurrence précédente",
+  "nextSearchHit": "Occurrence suivante",
+  "firstSearchPage": "Première page",
+  "lastSearchPage": "Dernière page",
+  "jumpSearchPage": "Aller à la page",
+  "jumpSearchHint": "Saisissez un numéro de page puis appuyez sur Entrée",
+  "previousSearchPage": "Page précédente",
+  "nextSearchPage": "Page suivante"
 }

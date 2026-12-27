@@ -276,5 +276,19 @@
   "followParagraph": "پیراگراف کے ساتھ چلیں",
   "chineseVoiceUnavailable": "سسٹم میں چینی آواز موجود نہیں، بلند خوانی دستیاب نہیں ہے۔",
   "windowsLocalSpeech": "Windows کی مقامی آواز",
-  "createChapter": "نیا باب"
+  "createChapter": "نیا باب",
+  "searchingManuscript": "مسودوں میں تلاش جاری ہے…",
+  "searchTermLimit": "زیادہ سے زیادہ 200 حروف درج کریں۔",
+  "searchHitCount": "نتائج {{matches}} · مسودے {{documents}}",
+  "searchOrder": "تلاش کے نتائج کی ترتیب",
+  "searchDefaultOrder": "طے شدہ ترتیب",
+  "searchReadingOrder": "ابواب کی ترتیب",
+  "previousSearchHit": "پچھلا نتیجہ",
+  "nextSearchHit": "اگلا نتیجہ",
+  "firstSearchPage": "پہلا صفحہ",
+  "lastSearchPage": "آخری صفحہ",
+  "jumpSearchPage": "صفحے پر جائیں",
+  "jumpSearchHint": "صفحہ نمبر لکھ کر Enter دبائیں",
+  "previousSearchPage": "پچھلا صفحہ",
+  "nextSearchPage": "اگلا صفحہ"
 }

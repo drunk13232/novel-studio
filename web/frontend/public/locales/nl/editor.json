@@ -276,5 +276,19 @@
   "windowsLocalSpeech": "Lokale Windows-stem",
   "createChapter": "Nieuw hoofdstuk",
   "volumeOutlineSuffix": "Opzet van het deel",
-  "lineUnit": "regel"
+  "lineUnit": "regel",
+  "searchingManuscript": "Manuscripten doorzoeken…",
+  "searchTermLimit": "Voer maximaal 200 tekens in.",
+  "searchHitCount": "{{matches}} resultaten · {{documents}} manuscripten",
+  "searchOrder": "Zoekresultaten sorteren",
+  "searchDefaultOrder": "Standaardvolgorde",
+  "searchReadingOrder": "Hoofdstukvolgorde",
+  "previousSearchHit": "Vorige overeenkomst",
+  "nextSearchHit": "Volgende overeenkomst",
+  "firstSearchPage": "Eerste pagina",
+  "lastSearchPage": "Laatste pagina",
+  "jumpSearchPage": "Ga naar pagina",
+  "jumpSearchHint": "Voer een paginanummer in en druk op Enter",
+  "previousSearchPage": "Vorige pagina",
+  "nextSearchPage": "Volgende pagina"
 }

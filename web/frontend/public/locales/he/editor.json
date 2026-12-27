@@ -276,5 +276,19 @@
   "followParagraph": "מעקב אחר פסקאות",
   "chineseVoiceUnavailable": "במערכת אין קול בסינית; ההקראה אינה זמינה.",
   "windowsLocalSpeech": "קול מקומי של Windows",
-  "createChapter": "פרק חדש"
+  "createChapter": "פרק חדש",
+  "searchingManuscript": "חיפוש בכתבי היד…",
+  "searchTermLimit": "אפשר להזין עד 200 תווים.",
+  "searchHitCount": "תוצאות {{matches}} · כתבי יד {{documents}}",
+  "searchOrder": "מיון תוצאות החיפוש",
+  "searchDefaultOrder": "סדר ברירת המחדל",
+  "searchReadingOrder": "סדר הפרקים",
+  "previousSearchHit": "התוצאה הקודמת",
+  "nextSearchHit": "התוצאה הבאה",
+  "firstSearchPage": "עמוד ראשון",
+  "lastSearchPage": "עמוד אחרון",
+  "jumpSearchPage": "מעבר לעמוד",
+  "jumpSearchHint": "יש להקליד מספר עמוד וללחוץ על Enter",
+  "previousSearchPage": "העמוד הקודם",
+  "nextSearchPage": "העמוד הבא"
 }

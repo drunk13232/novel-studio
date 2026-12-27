@@ -265,5 +265,8 @@
   "commandNewChapter": "Cipta bab kosong",
   "groupRecent": "Digunakan baru-baru ini",
   "groupLocations": "Lokasi",
-  "groupChapters": "Bab berkaitan"
+  "groupChapters": "Bab berkaitan",
+  "writingPoint": "Kembali ke suntingan terakhir",
+  "writingPointChanged": "Teks telah berubah. Kedudukan penulisan sebelumnya tidak lagi sepadan dengan versi ini.",
+  "returnToTool_search": "Kembali ke hasil carian"
 }

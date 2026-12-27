@@ -140,11 +140,18 @@ class Planning:
     def get(self,project,id,kind):
         ws=self.registry.workspace(project);path=self.path(id,kind);raw=ws.content(path)
         return {'value':(Volume if kind=='volume' else ChapterCard).model_validate(ws.parse_yaml(raw['content'])).model_dump(),'etag':raw['etag'],'path':path}
-    def identities(self,project,*,volumes=None,cards=None):
+    def identities(self,project,*,volumes=None,cards=None,files=None):
         from app.chapter_identity import ChapterIndex
         return ChapterIndex(self.registry.workspace(project),
                             self.rows(project,'volume') if volumes is None else volumes,
-                            self.rows(project,'chapter') if cards is None else cards)
+                            self.rows(project,'chapter') if cards is None else cards,files=files)
+    def chapter_snapshot(self,project):
+        """Pair a read-only chapter catalog with metadata from the same traversal."""
+        from app.workspace.chapter_scan import scan_chapter_files
+        scanned = scan_chapter_files(self.registry.workspace(project).root)
+        files = [{'path': path} for path in sorted(scanned)]
+        return self.identities(project, files=files), scanned
+
     def chapter_binding(self,project,operations):
         from app.chapter_identity import BINDINGS_PATH,ChapterIndex,payload
         if not any(op['path'].startswith('outlines/chapters/') for op in operations):
@@ -184,7 +191,7 @@ class Planning:
         return {f['path']:ws.content(f['path'])['etag'] for f in ws.list_files() if f['path'].startswith(('outlines/','characters/')) or f['path'] in ['settings/canon-contract.yaml','state/foreshadowing.yaml','state/plot-threads.yaml']}
     def validate(self,project,ops,allow_written=False):
         volumes={r['id']:r for r in self.rows(project,'volume')};chapters={r['id']:r for r in self.rows(project,'chapter')}
-        original=copy.deepcopy(chapters);seen=set()
+        original=copy.deepcopy(chapters);previous_volumes=list(volumes.values());seen=set()
         for op in ops:
             if op['path'] in seen:raise ConsoleError('重复候选路径',422)
             seen.add(op['path']);kind='volume' if op['path'].startswith('outlines/volumes/') else 'chapter'
@@ -206,7 +213,16 @@ class Planning:
             if kind=='chapter' and value['status'] not in {'IDEA','PLANNED'} and (id not in original or value['status']!=original[id]['status']):
                 raise ConsoleError('V0.5 规划不得进入 DRAFTING 或更后阶段',409)
             table[id]=value
-        chars={r['canonical']['id'] for r in self.characters.list(project)};ws=self.registry.workspace(project)
+        ws=self.registry.workspace(project)
+        from app.chapter_identity import ChapterIndex, preserve_formal_layout
+        from app.formal_manuscript import FormalManuscripts
+        manuscripts = FormalManuscripts(ws, self.registry.engine)
+        if manuscripts.entries:
+            current = self.identities(project, volumes=previous_volumes, cards=list(original.values()))
+            projected = ChapterIndex(ws, list(volumes.values()), list(chapters.values()),
+                                     bindings=current.bindings, files=current.files, claim_legacy=False)
+            preserve_formal_layout(current, projected, manuscripts.entries)
+        chars={r['canonical']['id'] for r in self.characters.list(project)}
         threads=set(ws.yaml_file('state/plot-threads.yaml').get('threads',{}));foresh=set(ws.yaml_file('state/foreshadowing.yaml').get('foreshadowing',{}))
         def refs(v,allowed,label):
             if set(v)-allowed:raise ConsoleError('不存在的当前项目引用：'+label+' '+str(sorted(set(v)-allowed)),422)

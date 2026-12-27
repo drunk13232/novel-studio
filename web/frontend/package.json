@@ -1,11 +1,12 @@
 {
   "name": "novel-web-console",
   "private": true,
-  "version": "2.25.11",
+  "version": "2.29.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "build": "node scripts/pdf-resources.mjs && tsc -b && vite build",
+    "check:writing": "node scripts/check-navigation.mjs && node scripts/check-chapter-navigation.mjs && node scripts/check-manuscript.mjs && node scripts/check-revision-hunks.mjs && node scripts/check-revision-choices.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "i18n:extract": "i18next-cli extract --dry-run",
     "i18n:status": "i18next-cli status",
@@ -56,6 +57,7 @@
     "i18next-cli": "1.75.2",
     "l2d": "2.1.1",
     "playwright": "1.64.0",
+    "tinyglobby": "0.2.17",
     "typescript": "^5.9.3",
     "vite": "^7.1.9"
   },

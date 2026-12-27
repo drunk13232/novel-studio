@@ -276,5 +276,19 @@
   "followParagraph": "অনুচ্ছেদ অনুসরণ করুন",
   "chineseVoiceUnavailable": "সিস্টেমে চীনা কণ্ঠ নেই; পড়ে শোনানো যাবে না।",
   "windowsLocalSpeech": "Windows-এর স্থানীয় কণ্ঠ",
-  "createChapter": "নতুন অধ্যায়"
+  "createChapter": "নতুন অধ্যায়",
+  "searchingManuscript": "পাণ্ডুলিপিতে খোঁজা হচ্ছে…",
+  "searchTermLimit": "সর্বোচ্চ ২০০টি অক্ষর লিখুন।",
+  "searchHitCount": "মিল {{matches}} · পাণ্ডুলিপি {{documents}}",
+  "searchOrder": "অনুসন্ধানের ফল সাজান",
+  "searchDefaultOrder": "ডিফল্ট ক্রম",
+  "searchReadingOrder": "অধ্যায়ের ক্রম",
+  "previousSearchHit": "আগের মিল",
+  "nextSearchHit": "পরের মিল",
+  "firstSearchPage": "প্রথম পৃষ্ঠা",
+  "lastSearchPage": "শেষ পৃষ্ঠা",
+  "jumpSearchPage": "পৃষ্ঠায় যান",
+  "jumpSearchHint": "পৃষ্ঠা নম্বর লিখে Enter চাপুন",
+  "previousSearchPage": "আগের পৃষ্ঠা",
+  "nextSearchPage": "পরের পৃষ্ঠা"
 }
