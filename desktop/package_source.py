@@ -87,6 +87,7 @@ for name,expected in demo_manifest['files'].items():
     add(p)
 add(demo/'demo-manifest.json')
 add('desktop/data-location.public.json','desktop/data-location.json')
+add('pytest.ini')
 add('web/backend/tests/test_world_logic.py')
 add('web/backend/tests/test_creative_boundaries.py')
 add('web/backend/tests/test_writing_assist.py')

@@ -501,8 +501,8 @@
     },
     {
       "path": "desktop/package_source.py",
-      "sha256": "684c1ac27c8b9ce206362185f2f70e1897d54d16806a4e64fbaca82c50d1cafb",
-      "bytes": 24004
+      "sha256": "89e3542fb06f717b2efe689a25e92bbc33a293293b315bd3d94cfe9abaceabd6",
+      "bytes": 24023
     },
     {
       "path": "desktop/package_zip.py",
@@ -5805,6 +5805,11 @@
       "bytes": 15632
     },
     {
+      "path": "pytest.ini",
+      "sha256": "96a1937376a7479a5db34e532055cf7aea2fa9193aeb608a8b2a09304d6b79e4",
+      "bytes": 42
+    },
+    {
       "path": "python/novel_studio_api/__init__.py",
       "sha256": "bacb3fea0262655b256e4eae6ef69fd359622dff737923f5470203bb096f112c",
       "bytes": 7605
@@ -9822,8 +9827,8 @@
     },
     {
       "path": "web/backend/tests/test_historical_revision.py",
-      "sha256": "b93a3ded31a78fa4f13812471d22dc1c08876d2f9893064b38eefe08a094a2af",
-      "bytes": 25910
+      "sha256": "dc07c80787507a9039bdbcc240008c1dad5362423d2b9e3e6e746cb90f207075",
+      "bytes": 26074
     },
     {
       "path": "web/backend/tests/test_interaction_freedom.py",

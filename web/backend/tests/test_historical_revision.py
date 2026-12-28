@@ -364,7 +364,9 @@ def crash(source, destination):
 w.os.replace = crash
 w.replace_state(Path(sys.argv[1]), json.loads(sys.stdin.read()), sys.argv[2])
 """
-    process = subprocess.run([sys.executable, '-c', script, str(workspace), expected],
+    # The child interpreter starts without pytest's import paths.
+    process = subprocess.run([sys.executable, '-c', script, str(Path(workspace).resolve()), expected],
+                             cwd=Path(__file__).resolve().parents[3] / 'scripts',
                              input=json.dumps(updated, ensure_ascii=False).encode('utf-8'),
                              capture_output=True, timeout=15)
     assert process.returncode == 79, process.stderr
