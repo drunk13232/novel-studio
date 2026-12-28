@@ -22,11 +22,19 @@ export function StudioDialog({title,children,onClose,className='',onCloseAutoFoc
 }){
  useUiTranslation('common');
  const focusReturn=useDialogFocusReturn();
+ const composing=useRef(false);
  return <Dialog.Root open onOpenChange={open=>{if(!open)onClose();}}>
   <Dialog.Portal container={document.querySelector<HTMLElement>('.studio')||undefined}>
    <Dialog.Overlay className="studio-overlay"/>
    <Dialog.Content className={'studio-dialog night-dialog '+className} aria-describedby={undefined}
     onOpenAutoFocus={focusReturn.onOpenAutoFocus}
+    onCompositionStartCapture={()=>{composing.current=true;}}
+    onCompositionEndCapture={()=>{composing.current=false;}}
+    onBlurCapture={()=>{composing.current=false;}}
+    onEscapeKeyDown={event=>{
+     // Radix handles Escape on the document before the input's own key handler.
+     if(event.isComposing||event.keyCode===229||composing.current)event.preventDefault();
+    }}
     onCloseAutoFocus={event=>{
      onCloseAutoFocus?.(event);
      if(!event.defaultPrevented)focusReturn.onCloseAutoFocus(event);

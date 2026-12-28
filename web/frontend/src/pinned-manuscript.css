@@ -1,0 +1,58 @@
+.studio .desk-reference-content:not([hidden]):has(> .pinned-reference.is-manuscript) {
+  display: flex;
+  flex-direction: column;
+}
+.studio .pinned-reference.is-manuscript {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
+  gap: 8px;
+  padding: 10px 14px 14px;
+  overflow: auto;
+}
+.studio .pinned-reference.is-manuscript > header { flex: none; }
+.studio .pinned-reference.is-manuscript > header strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.studio .pinned-reference.is-manuscript > header button { flex: none; }
+.studio .pinned-reference.is-manuscript > small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.studio .pinned-reference.is-manuscript .reference-mirror-note { margin: 0; }
+.studio .pinned-manuscript-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.studio .pinned-manuscript-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  padding: 4px 7px;
+  min-block-size: 30px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+  box-shadow: none;
+}
+.studio .pinned-manuscript-actions button:hover { background: var(--wash); }
+.studio .pinned-manuscript-actions button:nth-child(3) { margin-inline-start: auto; }
+.studio .pinned-reference.is-manuscript .split-document {
+  flex: 1;
+  min-block-size: 128px;
+  min-inline-size: 0;
+  height: auto;
+  margin: 0;
+  overflow: hidden;
+}
+.studio .pinned-reference.is-manuscript .cm-content { user-select: text; }
+.studio .pinned-reference.is-manuscript .cm-editor { height: 100%; }
+.studio .pinned-read-error { overflow-wrap: anywhere; }

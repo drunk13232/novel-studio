@@ -268,5 +268,16 @@
   "groupChapters": "ربط بفصل",
   "writingPoint": "العودة إلى آخر تعديل",
   "writingPointChanged": "تغيّر النص. لم يعد موضع الكتابة السابق يطابق هذه النسخة.",
-  "returnToTool_search": "العودة إلى نتائج البحث"
+  "returnToTool_search": "العودة إلى نتائج البحث",
+  "findChapter": "البحث عن فصل",
+  "chapterExample": "عنوان أو مجلد أو 3/12",
+  "volumeLabel": "المجلد {{number}}",
+  "chapterLabel": "الفصل {{number}}",
+  "allVolumes": "كل المجلدات",
+  "chapterFilter": "حالة النص",
+  "writtenChapter": "مع نص",
+  "unwrittenChapter": "مخطط",
+  "compareChapter": "مقارنة",
+  "noChapterMatch": "لا توجد فصول مطابقة",
+  "clearChapterSearch": "مسح البحث عن الفصول"
 }

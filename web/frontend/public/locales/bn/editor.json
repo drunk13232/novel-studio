@@ -290,5 +290,18 @@
   "jumpSearchPage": "পৃষ্ঠায় যান",
   "jumpSearchHint": "পৃষ্ঠা নম্বর লিখে Enter চাপুন",
   "previousSearchPage": "আগের পৃষ্ঠা",
-  "nextSearchPage": "পরের পৃষ্ঠা"
+  "nextSearchPage": "পরের পৃষ্ঠা",
+  "cmFind": "খুঁজুন",
+  "cmNext": "পরবর্তী",
+  "cmPrevious": "আগের",
+  "cmSelectAll": "সব নির্বাচন",
+  "cmMatchCase": "বড় ও ছোট হাতের অক্ষর মেলান",
+  "cmRegex": "রেগুলার এক্সপ্রেশন",
+  "cmWord": "সম্পূর্ণ শব্দ",
+  "cmReplace": "বদলান",
+  "cmReplaceAll": "সব বদলান",
+  "cmMatch": "বর্তমান মিল",
+  "cmLine": "লাইনে",
+  "cmReplacedAt": "$ নম্বর লাইনের মিল বদলানো হয়েছে",
+  "cmReplacements": "$টি মিল বদলানো হয়েছে"
 }

@@ -68,7 +68,15 @@ globalThis.__focusCheck={t:translate,useUiTranslation:()=>({i18n:{language:'zh-C
 const i18nStub=dataModule('export const t=globalThis.__focusCheck.t;export const useUiTranslation=globalThis.__focusCheck.useUiTranslation;');
 const apiStub=dataModule('export const api=globalThis.__focusCheck.api;');
 const runtimeUrl=dataModule(transpile(await readFile(new URL('../src/focus-runtime.ts',import.meta.url),'utf8')));
-async function shipping(file){let source=transpile(await readFile(new URL('../src/'+file,import.meta.url),'utf8'));source=source.replace(/^import ['"].+\.css['"];?$/gm,'').replace(/import\.meta\.env\.BASE_URL/g,JSON.stringify('/'));source=source.replace(/(from\s*['"])([^'"]+)(['"])/g,(_,left,spec,right)=>left+(spec==='./i18n'?i18nStub:spec==='./api'?apiStub:spec==='./focus-runtime'?runtimeUrl:import.meta.resolve(spec))+right);return import(dataModule(source));}
+const localModules = new Map([['./i18n',i18nStub],['./api',apiStub],['./focus-runtime',runtimeUrl]]);
+async function shippingURL(file){
+ let source=transpile(await readFile(new URL('../src/'+file,import.meta.url),'utf8'));
+ source=source.replace(/^import ['"].+\.css['"];?$/gm,'').replace(/import\.meta\.env\.BASE_URL/g,JSON.stringify('/'));
+ source=source.replace(/(from\s*['"])([^'"]+)(['"])/g,(_,left,spec,right)=>left+(localModules.get(spec)??import.meta.resolve(spec))+right);
+ return dataModule(source);
+}
+const shipping=async file=>import(await shippingURL(file));
+localModules.set('./manuscript-find',await shippingURL('manuscript-find.ts'));
 const {FocusTools}=await shipping('focus-tools.tsx');
 const {default:WritingEditor,userTyped}=await shipping('writing-editor.tsx');
 storageData.clear();window.addEventListener('studio-feedback',event=>feedback.push(event.detail));
@@ -109,6 +117,9 @@ try{
  function EditorHarness(){const [value,setValue]=useState(editorValue);return createElement(WritingEditor,{documentKey:'fixture-editor',value,editable,theme:'light',...editorOptions,activityScope:{project:'fixture',path:'chapters/chapter-1/draft.txt'},onChange:next=>{editorValue=next;changeCount++;setValue(next);},onSave:()=>saveCount++,onSelection:()=>{},onComposition:state=>compositions.push(state),onReady:()=>{}});}
  const renderEditor=async()=>{await act(async()=>editorRoot.render(createElement(EditorHarness)));await animationFrames();};
  await renderEditor();let view=EditorView.findFromDOM(document.querySelector('.cm-editor'));assert(view);checks++;
+ const idleState=view.state;
+ await renderEditor();
+ equal(view.state===idleState,true,'Refreshing parent callbacks must not reconfigure the editor');
  await act(async()=>view.dispatch({changes:{from:view.state.doc.length,insert:'新增'},selection:{anchor:view.state.doc.length+2},annotations:Transaction.userEvent.of('input.type')}));await animationFrames();const written=view.state.doc.toString();equal(written,'中文正文\n第二行新增');
  editorOptions={typewriter:true,typingSound:true,typingVolume:0.6};await renderEditor();equal(EditorView.findFromDOM(document.querySelector('.cm-editor')),view,'Switches do not recreate editor');equal(view.state.doc.toString(),written);
  let centered=0;const originalDispatch=view.dispatch.bind(view);view.dispatch=(...specifications)=>{for(const spec of specifications){const effects=spec?.effects?(Array.isArray(spec.effects)?spec.effects:[spec.effects]):[];centered+=effects.filter(effect=>effect.value?.y==='center').length;}originalDispatch(...specifications);};

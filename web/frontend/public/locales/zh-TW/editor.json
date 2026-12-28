@@ -290,5 +290,18 @@
   "jumpSearchPage": "跳至頁碼",
   "jumpSearchHint": "輸入頁碼後按 Enter",
   "previousSearchPage": "上一頁",
-  "nextSearchPage": "下一頁"
+  "nextSearchPage": "下一頁",
+  "cmFind": "尋找",
+  "cmNext": "下一處",
+  "cmPrevious": "上一處",
+  "cmSelectAll": "全選",
+  "cmMatchCase": "區分大小寫",
+  "cmRegex": "正規表示式",
+  "cmWord": "全字",
+  "cmReplace": "取代",
+  "cmReplaceAll": "全部取代",
+  "cmMatch": "目前符合項目",
+  "cmLine": "所在行",
+  "cmReplacedAt": "已取代第 $ 行的符合項目",
+  "cmReplacements": "已取代 $ 處"
 }

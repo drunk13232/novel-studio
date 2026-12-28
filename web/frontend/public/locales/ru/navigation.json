@@ -269,5 +269,16 @@
   "groupChapters": "Связанная глава",
   "writingPoint": "К последней правке",
   "writingPointChanged": "Текст изменился. Позиция последней правки не соответствует этой версии.",
-  "returnToTool_search": "К результатам поиска"
+  "returnToTool_search": "К результатам поиска",
+  "findChapter": "Найти главу",
+  "chapterExample": "Название, том или 3/12",
+  "volumeLabel": "Том {{number}}",
+  "chapterLabel": "Глава {{number}}",
+  "allVolumes": "Все тома",
+  "chapterFilter": "Состояние текста",
+  "writtenChapter": "С текстом",
+  "unwrittenChapter": "В плане",
+  "compareChapter": "Сравнить",
+  "noChapterMatch": "Нет подходящих глав",
+  "clearChapterSearch": "Очистить поиск глав"
 }

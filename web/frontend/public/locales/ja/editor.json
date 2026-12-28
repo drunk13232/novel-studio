@@ -290,5 +290,18 @@
   "jumpSearchPage": "ページへ移動",
   "jumpSearchHint": "ページ番号を入力して Enter キーを押す",
   "previousSearchPage": "前のページ",
-  "nextSearchPage": "次のページ"
+  "nextSearchPage": "次のページ",
+  "cmFind": "検索",
+  "cmNext": "次へ",
+  "cmPrevious": "前へ",
+  "cmSelectAll": "すべて選択",
+  "cmMatchCase": "大文字と小文字を区別",
+  "cmRegex": "正規表現",
+  "cmWord": "単語単位",
+  "cmReplace": "置換",
+  "cmReplaceAll": "すべて置換",
+  "cmMatch": "現在の一致",
+  "cmLine": "行番号",
+  "cmReplacedAt": "$ 行目の一致を置換しました",
+  "cmReplacements": "$ 件置換しました"
 }

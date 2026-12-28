@@ -290,5 +290,18 @@
   "jumpSearchPage": "Ga naar pagina",
   "jumpSearchHint": "Voer een paginanummer in en druk op Enter",
   "previousSearchPage": "Vorige pagina",
-  "nextSearchPage": "Volgende pagina"
+  "nextSearchPage": "Volgende pagina",
+  "cmFind": "Zoeken",
+  "cmNext": "Volgende",
+  "cmPrevious": "Vorige",
+  "cmSelectAll": "Alles selecteren",
+  "cmMatchCase": "Hoofdlettergevoelig",
+  "cmRegex": "Reguliere expressie",
+  "cmWord": "Hele woorden",
+  "cmReplace": "Vervangen",
+  "cmReplaceAll": "Alles vervangen",
+  "cmMatch": "Huidige treffer",
+  "cmLine": "op regel",
+  "cmReplacedAt": "Treffer op regel $ vervangen",
+  "cmReplacements": "$ treffers vervangen"
 }

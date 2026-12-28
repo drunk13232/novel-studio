@@ -290,5 +290,18 @@
   "jumpSearchPage": "Ir a la página",
   "jumpSearchHint": "Escribe el número de página y pulsa Intro",
   "previousSearchPage": "Página anterior",
-  "nextSearchPage": "Página siguiente"
+  "nextSearchPage": "Página siguiente",
+  "cmFind": "Buscar",
+  "cmNext": "Siguiente",
+  "cmPrevious": "Anterior",
+  "cmSelectAll": "Seleccionar todo",
+  "cmMatchCase": "Distinguir mayúsculas",
+  "cmRegex": "Expresión regular",
+  "cmWord": "Palabras completas",
+  "cmReplace": "Reemplazar",
+  "cmReplaceAll": "Reemplazar todo",
+  "cmMatch": "Coincidencia actual",
+  "cmLine": "en la línea",
+  "cmReplacedAt": "Coincidencia reemplazada en la línea $",
+  "cmReplacements": "Se reemplazaron $ coincidencias"
 }

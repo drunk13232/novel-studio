@@ -269,5 +269,16 @@
   "groupChapters": "บทที่เชื่อมโยง",
   "writingPoint": "กลับไปยังจุดที่แก้ไขล่าสุด",
   "writingPointChanged": "ข้อความเปลี่ยนไปแล้ว ตำแหน่งที่เขียนไว้ก่อนหน้านี้ไม่ตรงกับฉบับนี้",
-  "returnToTool_search": "กลับไปยังผลการค้นหา"
+  "returnToTool_search": "กลับไปยังผลการค้นหา",
+  "findChapter": "ค้นหาบท",
+  "chapterExample": "ชื่อบท ชื่อเล่ม หรือ 3/12",
+  "volumeLabel": "เล่มที่ {{number}}",
+  "chapterLabel": "บทที่ {{number}}",
+  "allVolumes": "ทุกเล่ม",
+  "chapterFilter": "สถานะเนื้อหา",
+  "writtenChapter": "มีเนื้อหา",
+  "unwrittenChapter": "ยังไม่ได้เขียน",
+  "compareChapter": "เทียบ",
+  "noChapterMatch": "ไม่พบบทที่ตรงกัน",
+  "clearChapterSearch": "ล้างการค้นหาบท"
 }

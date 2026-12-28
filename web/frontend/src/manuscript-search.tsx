@@ -1,7 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LoaderCircle, Search} from 'lucide-react';
-import {type Chapter, chapterNumber} from './chapter-index';
-import type {Volume} from './chapter-navigation';
+import {type Chapter, type Volume, chapterNumber} from './chapter-index';
 import {formatNumber, t, useUiTranslation} from './i18n';
 import {usePageState} from './library-shared';
 import {type SearchHit, type SearchReturn, searchOrigin, useManuscriptSearch} from './use-manuscript-search';

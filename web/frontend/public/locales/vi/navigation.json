@@ -269,5 +269,16 @@
   "groupChapters": "Chương liên kết",
   "writingPoint": "Về vị trí chỉnh sửa cuối",
   "writingPointChanged": "Văn bản đã thay đổi. Vị trí viết trước đó không còn khớp với phiên bản này.",
-  "returnToTool_search": "Quay lại kết quả tìm kiếm"
+  "returnToTool_search": "Quay lại kết quả tìm kiếm",
+  "findChapter": "Tìm chương",
+  "chapterExample": "Tiêu đề, tập hoặc 3/12",
+  "volumeLabel": "Tập {{number}}",
+  "chapterLabel": "Chương {{number}}",
+  "allVolumes": "Tất cả các tập",
+  "chapterFilter": "Tình trạng bản thảo",
+  "writtenChapter": "Đã có nội dung",
+  "unwrittenChapter": "Chưa viết",
+  "compareChapter": "Đối chiếu",
+  "noChapterMatch": "Không có chương phù hợp",
+  "clearChapterSearch": "Xóa tìm kiếm chương"
 }

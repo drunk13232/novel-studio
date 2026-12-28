@@ -205,5 +205,18 @@
   "jumpSearchPage": "Buka halaman",
   "jumpSearchHint": "Masukkan nomor halaman lalu tekan Enter",
   "previousSearchPage": "Halaman sebelumnya",
-  "nextSearchPage": "Halaman berikutnya"
+  "nextSearchPage": "Halaman berikutnya",
+  "cmFind": "Cari",
+  "cmNext": "Berikutnya",
+  "cmPrevious": "Sebelumnya",
+  "cmSelectAll": "Pilih semua",
+  "cmMatchCase": "Peka huruf besar/kecil",
+  "cmRegex": "Ekspresi reguler",
+  "cmWord": "Kata utuh",
+  "cmReplace": "Ganti",
+  "cmReplaceAll": "Ganti semua",
+  "cmMatch": "Hasil saat ini",
+  "cmLine": "di baris",
+  "cmReplacedAt": "Hasil pada baris $ diganti",
+  "cmReplacements": "$ hasil diganti"
 }

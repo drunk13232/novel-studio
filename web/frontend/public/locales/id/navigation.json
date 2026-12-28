@@ -257,5 +257,16 @@
   "commandWorld": "Elemen dunia",
   "writingPoint": "Kembali ke suntingan terakhir",
   "writingPointChanged": "Teks telah berubah. Posisi penulisan sebelumnya tidak lagi sesuai dengan versi ini.",
-  "returnToTool_search": "Kembali ke hasil pencarian"
+  "returnToTool_search": "Kembali ke hasil pencarian",
+  "findChapter": "Cari bab",
+  "chapterExample": "Judul, jilid, atau 3/12",
+  "volumeLabel": "Jilid {{number}}",
+  "chapterLabel": "Bab {{number}}",
+  "allVolumes": "Semua jilid",
+  "chapterFilter": "Status naskah",
+  "writtenChapter": "Ada teks",
+  "unwrittenChapter": "Direncanakan",
+  "compareChapter": "Bandingkan",
+  "noChapterMatch": "Tidak ada bab yang cocok",
+  "clearChapterSearch": "Hapus pencarian bab"
 }

@@ -320,5 +320,18 @@
   "jumpSearchPage": "Go to page",
   "jumpSearchHint": "Enter a page number and press Enter",
   "previousSearchPage": "Previous page",
-  "nextSearchPage": "Next page"
+  "nextSearchPage": "Next page",
+  "cmFind": "Find",
+  "cmNext": "Next",
+  "cmPrevious": "Previous",
+  "cmSelectAll": "Select all",
+  "cmMatchCase": "Match case",
+  "cmRegex": "Regex",
+  "cmWord": "Whole words",
+  "cmReplace": "Replace",
+  "cmReplaceAll": "Replace all",
+  "cmMatch": "Current match",
+  "cmLine": "on line",
+  "cmReplacedAt": "Replaced match on line $",
+  "cmReplacements": "Replaced $ matches"
 }

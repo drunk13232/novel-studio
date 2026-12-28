@@ -290,5 +290,18 @@
   "jumpSearchPage": "Pergi ke halaman",
   "jumpSearchHint": "Masukkan nombor halaman dan tekan Enter",
   "previousSearchPage": "Halaman sebelumnya",
-  "nextSearchPage": "Halaman seterusnya"
+  "nextSearchPage": "Halaman seterusnya",
+  "cmFind": "Cari",
+  "cmNext": "Seterusnya",
+  "cmPrevious": "Sebelumnya",
+  "cmSelectAll": "Pilih semua",
+  "cmMatchCase": "Peka huruf besar kecil",
+  "cmRegex": "Ungkapan nalar",
+  "cmWord": "Perkataan penuh",
+  "cmReplace": "Ganti",
+  "cmReplaceAll": "Ganti semua",
+  "cmMatch": "Padanan semasa",
+  "cmLine": "pada baris",
+  "cmReplacedAt": "Padanan pada baris $ diganti",
+  "cmReplacements": "$ padanan diganti"
 }

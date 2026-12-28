@@ -268,5 +268,16 @@
   "groupChapters": "Bab berkaitan",
   "writingPoint": "Kembali ke suntingan terakhir",
   "writingPointChanged": "Teks telah berubah. Kedudukan penulisan sebelumnya tidak lagi sepadan dengan versi ini.",
-  "returnToTool_search": "Kembali ke hasil carian"
+  "returnToTool_search": "Kembali ke hasil carian",
+  "findChapter": "Cari bab",
+  "chapterExample": "Tajuk, jilid atau 3/12",
+  "volumeLabel": "Jilid {{number}}",
+  "chapterLabel": "Bab {{number}}",
+  "allVolumes": "Semua jilid",
+  "chapterFilter": "Status teks",
+  "writtenChapter": "Ada teks",
+  "unwrittenChapter": "Dirancang",
+  "compareChapter": "Bandingkan",
+  "noChapterMatch": "Tiada bab yang sepadan",
+  "clearChapterSearch": "Kosongkan carian bab"
 }

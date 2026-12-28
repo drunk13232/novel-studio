@@ -1,4 +1,4 @@
-import React,{memo,useEffect,useMemo,useRef} from 'react';
+import React,{memo,useCallback,useEffect,useMemo,useRef} from 'react';
 import {t,useUiTranslation} from './i18n';
 import CodeMirror from '@uiw/react-codemirror';
 import {EditorView,keymap,ViewPlugin,Decoration,type DecorationSet,type ViewUpdate} from '@codemirror/view';
@@ -6,6 +6,19 @@ import {EditorState,Compartment,StateEffect,StateField} from '@codemirror/state'
 import {openSearchPanel} from '@codemirror/search';
 import {indentWithTab,undo,redo,historyField} from '@codemirror/commands';
 import {TypingAudio,notifyEditorActivity,type ActivityScope} from './focus-runtime';
+import {findPhrases,manuscriptFind,selectionFromFind} from './manuscript-find';
+
+const editorSetup = {
+ lineNumbers:false, foldGutter:false, highlightActiveLine:false, highlightActiveLineGutter:false,
+ autocompletion:false, closeBrackets:false, bracketMatching:false, highlightSelectionMatches:false,
+};
+
+function editorLanguage() {
+ return [
+  EditorView.contentAttributes.of({'aria-label':t('editor:manuscript'),spellcheck:'false',dir:'auto'}),
+  findPhrases(),
+ ];
+}
 // CodeMirror owns Undo/Redo. Keep at most eight small document states in this process.
 const editorStates=new Map<string,{json:any;top:number;size:number}>();
 function retainEditor(key:string,view:EditorView){if(view.state.doc.length>120000)return;const json=view.state.toJSON({history:historyField}),size=JSON.stringify(json).length;if(size>500000)return;editorStates.delete(key);editorStates.set(key,{json,top:view.scrollDOM.scrollTop,size});while(editorStates.size>8||Array.from(editorStates.values()).reduce((n,v)=>n+v.size,0)>1500000)editorStates.delete(editorStates.keys().next().value!);}
@@ -38,7 +51,7 @@ function editorLocator(view:EditorView,timer:React.RefObject<number|undefined>):
     return true;
   };
 }
-export type WritingSelection={text:string;from:number;to:number;userInitiated?:boolean};
+export type WritingSelection={text:string;from:number;to:number;userInitiated?:boolean;fromFind?:boolean};
 export type EditorPosition={anchor:number;head:number;top:number;revision?:string};
 /** A stable compartment changes presentation without replacing the editor/history. */
 const typewriterTheme=EditorView.theme({'.cm-content':{paddingTop:'var(--novel-typewriter-pad,4px)',paddingBottom:'var(--novel-typewriter-pad,4px)'}});
@@ -57,8 +70,15 @@ function WritingEditor({documentKey='',value,editable,theme,onChange,onSave,onSe
  const typingFrame=useRef<number|null>(null),compositionEdited=useRef(false);
  const audio=useRef<TypingAudio|null>(null);
  const restoring=useRef(false);
- const callbacks=useRef({onSave,onSelection,onComposition,onReady,onPosition,onActivity,activityScope,typewriter,typingSound,typingVolume,editable});callbacks.current={onSave,onSelection,onComposition,onReady,onPosition,onActivity,activityScope,typewriter,typingSound,typingVolume,editable};
- useEffect(()=>{editorRef.current?.dispatch({effects:attributes.reconfigure(EditorView.contentAttributes.of({'aria-label':t('editor:manuscript'),spellcheck:'false',dir:'auto'}))});},[i18n.language,ready,attributes]);
+ const handlers={onChange,onSave,onSelection,onComposition,onReady,onPosition,onActivity,activityScope,typewriter,typingSound,typingVolume,editable};
+ const callbacks=useRef(handlers);
+ callbacks.current=handlers;
+ // React CodeMirror reconfigures the whole view if this function or basicSetup changes.
+ const handleChange=useCallback((next:string,update:ViewUpdate)=>{
+  const edited=userTyped(update)||update.transactions.some(tr=>tr.isUserEvent('undo')||tr.isUserEvent('redo')||tr.isUserEvent('move'));
+  callbacks.current.onChange(next,edited?update.state.selection.main.head:undefined);
+ },[]);
+ useEffect(()=>{editorRef.current?.dispatch({effects:attributes.reconfigure(editorLanguage())});},[i18n.language,ready,attributes]);
  useEffect(()=>{editorRef.current?.dispatch({effects:typewriterCompartment.reconfigure(typewriter?[typewriterTheme,typewriterPadding]:[])});},[typewriter,typewriterCompartment]);
  useEffect(()=>{audio.current?.configure(typingSound,typingVolume);},[typingSound,typingVolume]);
  const cached=useMemo(()=>{const entry=editorStates.get(documentKey);return entry?.json.doc===value?entry:undefined;},[documentKey]);
@@ -73,23 +93,28 @@ function WritingEditor({documentKey='',value,editable,theme,onChange,onSave,onSe
    if(options.typingSound){if(!audio.current)audio.current=new TypingAudio(import.meta.env.BASE_URL+'sounds/typewriter-soft.wav');audio.current.configure(options.typingSound,options.typingVolume);audio.current.play();}
   });
  };
- const extensions=useMemo(()=>[reviewMarks,EditorView.lineWrapping,EditorState.lineSeparator.of('\n'),keymap.of([
+ const extensions=useMemo(()=>[reviewMarks,manuscriptFind,EditorView.lineWrapping,EditorState.lineSeparator.of('\n'),keymap.of([
   {key:'Mod-s',run:view=>{if(!view.composing)callbacks.current.onSave();return true;}},{key:'Mod-z',run:undo},{key:'Mod-y',run:redo},{key:'Mod-Shift-z',run:redo},{key:'Mod-f',run:openSearchPanel},{key:'Mod-h',run:openSearchPanel},indentWithTab]),
-  attributes.of(EditorView.contentAttributes.of({'aria-label':t('editor:manuscript'),spellcheck:'false',dir:'auto'})),
+  attributes.of(editorLanguage()),
   typewriterCompartment.of(typewriter?[typewriterTheme,typewriterPadding]:[]),
   EditorView.domEventHandlers({compositionstart:()=>{compositionEdited.current=false;callbacks.current.onComposition(true);},compositionend:(_event,view)=>{callbacks.current.onComposition(false);if(compositionEdited.current){compositionEdited.current=false;presentTyping(view);}},scroll:(_event,view)=>{if(restoring.current)return;const selection=view.state.selection.main;callbacks.current.onPosition?.({anchor:selection.anchor,head:selection.head,top:view.scrollDOM.scrollTop});}}),
   EditorView.updateListener.of(update=>{
-   if(update.selectionSet&&!restoring.current){const selection=update.state.selection.main;callbacks.current.onSelection({text:update.state.sliceDoc(selection.from,selection.to),from:selection.from,to:selection.to,userInitiated:update.transactions.some(transaction=>transaction.isUserEvent('select')||transaction.isUserEvent('input'))});callbacks.current.onPosition?.({anchor:selection.anchor,head:selection.head,top:update.view.scrollDOM.scrollTop});}
+   if(update.selectionSet&&!restoring.current){
+    const selection=update.state.selection.main;
+    const fromFind=selectionFromFind(update);
+    callbacks.current.onSelection({text:update.state.sliceDoc(selection.from,selection.to),from:selection.from,to:selection.to,
+      fromFind,userInitiated:update.transactions.some(tr=>tr.isUserEvent('select')||tr.isUserEvent('input'))});
+    callbacks.current.onPosition?.({anchor:selection.anchor,head:selection.head,top:update.view.scrollDOM.scrollTop});
+   }
    if(callbacks.current.editable&&!restoring.current&&userTyped(update)){
     notifyEditorActivity(callbacks.current.activityScope);callbacks.current.onActivity?.(callbacks.current.activityScope);
     if(update.view.composing)compositionEdited.current=true;
     else if(callbacks.current.typewriter||callbacks.current.typingSound)presentTyping(update.view);
    }
   })],[]);
- return <CodeMirror initialState={cached?{json:cached.json,fields:{history:historyField}}:undefined} value={value} height="100%" editable={editable} readOnly={!editable} theme={theme} extensions={extensions} onChange={(next,update)=>{
-  const edited=userTyped(update)||update.transactions.some(tr=>tr.isUserEvent('undo')||tr.isUserEvent('redo')||tr.isUserEvent('move'));
-  onChange(next,edited?update.state.selection.main.head:undefined);
- }} onCreateEditor={view=>{
+ return <CodeMirror initialState={cached?{json:cached.json,fields:{history:historyField}}:undefined}
+   value={value} height="100%" editable={editable} readOnly={!editable} theme={theme}
+   extensions={extensions} onChange={handleChange} basicSetup={editorSetup} onCreateEditor={view=>{
     editorRef.current=view;
     callbacks.current.onReady(()=>openSearchPanel(view));
     const restore=()=>{
@@ -107,6 +132,6 @@ function WritingEditor({documentKey='',value,editable,theme,onChange,onSave,onSe
     onRestore?.(restore);
     restore();
     onLocate?.(editorLocator(view,clearMark));
-  }} basicSetup={{lineNumbers:false,foldGutter:false,highlightActiveLine:false,highlightActiveLineGutter:false,autocompletion:false,closeBrackets:false,bracketMatching:false,highlightSelectionMatches:false}}/>;
+  }}/>;
 }
 export default memo(WritingEditor);

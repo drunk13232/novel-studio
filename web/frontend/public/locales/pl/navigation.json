@@ -268,5 +268,16 @@
   "groupChapters": "Powiązany rozdział",
   "writingPoint": "Wróć do ostatniej edycji",
   "writingPointChanged": "Tekst się zmienił. Poprzednie miejsce pisania nie pasuje już do tej wersji.",
-  "returnToTool_search": "Wróć do wyników wyszukiwania"
+  "returnToTool_search": "Wróć do wyników wyszukiwania",
+  "findChapter": "Znajdź rozdział",
+  "chapterExample": "Tytuł, tom lub 3/12",
+  "volumeLabel": "Tom {{number}}",
+  "chapterLabel": "Rozdział {{number}}",
+  "allVolumes": "Wszystkie tomy",
+  "chapterFilter": "Stan tekstu",
+  "writtenChapter": "Z tekstem",
+  "unwrittenChapter": "W planie",
+  "compareChapter": "Porównaj",
+  "noChapterMatch": "Nie znaleziono rozdziałów",
+  "clearChapterSearch": "Wyczyść wyszukiwanie rozdziałów"
 }

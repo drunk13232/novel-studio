@@ -290,5 +290,18 @@
   "jumpSearchPage": "Перейти до сторінки",
   "jumpSearchHint": "Введіть номер сторінки й натисніть Enter",
   "previousSearchPage": "Попередня сторінка",
-  "nextSearchPage": "Наступна сторінка"
+  "nextSearchPage": "Наступна сторінка",
+  "cmFind": "Знайти",
+  "cmNext": "Далі",
+  "cmPrevious": "Назад",
+  "cmSelectAll": "Виділити все",
+  "cmMatchCase": "Враховувати регістр",
+  "cmRegex": "Регулярний вираз",
+  "cmWord": "Цілі слова",
+  "cmReplace": "Замінити",
+  "cmReplaceAll": "Замінити все",
+  "cmMatch": "Поточний збіг",
+  "cmLine": "у рядку",
+  "cmReplacedAt": "Замінено збіг у рядку $",
+  "cmReplacements": "Кількість замін: $"
 }

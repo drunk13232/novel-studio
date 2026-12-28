@@ -269,5 +269,16 @@
   "groupChapters": "פרק מקושר",
   "writingPoint": "חזרה לעריכה האחרונה",
   "writingPointChanged": "הטקסט השתנה. מיקום הכתיבה הקודם כבר אינו תואם לגרסה זו.",
-  "returnToTool_search": "חזרה לתוצאות החיפוש"
+  "returnToTool_search": "חזרה לתוצאות החיפוש",
+  "findChapter": "חיפוש פרק",
+  "chapterExample": "כותרת, כרך או 3/12",
+  "volumeLabel": "כרך {{number}}",
+  "chapterLabel": "פרק {{number}}",
+  "allVolumes": "כל הכרכים",
+  "chapterFilter": "מצב הטקסט",
+  "writtenChapter": "עם טקסט",
+  "unwrittenChapter": "בתכנון",
+  "compareChapter": "השוואה",
+  "noChapterMatch": "לא נמצאו פרקים מתאימים",
+  "clearChapterSearch": "ניקוי חיפוש הפרקים"
 }

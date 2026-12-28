@@ -560,5 +560,14 @@
   "undoChoices": "撤回本次选择",
   "writingPoint": "回到落笔处",
   "writingPointChanged": "正文已变化，原落笔位置已失效。请在当前版本重新定位。",
-  "returnToTool_search": "返回检索结果"
+  "returnToTool_search": "返回检索结果",
+  "findChapter": "快速查章",
+  "chapterExample": "章名、卷名或 3/12",
+  "volumeLabel": "第{{number}}卷",
+  "chapterLabel": "第 {{number}} 章",
+  "allVolumes": "全部卷",
+  "chapterFilter": "按正文状态筛选",
+  "writtenChapter": "已有正文",
+  "unwrittenChapter": "待写",
+  "compareChapter": "对照"
 }

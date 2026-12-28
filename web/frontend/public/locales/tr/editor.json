@@ -290,5 +290,18 @@
   "jumpSearchPage": "Sayfaya git",
   "jumpSearchHint": "Sayfa numarasını girip Enter tuşuna basın",
   "previousSearchPage": "Önceki sayfa",
-  "nextSearchPage": "Sonraki sayfa"
+  "nextSearchPage": "Sonraki sayfa",
+  "cmFind": "Bul",
+  "cmNext": "Sonraki",
+  "cmPrevious": "Önceki",
+  "cmSelectAll": "Tümünü seç",
+  "cmMatchCase": "Büyük/küçük harf duyarlı",
+  "cmRegex": "Düzenli ifade",
+  "cmWord": "Tam sözcük",
+  "cmReplace": "Değiştir",
+  "cmReplaceAll": "Tümünü değiştir",
+  "cmMatch": "Geçerli eşleşme",
+  "cmLine": "Satır",
+  "cmReplacedAt": "$ numaralı satırdaki eşleşme değiştirildi",
+  "cmReplacements": "$ eşleşme değiştirildi"
 }

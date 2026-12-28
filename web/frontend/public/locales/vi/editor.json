@@ -290,5 +290,18 @@
   "jumpSearchPage": "Đi tới trang",
   "jumpSearchHint": "Nhập số trang rồi nhấn Enter",
   "previousSearchPage": "Trang trước",
-  "nextSearchPage": "Trang sau"
+  "nextSearchPage": "Trang sau",
+  "cmFind": "Tìm",
+  "cmNext": "Tiếp",
+  "cmPrevious": "Trước",
+  "cmSelectAll": "Chọn tất cả",
+  "cmMatchCase": "Phân biệt hoa thường",
+  "cmRegex": "Biểu thức chính quy",
+  "cmWord": "Nguyên từ",
+  "cmReplace": "Thay thế",
+  "cmReplaceAll": "Thay thế tất cả",
+  "cmMatch": "Kết quả hiện tại",
+  "cmLine": "ở dòng",
+  "cmReplacedAt": "Đã thay thế ở dòng $",
+  "cmReplacements": "Đã thay thế $ kết quả"
 }

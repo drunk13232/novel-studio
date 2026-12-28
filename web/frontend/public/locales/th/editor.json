@@ -290,5 +290,18 @@
   "jumpSearchPage": "ไปที่หน้า",
   "jumpSearchHint": "ป้อนหมายเลขหน้าแล้วกด Enter",
   "previousSearchPage": "หน้าก่อนหน้า",
-  "nextSearchPage": "หน้าถัดไป"
+  "nextSearchPage": "หน้าถัดไป",
+  "cmFind": "ค้นหา",
+  "cmNext": "ถัดไป",
+  "cmPrevious": "ก่อนหน้า",
+  "cmSelectAll": "เลือกทั้งหมด",
+  "cmMatchCase": "ตรงตามตัวพิมพ์",
+  "cmRegex": "นิพจน์ปรกติ",
+  "cmWord": "ทั้งคำ",
+  "cmReplace": "แทนที่",
+  "cmReplaceAll": "แทนที่ทั้งหมด",
+  "cmMatch": "ผลลัพธ์ปัจจุบัน",
+  "cmLine": "บรรทัดที่",
+  "cmReplacedAt": "แทนที่ในบรรทัดที่ $ แล้ว",
+  "cmReplacements": "แทนที่แล้ว $ รายการ"
 }

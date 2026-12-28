@@ -269,5 +269,16 @@
   "ordinalPrefix": "Hoofdstuk",
   "writingPoint": "Naar laatste bewerking",
   "writingPointChanged": "De tekst is gewijzigd. De vorige schrijfpositie komt niet meer overeen met deze versie.",
-  "returnToTool_search": "Terug naar zoekresultaten"
+  "returnToTool_search": "Terug naar zoekresultaten",
+  "findChapter": "Hoofdstuk zoeken",
+  "chapterExample": "Titel, deel of 3/12",
+  "volumeLabel": "Deel {{number}}",
+  "chapterLabel": "Hoofdstuk {{number}}",
+  "allVolumes": "Alle delen",
+  "chapterFilter": "Tekststatus",
+  "writtenChapter": "Met tekst",
+  "unwrittenChapter": "Gepland",
+  "compareChapter": "Vergelijken",
+  "noChapterMatch": "Geen overeenkomende hoofdstukken",
+  "clearChapterSearch": "Zoekopdracht wissen"
 }

@@ -268,5 +268,16 @@
   "groupChapters": "Bağlantılı bölüm",
   "writingPoint": "Son düzenlemeye dön",
   "writingPointChanged": "Metin değişti. Önceki yazma konumu artık bu sürümle eşleşmiyor.",
-  "returnToTool_search": "Arama sonuçlarına dön"
+  "returnToTool_search": "Arama sonuçlarına dön",
+  "findChapter": "Bölüm bul",
+  "chapterExample": "Başlık, cilt veya 3/12",
+  "volumeLabel": "Cilt {{number}}",
+  "chapterLabel": "Bölüm {{number}}",
+  "allVolumes": "Tüm ciltler",
+  "chapterFilter": "Metin durumu",
+  "writtenChapter": "Metin var",
+  "unwrittenChapter": "Planda",
+  "compareChapter": "Karşılaştır",
+  "noChapterMatch": "Eşleşen bölüm yok",
+  "clearChapterSearch": "Bölüm aramasını temizle"
 }

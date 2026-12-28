@@ -1,0 +1,89 @@
+/* CodeMirror supplies the search controls, focus commands and read-only behavior. */
+.studio .cm-editor .cm-panel.cm-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 8px 10px;
+  padding-inline-end: 35px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--ui-font, sans-serif);
+  font-size: 12px;
+  line-height: 1.4;
+  max-block-size: min(35dvh, 255px);
+  overflow: auto;
+}
+.studio .cm-panel.cm-search > .cm-textfield {
+  flex: 1 1 140px;
+  min-inline-size: min(100%, 125px);
+  max-inline-size: min(100%, 280px);
+  inline-size: 140px;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+.studio .cm-panel.cm-search > button.cm-button,
+.studio .cm-panel.cm-search > button[name=close] {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 28px;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-transform: none;
+  box-shadow: none;
+}
+.studio .cm-panel.cm-search > button[name=close] {
+  position: absolute;
+  inset: auto;
+  inset-block-start: 7px;
+  inset-inline-end: 3px;
+  inline-size: 27px;
+  font-size: 17px;
+  color: var(--muted);
+  border-color: transparent;
+  background: transparent;
+}
+.studio .cm-panel.cm-search > button:is(.cm-button,[name=close]):hover {
+  background: var(--wash);
+  color: var(--accent);
+}
+.studio .cm-panel.cm-search > label {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding-inline: 4px;
+  gap: 4px;
+  min-block-size: 26px;
+  white-space: normal;
+}
+.studio .cm-panel.cm-search > label > input[type=checkbox] {
+  margin: 0;
+  inline-size: 14px;
+  block-size: 14px;
+  min-height: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.studio .cm-panel.cm-search > br {
+  flex: 0 0 100%;
+  display: block;
+  block-size: 0;
+}
+.studio .split-document .cm-panel.cm-search {
+  gap: 4px;
+  padding-block: 6px;
+}
+.studio .split-document .cm-panel.cm-search .cm-textfield { max-inline-size: 100%; }
+.studio .split-document .cm-panel.cm-search > label { padding-inline: 1px; font-size: 11px; }

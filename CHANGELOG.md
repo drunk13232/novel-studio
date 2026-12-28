@@ -1,5 +1,13 @@
 # Changelog / 更新记录
 
+## 2.30.0 — Chapter finder and side-by-side reading (2026-12-28)
+
+- Find chapters in collapsed volumes without changing the saved outline. Use Alt+O, title and volume keywords, full-width or Chinese chapter numbers, or a volume-local address such as 3/12.
+- Select with the keyboard, filter planned or written chapters and compare a saved chapter with Ctrl+Enter. Use stable chapter identities when different volumes share the same chapter number.
+- Keep the outline in place while filtering. Bound each results page to 24 options and defer offscreen layout in large outlines.
+- A pinned mirror tracks the current draft and reads a fresh copy on departure. Cancel obsolete reads and reject wrong-path responses. Provide local find, reload and retry in the read-only pane.
+- Localize the editor search panel and protect the chapter chooser from IME cancellation. No project or manuscript migration is required.
+
 ## 2.29.0 — Full-text search and match navigation (2026-12-27)
 
 - Count all literal, non-overlapping hits in the current manuscript scope. Page through 64 matches per request, eight at a time. Existing review and automation callers retain their bounded response.

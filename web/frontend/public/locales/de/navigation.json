@@ -268,5 +268,16 @@
   "groupChapters": "Verknüpftes Kapitel",
   "writingPoint": "Zur letzten Änderung",
   "writingPointChanged": "Der Text wurde geändert. Die letzte Schreibposition passt nicht mehr zu dieser Fassung.",
-  "returnToTool_search": "Zurück zu den Suchergebnissen"
+  "returnToTool_search": "Zurück zu den Suchergebnissen",
+  "findChapter": "Kapitel finden",
+  "chapterExample": "Titel, Band oder 3/12",
+  "volumeLabel": "Band {{number}}",
+  "chapterLabel": "Kapitel {{number}}",
+  "allVolumes": "Alle Bände",
+  "chapterFilter": "Manuskriptstatus",
+  "writtenChapter": "Mit Text",
+  "unwrittenChapter": "Geplant",
+  "compareChapter": "Vergleichen",
+  "noChapterMatch": "Keine passenden Kapitel",
+  "clearChapterSearch": "Kapitelsuche löschen"
 }

@@ -268,5 +268,16 @@
   "groupChapters": "संबंधित अध्याय",
   "writingPoint": "अंतिम संपादन पर लौटें",
   "writingPointChanged": "पाठ बदल गया है। पिछला लेखन स्थान इस संस्करण से मेल नहीं खाता।",
-  "returnToTool_search": "खोज परिणामों पर लौटें"
+  "returnToTool_search": "खोज परिणामों पर लौटें",
+  "findChapter": "अध्याय खोजें",
+  "chapterExample": "शीर्षक, खंड या 3/12",
+  "volumeLabel": "खंड {{number}}",
+  "chapterLabel": "अध्याय {{number}}",
+  "allVolumes": "सभी खंड",
+  "chapterFilter": "लेखन की स्थिति",
+  "writtenChapter": "पाठ मौजूद है",
+  "unwrittenChapter": "प्रस्तावित",
+  "compareChapter": "तुलना",
+  "noChapterMatch": "कोई अध्याय नहीं मिला",
+  "clearChapterSearch": "अध्याय की खोज साफ़ करें"
 }

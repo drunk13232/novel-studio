@@ -268,5 +268,16 @@
   "groupChapters": "منسلک باب",
   "writingPoint": "آخری ترمیم پر واپس جائیں",
   "writingPointChanged": "متن تبدیل ہو گیا ہے۔ پچھلی تحریری جگہ اب اس نسخے سے مطابقت نہیں رکھتی۔",
-  "returnToTool_search": "تلاش کے نتائج پر واپس جائیں"
+  "returnToTool_search": "تلاش کے نتائج پر واپس جائیں",
+  "findChapter": "باب تلاش کریں",
+  "chapterExample": "عنوان، جلد یا 3/12",
+  "volumeLabel": "جلد {{number}}",
+  "chapterLabel": "باب {{number}}",
+  "allVolumes": "تمام جلدیں",
+  "chapterFilter": "متن کی حالت",
+  "writtenChapter": "متن موجود ہے",
+  "unwrittenChapter": "مجوزہ",
+  "compareChapter": "موازنہ",
+  "noChapterMatch": "کوئی متعلقہ باب نہیں ملا",
+  "clearChapterSearch": "باب کی تلاش صاف کریں"
 }

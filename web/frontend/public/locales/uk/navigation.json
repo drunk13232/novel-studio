@@ -268,5 +268,16 @@
   "commandSnapshots": "Знімки твору",
   "writingPoint": "До останньої правки",
   "writingPointChanged": "Текст змінено. Позиція останньої правки більше не відповідає цій версії.",
-  "returnToTool_search": "До результатів пошуку"
+  "returnToTool_search": "До результатів пошуку",
+  "findChapter": "Знайти розділ",
+  "chapterExample": "Назва, том або 3/12",
+  "volumeLabel": "Том {{number}}",
+  "chapterLabel": "Розділ {{number}}",
+  "allVolumes": "Усі томи",
+  "chapterFilter": "Стан тексту",
+  "writtenChapter": "З текстом",
+  "unwrittenChapter": "У плані",
+  "compareChapter": "Порівняти",
+  "noChapterMatch": "Немає відповідних розділів",
+  "clearChapterSearch": "Очистити пошук розділів"
 }

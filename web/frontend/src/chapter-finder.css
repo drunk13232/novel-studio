@@ -1,0 +1,290 @@
+.studio .studio-nav .chapter-nav-heading {
+  gap: 6px;
+  padding-inline: 5px 0;
+  min-inline-size: 0;
+  flex: none;
+}
+.studio .chapter-nav-heading small {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.studio .chapter-nav-heading .chapter-create { order: 1; }
+.studio .chapter-nav-heading .chapter-expand,
+.studio .chapter-nav-heading .chapter-create,
+.studio .chapter-query button,
+.studio .chapter-selection button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-inline-size: 28px;
+  min-block-size: 28px;
+  padding: 3px 6px;
+  gap: 5px;
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid transparent;
+  box-shadow: none;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.studio .chapter-nav-heading .chapter-expand { color: var(--muted); }
+.studio .chapter-query {
+  display: flex;
+  position: relative;
+  flex: none;
+  align-items: center;
+  margin-block: 5px 7px;
+}
+.studio .chapter-query input.chapter-search {
+  margin: 0;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 34px;
+  padding: 6px 9px;
+  padding-inline-end: 33px;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 8px;
+}
+.studio .chapter-query button {
+  position: absolute;
+  inset-inline-end: 4px;
+  color: var(--muted);
+}
+.studio .chapter-query input:focus { border-color: var(--accent); }
+.studio .chapter-shelf {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: 1;
+  min-block-size: 80px;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+.studio .chapter-shelf > :is(.chapter-hits,.chapter-browse) {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+/* Leave the outline mounted at its reading position while the independent result list is active. */
+.studio .chapter-browse[inert] { visibility: hidden; pointer-events: none; }
+.studio .chapter-block { content-visibility: auto; }
+.studio .chapter-shelf .chapter-tree {
+  flex: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.studio .chapter-browse .volume-heading {
+  justify-content: flex-start;
+  text-align: start;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+}
+.studio .chapter-browse .volume-title {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.studio .chapter-browse .volume-heading[aria-current=page] {
+  background: var(--wash);
+  color: var(--accent);
+}
+.studio .chapter-browse .volume-heading b { margin-inline-start: auto; }
+.studio .chapter-results .chapter-link.chapter-result {
+  display: grid;
+  grid-template-columns: minmax(2.4em,auto) minmax(0,1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 53px;
+  margin: 0;
+  padding: 7px 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  text-align: start;
+  color: var(--ink);
+}
+.studio .chapter-results .chapter-result .chapter-number {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.studio .chapter-result-copy {
+  min-inline-size: 0;
+  text-align: start;
+  line-height: 1.45;
+  font-size: 14px;
+}
+.studio .chapter-result-copy .chapter-label,
+.studio .chapter-result-copy small bdi:first-child {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio .chapter-result-copy small {
+  display: flex;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: normal;
+}
+.studio .chapter-result-state {
+  max-inline-size: 14em;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.studio .chapter-shelf .chapter-results .chapter-result[aria-selected=true] {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: var(--wash);
+  color: var(--accent);
+}
+.studio .chapter-results .chapter-result[aria-selected=true] .chapter-number {
+  color: var(--accent);
+  opacity: 1;
+}
+.studio .chapter-selection {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-block-start: 9px;
+  border-block-start: 1px solid var(--line);
+  margin-block-start: 6px;
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.studio .chapter-selection output { color: var(--muted); white-space: nowrap; }
+.studio .chapter-selection .chapter-compare { margin-inline-start: auto; }
+.studio .chapter-selection .chapter-open {
+  color: var(--paper);
+  background: var(--accent);
+  border-color: var(--accent);
+  padding: 6px 13px;
+}
+.studio .chapter-selection .chapter-open:hover { filter: brightness(.92); }
+.studio .chapter-nav-heading button:hover,
+.studio .chapter-selection button:not(.chapter-open):not(:disabled):hover,
+.studio .chapter-query button:hover { background: var(--wash); color: var(--accent); }
+.studio .chapter-selection kbd,
+.studio .chapter-nav-heading .chapter-expand kbd {
+  color: inherit;
+  line-height: 1.4;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 400;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.studio .chapter-shelf.is-inline { container-type: inline-size; }
+.studio .is-inline .chapter-results .chapter-link.chapter-result {
+  grid-template-columns: minmax(1.8em,auto) minmax(0,1fr) auto;
+  gap: 5px;
+  padding: 5px 6px;
+  min-block-size: 46px;
+}
+.studio .is-inline .chapter-result .chapter-number,
+.studio .is-inline .chapter-result-copy small { font-size: 10px; }
+.studio .is-inline .chapter-result-copy { font-size: 12px; }
+.studio .is-inline .chapter-result-state {
+  max-inline-size: 4em;
+  font-size: 10px;
+}
+.studio .is-inline .chapter-result-state:not(.is-plan) { display: none; }
+.studio .is-inline .chapter-selection {
+  gap: 1px;
+  padding-block-start: 3px;
+  margin-block-start: 3px;
+  font-size: 11px;
+}
+.studio .is-inline .chapter-selection button { padding-inline: 3px; }
+.studio .is-inline .chapter-selection .chapter-compare {
+  overflow: hidden;
+  min-inline-size: 28px;
+  flex-shrink: 1;
+  font-size: 11px;
+}
+.studio .chapter-compare span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.studio .chapter-compare svg { flex: none; }
+.studio .chapter-shelf .chapter-search-empty {
+  overflow: auto;
+  margin-block: auto;
+  text-align: center;
+  padding: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.studio .chapter-shelf .chapter-search-empty button {
+  display: block;
+  margin: 6px auto;
+  color: var(--accent);
+  border-color: var(--line);
+  background: var(--paper);
+}
+.studio .studio-dialog.night-dialog.chapter-finder-dialog {
+  width: min(640px, calc(100dvw / var(--ui-scale,1) - 32px));
+  top: max(24px, calc((100dvh / var(--ui-scale,1) - 650px) / 2));
+  transform: translateX(-50%);
+  height: auto;
+  max-width: none;
+  max-height: min(650px, calc(100dvh / var(--ui-scale,1) - 48px));
+  display: flex;
+  flex-direction: column;
+  padding: 18px 22px;
+  gap: 12px;
+}
+.studio .chapter-finder-dialog .chapter-shelf { flex-grow: 0; }
+.studio .studio-dialog.chapter-finder-dialog > .dialog-heading {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  position: static;
+  border: 0;
+}
+.studio .chapter-finder-dialog .chapter-query { margin: 0; }
+.studio .chapter-finder-dialog .chapter-query input {
+  min-block-size: 42px;
+  font-size: 15px;
+  padding-inline-start: 13px;
+}
+.studio .chapter-filter { display: flex; gap: 8px; }
+.studio .chapter-filter select {
+  flex: 1;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-block: 7px;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+.studio .chapter-filter select:first-child:not(:only-child) { flex: 1.6; }
+.studio .chapter-menu-trigger kbd { margin-inline-start: auto; font-size: 11px; color: var(--muted); }
+.studio .studio-nav > .panel-resizer { inset-inline-end: 0; }
+[dir=rtl] .chapter-selection > button:not(.chapter-compare) svg { transform: scaleX(-1); }
+@container (max-width: 187px) {
+  .studio .is-inline .chapter-compare span { display: none; }
+}
+@media (max-width: 630px) {
+  .studio .chapter-selection { flex-wrap: wrap; }
+  .studio .chapter-selection kbd { display: none; }
+  .studio .studio-dialog.night-dialog.chapter-finder-dialog { padding: 14px; }
+  .studio .chapter-result-state { max-inline-size: 5em; }
+}

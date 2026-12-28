@@ -290,5 +290,18 @@
   "jumpSearchPage": "صفحے پر جائیں",
   "jumpSearchHint": "صفحہ نمبر لکھ کر Enter دبائیں",
   "previousSearchPage": "پچھلا صفحہ",
-  "nextSearchPage": "اگلا صفحہ"
+  "nextSearchPage": "اگلا صفحہ",
+  "cmFind": "تلاش کریں",
+  "cmNext": "اگلا",
+  "cmPrevious": "پچھلا",
+  "cmSelectAll": "سب منتخب کریں",
+  "cmMatchCase": "بڑے اور چھوٹے حروف کا فرق",
+  "cmRegex": "باقاعدہ اظہار",
+  "cmWord": "مکمل لفظ",
+  "cmReplace": "تبدیل کریں",
+  "cmReplaceAll": "سب تبدیل کریں",
+  "cmMatch": "موجودہ نتیجہ",
+  "cmLine": "سطر",
+  "cmReplacedAt": "سطر $ کا نتیجہ تبدیل ہو گیا",
+  "cmReplacements": "$ نتائج تبدیل ہو گئے"
 }

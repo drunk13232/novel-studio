@@ -268,5 +268,16 @@
   "groupChapters": "연결할 장",
   "writingPoint": "마지막 편집 위치로",
   "writingPointChanged": "본문이 변경되어 이전에 작성하던 위치를 복원할 수 없습니다.",
-  "returnToTool_search": "검색 결과로 돌아가기"
+  "returnToTool_search": "검색 결과로 돌아가기",
+  "findChapter": "장 빠르게 찾기",
+  "chapterExample": "제목, 권 이름 또는 3/12",
+  "volumeLabel": "제{{number}}권",
+  "chapterLabel": "제{{number}}장",
+  "allVolumes": "전체 권",
+  "chapterFilter": "본문 상태",
+  "writtenChapter": "본문 있음",
+  "unwrittenChapter": "미작성",
+  "compareChapter": "대조",
+  "noChapterMatch": "일치하는 장이 없습니다",
+  "clearChapterSearch": "장 검색 지우기"
 }

@@ -268,5 +268,16 @@
   "groupChapters": "Vincular capítulo",
   "writingPoint": "Voltar à última edição",
   "writingPointChanged": "O texto mudou. A posição de escrita anterior não corresponde mais a esta versão.",
-  "returnToTool_search": "Voltar aos resultados"
+  "returnToTool_search": "Voltar aos resultados",
+  "findChapter": "Localizar capítulo",
+  "chapterExample": "Título, volume ou 3/12",
+  "volumeLabel": "Volume {{number}}",
+  "chapterLabel": "Capítulo {{number}}",
+  "allVolumes": "Todos os volumes",
+  "chapterFilter": "Estado do texto",
+  "writtenChapter": "Com texto",
+  "unwrittenChapter": "Planejado",
+  "compareChapter": "Comparar",
+  "noChapterMatch": "Nenhum capítulo encontrado",
+  "clearChapterSearch": "Limpar a busca de capítulos"
 }

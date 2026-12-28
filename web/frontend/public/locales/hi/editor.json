@@ -290,5 +290,18 @@
   "jumpSearchPage": "पेज पर जाएँ",
   "jumpSearchHint": "पेज नंबर डालकर Enter दबाएँ",
   "previousSearchPage": "पिछला पृष्ठ",
-  "nextSearchPage": "अगला पृष्ठ"
+  "nextSearchPage": "अगला पृष्ठ",
+  "cmFind": "खोजें",
+  "cmNext": "अगला",
+  "cmPrevious": "पिछला",
+  "cmSelectAll": "सभी चुनें",
+  "cmMatchCase": "अक्षरों का केस मिलाएँ",
+  "cmRegex": "रेगुलर एक्सप्रेशन",
+  "cmWord": "पूरा शब्द",
+  "cmReplace": "बदलें",
+  "cmReplaceAll": "सभी बदलें",
+  "cmMatch": "मौजूदा मिलान",
+  "cmLine": "पंक्ति",
+  "cmReplacedAt": "पंक्ति $ का मिलान बदला गया",
+  "cmReplacements": "$ मिलान बदले गए"
 }

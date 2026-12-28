@@ -1,6 +1,7 @@
 import {t as translateUI,useUiTranslation} from './i18n';
 import {useEffect,useState} from 'react';
-import {chapterNumber, type Chapter} from './chapter-index';
+import {chapterNumber, type Chapter, type Volume} from './chapter-index';
+import {chineseChapterNumber as chinese} from './navigation-query';
 import {indexCommands} from './command-groups';
 import {Command} from 'cmdk';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -32,6 +33,7 @@ type CommandProps = {
   project: string | null;
   books: {id: string; title: string; genre?: string; writing?: {form?: string}}[];
   chapters: Chapter[];
+  volumes?: Volume[];
   localActions?: Omit<Row, 'group'>[];
   onSideReference: (tab: DeskTab) => void;
   onNewNovel: () => void;
@@ -50,13 +52,6 @@ type CommandProps = {
   onNewCharacter: () => void;
   onBackup: () => void;
 };
-
-function chinese(n: number): string {
-  const digits = '零一二三四五六七八九';
-  if (n < 10) return digits[n];
-  if (n >= 100) return String(n);
-  return (n < 20 ? '' : digits[Math.floor(n / 10)]) + '十' + (n % 10 ? digits[n % 10] : '');
-}
 
 function libraryRows(data: LibraryResponse, kind: PaletteReference['kind']): PaletteReference[] {
   const rows: PaletteReference[] = (data.documents || []).map(doc => ({
@@ -99,7 +94,7 @@ function useCommandSources(project: string | null) {
 }
 
 export function CommandPalette({
-  project, books, chapters, localActions = [], onSideReference, onNewNovel, onImport, onClose,
+  project, books, chapters, volumes = [], localActions = [], onSideReference, onNewNovel, onImport, onClose,
   onNavigate, onBook, onChapter, onCharacter, onEntity, onReference, onSettings, onContinue,
   onNewChapter, onNewCharacter, onBackup, onKnowledge,
 }: CommandProps) {
@@ -114,6 +109,9 @@ export function CommandPalette({
    } catch { return []; }
  });
  const {references, entities, knowledge, incomplete} = useCommandSources(project);
+ const volumeNames = new Map(volumes.map(v => [v.id,{
+   label:translateUI('navigation:volumeLabel',{number:v.number}), number:v.number, title:v.title,
+ }]));
  const error = incomplete ? translateUI('navigation:someIndexesTemporarilyUnavailable') : '';
  const routes = project
    ? studioToolsFor(books.find(book => book.id === project)?.writing?.form || 'novel')
@@ -140,11 +138,16 @@ export function CommandPalette({
      const {path, title, number} = chapter;
      const story = path.startsWith('chapters/story/');
      const display = chapterNumber(chapter);
+     const volume = !story && volumeNames.get(chapter.volume_id);
      const keywords = story ? ['单篇', '短篇'] : [`第${display}章`, `第${chinese(display)}章`];
      if (!story && number !== display) keywords.push(`第${number}章`, `第${chinese(number)}章`);
+     if (volume) keywords.push(volume.title, volume.number + '/' + display, `第${chinese(volume.number)}卷`);
+     const label = story ? translateUI('navigation:standaloneManuscript') :
+       translateUI('navigation:chapterLabel', {number:display});
+     const prefix = volume && volumes.length > 1 ? volume.label + ' · ' : '';
      return {
        id: 'chapter:' + path, group: '正文', keywords,
-       label: story ? '单篇正文 · ' + title : `第 ${display} 章 · ${title}`,
+       label: prefix + label + ' · ' + title,
        run: () => onChapter(path),
        side: {key: 'write:' + path, page: 'write', path, title},
      };

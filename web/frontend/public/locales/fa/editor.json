@@ -290,5 +290,18 @@
   "jumpSearchPage": "رفتن به صفحه",
   "jumpSearchHint": "شمارهٔ صفحه را وارد کنید و Enter را بزنید",
   "previousSearchPage": "صفحه قبلی",
-  "nextSearchPage": "صفحه بعدی"
+  "nextSearchPage": "صفحه بعدی",
+  "cmFind": "جستجو",
+  "cmNext": "بعدی",
+  "cmPrevious": "قبلی",
+  "cmSelectAll": "انتخاب همه",
+  "cmMatchCase": "حساس به بزرگی حروف",
+  "cmRegex": "عبارت منظم",
+  "cmWord": "واژهٔ کامل",
+  "cmReplace": "جایگزینی",
+  "cmReplaceAll": "جایگزینی همه",
+  "cmMatch": "تطابق کنونی",
+  "cmLine": "در سطر",
+  "cmReplacedAt": "تطابق در سطر $ جایگزین شد",
+  "cmReplacements": "$ مورد جایگزین شد"
 }

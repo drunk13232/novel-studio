@@ -560,5 +560,14 @@
   "undoChoices": "Undo these choices",
   "writingPoint": "Back to last edit",
   "writingPointChanged": "The text has changed. The previous writing position no longer matches this version.",
-  "returnToTool_search": "Back to search results"
+  "returnToTool_search": "Back to search results",
+  "findChapter": "Find a chapter",
+  "chapterExample": "Title, volume or 3/12",
+  "volumeLabel": "Volume {{number}}",
+  "chapterLabel": "Chapter {{number}}",
+  "allVolumes": "All volumes",
+  "chapterFilter": "Manuscript status",
+  "writtenChapter": "With text",
+  "unwrittenChapter": "Planned",
+  "compareChapter": "Compare"
 }

@@ -269,5 +269,16 @@
   "groupChapters": "関連する章",
   "writingPoint": "前回の編集位置へ",
   "writingPointChanged": "本文が変更されたため、前回の編集位置を復元できません。",
-  "returnToTool_search": "検索結果に戻る"
+  "returnToTool_search": "検索結果に戻る",
+  "findChapter": "章をすばやく開く",
+  "chapterExample": "章名、巻名、または 3/12",
+  "volumeLabel": "第{{number}}巻",
+  "chapterLabel": "第{{number}}章",
+  "allVolumes": "すべての巻",
+  "chapterFilter": "本文の状態",
+  "writtenChapter": "本文あり",
+  "unwrittenChapter": "未執筆",
+  "compareChapter": "見比べる",
+  "noChapterMatch": "一致する章はありません",
+  "clearChapterSearch": "章の検索をクリア"
 }

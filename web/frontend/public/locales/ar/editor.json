@@ -290,5 +290,18 @@
   "jumpSearchPage": "انتقل إلى صفحة",
   "jumpSearchHint": "أدخل رقم الصفحة واضغط على Enter",
   "previousSearchPage": "الصفحة السابقة",
-  "nextSearchPage": "الصفحة التالية"
+  "nextSearchPage": "الصفحة التالية",
+  "cmFind": "بحث",
+  "cmNext": "التالي",
+  "cmPrevious": "السابق",
+  "cmSelectAll": "تحديد الكل",
+  "cmMatchCase": "مطابقة حالة الأحرف",
+  "cmRegex": "تعبير نمطي",
+  "cmWord": "كلمات كاملة",
+  "cmReplace": "استبدال",
+  "cmReplaceAll": "استبدال الكل",
+  "cmMatch": "التطابق الحالي",
+  "cmLine": "في السطر",
+  "cmReplacedAt": "تم استبدال التطابق في السطر $",
+  "cmReplacements": "عدد التطابقات المستبدلة $"
 }

@@ -290,5 +290,18 @@
   "jumpSearchPage": "מעבר לעמוד",
   "jumpSearchHint": "יש להקליד מספר עמוד וללחוץ על Enter",
   "previousSearchPage": "העמוד הקודם",
-  "nextSearchPage": "העמוד הבא"
+  "nextSearchPage": "העמוד הבא",
+  "cmFind": "חיפוש",
+  "cmNext": "הבא",
+  "cmPrevious": "הקודם",
+  "cmSelectAll": "בחירת הכול",
+  "cmMatchCase": "התאמת רישיות",
+  "cmRegex": "ביטוי רגולרי",
+  "cmWord": "מילים שלמות",
+  "cmReplace": "החלפה",
+  "cmReplaceAll": "החלפת הכול",
+  "cmMatch": "ההתאמה הנוכחית",
+  "cmLine": "בשורה",
+  "cmReplacedAt": "ההתאמה הוחלפה בשורה $",
+  "cmReplacements": "הוחלפו $ התאמות"
 }

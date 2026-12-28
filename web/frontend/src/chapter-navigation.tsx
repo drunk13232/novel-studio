@@ -1,20 +1,34 @@
-import {memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef} from 'react';
-import type {Dispatch, SetStateAction} from 'react';
+import {memo, useCallback, useEffect, useLayoutEffect, useRef} from 'react';
+import type {Dispatch, ReactNode, SetStateAction} from 'react';
 import {ChevronLeft, ChevronRight} from 'lucide-react';
 import {t, useUiTranslation} from './i18n';
-import {ListActions, type ObjectAction} from './object-actions';
-import {chapterKey, chapterNumber, groupChapters, type Chapter, type ChapterIndex} from './chapter-index';
-import {chapterMatches} from './navigation-query';
+import {ListActions} from './object-actions';
+import {chapterKey, chapterNumber, type Chapter, type ChapterIndex, type Volume} from './chapter-index';
+import {ChapterFinder, type ChapterActions} from './chapter-finder';
 
-export type Volume = {id: string; number: number; title: string};
 type OpenChapter = (chapter: Chapter) => void;
+
+// Keep every button in the DOM for Tab, accessibility and the object menus.
+// Only long lists need layout containment. The browser remembers actual group
+// heights once measured, so scrolling is not tied to a particular font size.
+function groupRows(rows: ReactNode[]) {
+  const batch = 32;
+  if (rows.length <= batch * 3) return rows;
+  const blocks = [];
+  for (let start = 0; start < rows.length; start += batch) {
+    const items = rows.slice(start, start + batch);
+    blocks.push(<div key={start} className="chapter-block"
+      style={{containIntrinsicBlockSize:'auto ' + (items.length * 37) + 'px'}}>{items}</div>);
+  }
+  return blocks;
+}
 
 // Typing changes the editor's leave guard. Use its latest committed callback
 // without invalidating every row or select option on each keystroke.
-export function useChapterOpener(open: OpenChapter): OpenChapter {
-  const latest = useRef(open);
-  useLayoutEffect(() => { latest.current = open; }, [open]);
-  return useCallback((chapter: Chapter) => latest.current(chapter), []);
+export function useChapterHandler<Args extends unknown[], R>(handle: (...args: Args) => R) {
+  const latest = useRef(handle);
+  useLayoutEffect(() => { latest.current = handle; }, [handle]);
+  return useCallback((...args: Args) => latest.current(...args), []);
 }
 
 type ListProps = {
@@ -22,24 +36,15 @@ type ListProps = {
   volumes?: Volume[];
   compact: boolean;
   active?: Chapter;
-  query: string;
-  setQuery: (query: string) => void;
   closedVolumes: string[];
   setClosedVolumes: Dispatch<SetStateAction<string[]>>;
   onOpen: OpenChapter;
 };
 
 const ChapterRows = memo(function ChapterRows({
-  index, volumes, compact, active, query, setQuery, closedVolumes, setClosedVolumes, onOpen,
+  index, volumes, compact, active, closedVolumes, setClosedVolumes, onOpen,
 }: ListProps) {
   useUiTranslation('navigation');
-  const term = query.trim();
-  const matches = useMemo(() => {
-    if (!term) return index;
-    const chapters = index.chapters.filter(chapter => chapterMatches(chapter, term));
-    return {chapters, byVolume: groupChapters(chapters)};
-  }, [index, term]);
-
   const closed = new Set(closedVolumes);
   function toggle(id: string) {
     setClosedVolumes(ids => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id]);
@@ -61,36 +66,41 @@ const ChapterRows = memo(function ChapterRows({
     );
   }
 
-  const top = compact ? matches.chapters : matches.byVolume.get('');
-  return <>
-    {term && !matches.chapters.length && <div className="chapter-search-empty" role="status">
-      {t('navigation:noChapterMatch')}
-      <button onClick={() => setQuery('')}>{t('navigation:clearChapterSearch')}</button>
-    </div>}
-    {top?.map(chapter => row(chapter))}
-    {!compact && volumes?.map(volume => {
-      const expanded = !closed.has(volume.id);
-      return <section key={volume.id}>
-        <button className="volume-heading" aria-expanded={expanded} onClick={() => toggle(volume.id)}>
-          <span>{expanded ? '⌄' : '›'}</span>
-          {t('navigation:ordinalPrefix')}{volume.number} {t('navigation:volumeSeparator')}{volume.title}
-        </button>
-        {expanded && matches.byVolume.get(volume.id)?.map(chapter => row(chapter, true))}
-      </section>;
-    })}
-  </>;
+  if (compact) return groupRows(index.chapters.map(chapter => row(chapter)));
+  const known = new Set(volumes?.map(v => v.id));
+  const rows = index.chapters.filter(c => !c.volume_id || !known.has(c.volume_id)).map(c => row(c));
+  for (const volume of volumes || []) {
+    const expanded = !closed.has(volume.id);
+    const current = !expanded && active?.volume_id === volume.id ? active : undefined;
+    rows.push(<button key={'volume:' + volume.id} className="volume-heading"
+      aria-expanded={expanded} aria-current={current ? 'page' : undefined}
+      title={current ? volume.title + ' · ' + current.title : volume.title} onClick={() => toggle(volume.id)}>
+      <span aria-hidden="true">{expanded ? '⌄' : '›'}</span>
+      <span className="volume-title">{t('navigation:volumeLabel', {number:volume.number})} · {volume.title}</span>
+      {current && <b>{chapterNumber(current)}</b>}
+    </button>);
+    if (expanded) for (const chapter of index.byVolume.get(volume.id) || []) rows.push(row(chapter,true));
+  }
+  return groupRows(rows);
 });
 
 type DirectoryProps = ListProps & {
-  resolve: (key: string) => {label: string; actions: ObjectAction[]} | undefined;
+  resolve: ChapterActions;
+  onCreate: () => void;
+  onExpand: (query: string) => void;
+  onCompare: OpenChapter;
+  children?: ReactNode;
 };
 
-export function ChapterDirectory({resolve, ...list}: DirectoryProps) {
+export const ChapterDirectory = memo(function ChapterDirectory({
+  resolve, onCreate, onExpand, onCompare, children, ...list
+}: DirectoryProps) {
+  useUiTranslation(['navigation','editor']);
   const tree = useRef<HTMLDivElement>(null);
   const activeKey = list.active && chapterKey(list.active);
   useEffect(() => {
     const container = tree.current;
-    if (!activeKey || list.query.trim() || !container) return;
+    if (!activeKey || !container) return;
     const frame = requestAnimationFrame(() => {
       const active = container.querySelector<HTMLElement>('[aria-current="page"]');
       if (!active) return;
@@ -101,12 +111,20 @@ export function ChapterDirectory({resolve, ...list}: DirectoryProps) {
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [activeKey, list.query, list.closedVolumes]);
+  }, [activeKey, list.closedVolumes]);
 
-  return <ListActions attribute="data-chapter-key" resolve={resolve}>
+  const browse = <ListActions attribute="data-chapter-key" resolve={resolve}>
     <div className="chapter-tree" ref={tree}><ChapterRows {...list}/></div>
   </ListActions>;
-}
+  const heading = <>
+    <small>{t(children ? 'navigation:continuousManuscriptOptionalChapters' : 'navigation:chapterContents')}</small>
+    <button type="button" className="chapter-create" title={t('editor:createChapter')}
+      aria-label={t('editor:createChapter')} onClick={onCreate}>＋</button>
+  </>;
+  return <ChapterFinder index={list.index} active={list.active} volumes={list.volumes}
+    onOpen={list.onOpen} onCompare={onCompare}
+    inline={{heading, tree:browse, afterInput:children, resolve, onExpand}}/>;
+});
 
 type PickerProps = {
   index: ChapterIndex;
@@ -128,7 +146,7 @@ const ChapterPicker = memo(function ChapterPicker({index, current, compact, onOp
     {options?.map(chapter => {
       const key = chapterKey(chapter);
       const label = chapter.kind === 'story' ? t('navigation:standaloneManuscript')
-        : '第 ' + chapterNumber(chapter) + ' 章';
+        : t('navigation:chapterLabel', {number:chapterNumber(chapter)});
       return <option key={key} value={key}>
         {label} · {chapter.title}{!chapter.path ? t('navigation:plannedIndicator') : ''}
       </option>;

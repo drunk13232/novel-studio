@@ -1,14 +1,14 @@
 {
-  "version": "2.29.0",
-  "release_date": "2026-12-27",
+  "version": "2.30.0",
+  "release_date": "2026-12-28",
   "changes": [
-    "Search all saved manuscript matches, filter by volume or chapter, and jump straight to a page.",
-    "Choose chapter order, step through matches in the editor and return with Alt+Left. Changed and unsaved text stays protected.",
-    "See matches in chapter headings as well as the body. Return to the same occurrence when earlier chapters change.",
-    "Open long books and refresh searches with fewer file checks. Accessing one book no longer parses every project.",
-    "Skip requests for uninstalled optional language files and keep the existing fallback languages."
+    "Find a chapter with Alt+O or the sidebar, even in a collapsed volume. Type a title, a volume name or 3/12 for volume 3, chapter 12.",
+    "Use the arrow keys and Enter to switch. Press Ctrl+Enter to read another chapter beside a draft without leaving it.",
+    "Filter by volume or writing status. Long outlines keep their scroll position and no longer rebuild every row while searching.",
+    "Pinned chapters follow live edits and reload the saved version after switching. Search, refresh or retry directly in the read-only pane.",
+    "The editor and read-only search controls now use the interface language."
   ],
-  "runtime_validation": "Local Windows build. See the 2.29.0 acceptance report for scope and limitations.",
+  "runtime_validation": "Local Windows build. See the 2.30.0 acceptance report for scope and limitations.",
   "edition": "Daily Writing",
   "features": [
     "Character assistants, Python SDK and Codex MCP reuse one typed Action Registry and existing domain services.",

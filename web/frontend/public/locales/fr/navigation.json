@@ -269,5 +269,16 @@
   "groupLocations": "Lieu",
   "writingPoint": "Revenir à la dernière modification",
   "writingPointChanged": "Le texte a changé. Votre dernière position ne correspond plus à cette version.",
-  "returnToTool_search": "Retour aux résultats"
+  "returnToTool_search": "Retour aux résultats",
+  "findChapter": "Trouver un chapitre",
+  "chapterExample": "Titre, tome ou 3/12",
+  "volumeLabel": "Tome {{number}}",
+  "chapterLabel": "Chapitre {{number}}",
+  "allVolumes": "Tous les tomes",
+  "chapterFilter": "État du texte",
+  "writtenChapter": "Avec texte",
+  "unwrittenChapter": "Prévu",
+  "compareChapter": "Comparer",
+  "noChapterMatch": "Aucun chapitre trouvé",
+  "clearChapterSearch": "Effacer la recherche de chapitre"
 }

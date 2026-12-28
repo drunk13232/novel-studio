@@ -320,5 +320,18 @@
   "jumpSearchPage": "跳转页码",
   "jumpSearchHint": "输入页码后按回车",
   "previousSearchPage": "上一页",
-  "nextSearchPage": "下一页"
+  "nextSearchPage": "下一页",
+  "cmFind": "查找",
+  "cmNext": "下一处",
+  "cmPrevious": "上一处",
+  "cmSelectAll": "全选",
+  "cmMatchCase": "区分大小写",
+  "cmRegex": "正则表达式",
+  "cmWord": "全词",
+  "cmReplace": "替换",
+  "cmReplaceAll": "全部替换",
+  "cmMatch": "当前匹配",
+  "cmLine": "所在行",
+  "cmReplacedAt": "已替换第 $ 行的匹配",
+  "cmReplacements": "已替换 $ 处"
 }

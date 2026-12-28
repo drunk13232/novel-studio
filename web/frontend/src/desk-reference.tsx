@@ -1,17 +1,135 @@
-import {t as translateUI,useUiTranslation} from './i18n';
-import {lazy,Suspense,useState,useEffect} from 'react';
-import {api,type Content} from './api';
-import {base,useRemote,ErrorNote,Empty,imageUrl,type Data} from './library-shared';
+import {lazy, Suspense, useEffect, useState} from 'react';
+import {t, useUiTranslation} from './i18n';
+import {api, type Content} from './api';
+import {base, ErrorNote, Empty, imageUrl, type Data} from './library-shared';
 import {EntityReferences} from './knowledge-center';
 import type {DeskTab} from './desk-tabs';
-const WritingReference=lazy(()=>import('./writing-reference').then(m=>({default:m.WritingReference})));
-const WritingEditor=lazy(()=>import('./writing-editor'));
-const DocumentReader=lazy(()=>import('./reference-library').then(m=>({default:m.DocumentReader})));
-export function PinnedReference({project,tab,theme,onClose,onOpen,liveDocument,liveText}:{project:string;liveDocument?:Content|null;liveText?:string;tab:DeskTab;theme:'light'|'dark';onClose:()=>void;onOpen:(n:Data)=>void}){
- useUiTranslation(['editor','interaction']);
+import {PinnedManuscript} from './pinned-manuscript';
 
- const [file,setFile]=useState<Content|null>(null),[entity,setEntity]=useState<Data|null>(null),[error,setError]=useState(''),[source,setSource]=useState(project);
- useEffect(()=>{let active=true;setFile(null);setEntity(null);setError('');setSource(project);const load=async()=>{if(tab.page==='gallery'&&tab.target){const v=await api<Data>(base(project)+'/assets/'+tab.target);if(active)setEntity({...v,type:'asset'});}else if(tab.target?.startsWith('profile:')){const id=tab.target.slice(8);let v:Data;try{v=await api<Data>('/api/references/'+project+'/profiles/'+id);}catch{const enabled=await api<Data>('/api/references/'+project+'/enabled');v=enabled.profiles.find((v:Data)=>v.id===id);if(!v)throw Error('文风档案未明确关联当前作品');}if(active)setEntity({...v,type:'profile',name:v.title});}else if(['references','styles'].includes(tab.page)&&tab.target){let scope=project;try{await api<Data>('/api/references/'+project+'/documents/'+tab.target);}catch{const enabled=await api<Data>('/api/references/'+project+'/enabled');const d=enabled.documents.find((d:Data)=>d.id===tab.target);if(!d||d.source_scope!=='public')throw Error('文献未明确关联当前作品');scope='public';}if(active)setSource(scope);}else if(tab.page==='card'){}else if(tab.path){const f=await api<Content>(base(project)+'/files/content?path='+encodeURIComponent(tab.path));if(active)setFile(f);}else if(tab.page==='characters'&&tab.target){const c=await api<Data>(base(project)+'/characters/'+tab.target);if(active)setEntity(c);}else if(tab.target&&tab.page!=='references'&&tab.page!=='styles'){const type=tab.entityType||(tab.page==='timeline'?'event':'entity');const v=await api<Data>(base(project)+'/knowledge/entity?type='+type+'&id='+encodeURIComponent(tab.target));if(active)setEntity(v.entity);}};void load().catch(e=>{if(active)setError(String(e));});return()=>{active=false};},[project,tab.key]);
- const mirror=!!liveDocument&&liveDocument.path===tab.path;const visibleFile=mirror?{...liveDocument!,content:liveText??liveDocument!.content}:file;
- return <aside className="pinned-reference"><header><strong>◆ {tab.title}</strong><button onClick={onClose}>{translateUI("editor:collapseSplit")}</button></header><small>{translateUI("editor:pinnedReferenceWriterNotice")}</small><ErrorNote text={error}/>{tab.page==='card'?<Suspense fallback={<p>{translateUI("editor:openingChapterPlan")}</p>}><WritingReference project={project} chapterId={tab.target} path={tab.path} currentText="" onClose={onClose} tabRequest={{tab:'chapter',request:1}}/></Suspense>:visibleFile?<>{mirror&&<p className="reference-mirror-note">{translateUI("interaction:mirrorNote")}</p>}<div className="split-document"><Suspense fallback={<p>{translateUI("editor:openingReferenceManuscript")}</p>}><WritingEditor key={project+visibleFile.path} value={visibleFile.content.replace(/\r\n/g,'\n')} editable={false} theme={theme} onChange={()=>{}} onSave={()=>{}} onSelection={()=>{}} onComposition={()=>{}} onReady={()=>{}}/></Suspense></div><button onClick={()=>onOpen({type:'chapter',path:visibleFile.path})}>{translateUI("editor:editDocumentInMainPane")}</button></>:tab.target&&!tab.target.startsWith('profile:')&&['references','styles'].includes(tab.page)?<Suspense fallback={<p>{translateUI("editor:openingReferenceMaterials")}</p>}><DocumentReader scope={source} project={project} embedded id={tab.target} onClose={onClose}/></Suspense>:entity?.type==='asset'?<><img style={{maxWidth:'100%',objectFit:'contain'}} src={imageUrl(project,entity.id)} alt={entity.name}/><p>{entity.notes}</p></>:entity?.type==='profile'?<><h2>{entity.name}</h2><p>{translateUI("editor:confirmedStyleReferenceWriterNotice")}</p>{entity.directives?.map((t:string,i:number)=><p key={i}>{t}</p>)}</>:entity?<><h2>{entity.canonical?.name||entity.name}</h2><p>{entity.canonical?.identity?.summary||entity.summary}</p><p>{entity.canonical?.identity?.occupation||entity.identity}</p>{entity.canonical&&<><p>{entity.canonical.personality?.core_traits?.join('、')}</p><details><summary>{translateUI("editor:currentCharacterStateAuthorView")}</summary>{(entity.runtime?.writer_view||[]).map((v:Data,i:number)=><p key={i}>{v.text}</p>)}</details><details><summary>{translateUI("editor:currentKnowledgeHistoryHint")}</summary>{Object.entries(entity.knowledge||{}).map(([k,v])=><div key={k}><strong>{({knows:'知道',suspects:'怀疑',false_beliefs:'错误认知',does_not_know:'明确不知道'} as Data)[k]}</strong>{(v as Data[]).map((x:Data)=><p key={x.id}>{x.text}</p>)}</div>)}</details></>}<EntityReferences project={project} target={{type:entity.canonical?'character':entity.type||'entity',id:entity.canonical?.id||entity.id}} onOpen={onOpen}/><button onClick={()=>onOpen({type:entity.canonical?'character':entity.type||'entity',id:entity.canonical?.id||entity.id})}>{translateUI("editor:openFullDetails")}</button></>:<Empty text="从标签操作选择正文、人物、设定、事件或文献，可固定到右侧。其他页面请使用案头参考。"/>}</aside>;
+const WritingReference = lazy(() => import('./writing-reference').then(m => ({default:m.WritingReference})));
+const DocumentReader = lazy(() => import('./reference-library').then(m => ({default:m.DocumentReader})));
+
+type Props = {
+  project: string;
+  liveDocument?: Content | null;
+  liveText?: string;
+  tab: DeskTab;
+  theme: 'light' | 'dark';
+  onClose: () => void;
+  onOpen: (n: Data) => void;
+};
+type Details = Pick<Props, 'project' | 'tab' | 'onClose' | 'onOpen'>;
+
+export function PinnedReference({project, tab, theme, onClose, onOpen, liveDocument, liveText}: Props) {
+  useUiTranslation(['editor','interaction']);
+  const manuscript = tab.page === 'write' && tab.path;
+  const mirror = liveDocument && liveDocument.path === tab.path ? liveText ?? liveDocument.content : undefined;
+  return <aside className={'pinned-reference' + (manuscript ? ' is-manuscript' : '')}>
+    <header>
+      <strong title={tab.title}>◆ {tab.title}</strong>
+      <button type="button" onClick={onClose}>{t('editor:collapseSplit')}</button>
+    </header>
+    <small>{t('editor:pinnedReferenceWriterNotice')}</small>
+    {manuscript ?
+      <PinnedManuscript project={project} path={manuscript} liveText={mirror} theme={theme}
+        onOpen={() => onOpen({type:'chapter', path:manuscript})}/> :
+      tab.page === 'card' ?
+        <Suspense fallback={<p>{t('editor:openingChapterPlan')}</p>}>
+          <WritingReference project={project} chapterId={tab.target} path={tab.path} currentText=""
+            onClose={onClose} tabRequest={{tab:'chapter',request:1}}/>
+        </Suspense> :
+        <ReferenceDetails key={JSON.stringify([project,tab.key,tab.target,tab.entityType])}
+          project={project} tab={tab} onOpen={onOpen} onClose={onClose}/>}
+  </aside>;
+}
+
+type Reference = {entity?: Data; scope?: string};
+
+// A reference from the shared library must be explicitly enabled for this project.
+async function loadReference(project: string, tab: DeskTab): Promise<Reference> {
+  const {page, target} = tab;
+  if (!target) return {};
+  const refs = '/api/references/' + project;
+  if (page === 'gallery') {
+    const item = await api<Data>(base(project) + '/assets/' + target);
+    return {entity:{...item, type:'asset'}};
+  }
+  if (target.startsWith('profile:')) {
+    const id = target.slice(8);
+    let profile: Data;
+    try {
+      profile = await api<Data>(refs + '/profiles/' + id);
+    } catch {
+      const enabled = await api<Data>(refs + '/enabled');
+      profile = enabled.profiles.find((v:Data) => v.id === id);
+      if (!profile) throw new Error('文风档案未明确关联当前作品');
+    }
+    return {entity:{...profile, type:'profile', name:profile.title}};
+  }
+  if (page === 'references' || page === 'styles') {
+    try {
+      await api<Data>(refs + '/documents/' + target);
+      return {scope:project};
+    } catch {
+      const enabled = await api<Data>(refs + '/enabled');
+      const doc = enabled.documents.find((d:Data) => d.id === target);
+      if (!doc || doc.source_scope !== 'public') throw new Error('文献未明确关联当前作品');
+      return {scope:'public'};
+    }
+  }
+  if (page === 'characters') {
+    return {entity:await api<Data>(base(project) + '/characters/' + target)};
+  }
+  const type = tab.entityType || (page === 'timeline' ? 'event' : 'entity');
+  const result = await api<Data>(base(project) + '/knowledge/entity?type=' + type + '&id=' + encodeURIComponent(target));
+  return {entity:result.entity};
+}
+
+function ReferenceDetails({project, tab, onClose, onOpen}: Details) {
+  const [reference, setReference] = useState<Reference>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    void loadReference(project,tab).then(value => { if (active) setReference(value); })
+      .catch(e => { if (active) setError(String(e)); });
+    return () => { active = false; };
+  }, [project,tab.key,tab.page,tab.target,tab.entityType]);
+  if (error) return <ErrorNote text={error}/>;
+  const loading = <p>{t('editor:openingReferenceMaterials')}</p>;
+  if (!reference) return loading;
+  const {entity, scope} = reference;
+  if (scope && tab.target) return <Suspense fallback={loading}>
+    <DocumentReader scope={scope} project={project} embedded id={tab.target} onClose={onClose}/>
+  </Suspense>;
+  if (!entity) return <Empty text="从标签操作选择正文、人物、设定、事件或文献，可固定到右侧。其他页面请使用案头参考。"/>;
+  if (entity.type === 'asset') return <>
+    <img style={{maxWidth:'100%',objectFit:'contain'}} src={imageUrl(project,entity.id)} alt={entity.name}/>
+    <p>{entity.notes}</p>
+  </>;
+  if (entity.type === 'profile') return <>
+    <h2>{entity.name}</h2>
+    <p>{t('editor:confirmedStyleReferenceWriterNotice')}</p>
+    {entity.directives?.map((text:string,i:number) => <p key={i}>{text}</p>)}
+  </>;
+  const target = {type:entity.canonical ? 'character' : entity.type || 'entity', id:entity.canonical?.id || entity.id};
+  const knowledge: Record<string,string> = {knows:'知道',suspects:'怀疑',false_beliefs:'错误认知',does_not_know:'明确不知道'};
+  return <>
+    <h2>{entity.canonical?.name || entity.name}</h2>
+    <p>{entity.canonical?.identity?.summary || entity.summary}</p>
+    <p>{entity.canonical?.identity?.occupation || entity.identity}</p>
+    {entity.canonical && <>
+      <p>{entity.canonical.personality?.core_traits?.join('、')}</p>
+      <details><summary>{t('editor:currentCharacterStateAuthorView')}</summary>
+        {(entity.runtime?.writer_view || []).map((v:Data,i:number) => <p key={i}>{v.text}</p>)}
+      </details>
+      <details><summary>{t('editor:currentKnowledgeHistoryHint')}</summary>
+        {Object.entries(entity.knowledge || {}).map(([k,v]) => <div key={k}>
+          <strong>{knowledge[k]}</strong>
+          {(v as Data[]).map((x:Data) => <p key={x.id}>{x.text}</p>)}
+        </div>)}
+      </details>
+    </>}
+    <EntityReferences project={project} target={target} onOpen={onOpen}/>
+    <button type="button" onClick={() => onOpen(target)}>{t('editor:openFullDetails')}</button>
+  </>;
 }

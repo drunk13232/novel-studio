@@ -1,3 +1,5 @@
+export type Volume = {id: string; number: number; title: string};
+
 export type Chapter = {
   summary_pending?: string;
   kind?: string;

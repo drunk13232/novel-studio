@@ -269,5 +269,16 @@
   "groupChapters": "فصل مرتبط",
   "writingPoint": "بازگشت به آخرین ویرایش",
   "writingPointChanged": "متن تغییر کرده است. محل قبلی نوشتن دیگر با این نسخه مطابقت ندارد.",
-  "returnToTool_search": "بازگشت به نتایج جستجو"
+  "returnToTool_search": "بازگشت به نتایج جستجو",
+  "findChapter": "یافتن فصل",
+  "chapterExample": "عنوان، جلد یا 3/12",
+  "volumeLabel": "جلد {{number}}",
+  "chapterLabel": "فصل {{number}}",
+  "allVolumes": "همهٔ جلدها",
+  "chapterFilter": "وضعیت متن",
+  "writtenChapter": "دارای متن",
+  "unwrittenChapter": "در طرح",
+  "compareChapter": "مقایسه",
+  "noChapterMatch": "فصلی پیدا نشد",
+  "clearChapterSearch": "پاک کردن جستجوی فصل"
 }

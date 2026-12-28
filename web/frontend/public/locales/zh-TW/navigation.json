@@ -330,5 +330,16 @@
   "undoChoices": "撤回本次選擇",
   "writingPoint": "回到落筆處",
   "writingPointChanged": "正文已變更，原落筆位置已失效。請在目前版本重新定位。",
-  "returnToTool_search": "返回搜尋結果"
+  "returnToTool_search": "返回搜尋結果",
+  "findChapter": "快速找章節",
+  "chapterExample": "章名、卷名或 3/12",
+  "volumeLabel": "第{{number}}卷",
+  "chapterLabel": "第 {{number}} 章",
+  "allVolumes": "全部卷",
+  "chapterFilter": "依正文狀態篩選",
+  "writtenChapter": "已有正文",
+  "unwrittenChapter": "待寫",
+  "compareChapter": "對照",
+  "noChapterMatch": "沒有相符的章節",
+  "clearChapterSearch": "清除章節搜尋"
 }

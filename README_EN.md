@@ -1,4 +1,10 @@
-# Novel Studio · 2.29.0 Full-text search and match navigation
+# Novel Studio · 2.30.0 Chapter finder and side-by-side reading
+
+Press **Alt+O** to find a chapter by title, volume name or an address such as `3/12` for chapter 12 of volume 3. The sidebar includes matches in collapsed volumes without changing the outline. Use the dialog to filter by volume and to see written or planned chapters.
+
+Use ↑ and ↓ to select a result and Page Up or Page Down to navigate longer lists. Press **Ctrl+Enter** to compare beside your draft, or **Enter** to switch with the usual unsaved-edit checks. Selecting a planned chapter opens the creation form for confirmation.
+
+The read-only pane has its own text search. A mirror of the active document follows unsaved edits. After switching, it reads the saved version of the pinned document. Click Refresh to pick up external changes. For full-text search across saved documents, use Ctrl+Shift+F.
 
 **Continue writing** opens the last saved manuscript and restores the last edit when its revision matches. After looking back at an earlier passage, press **Alt+J** or choose **Back to last edit** in the status bar. This also works in an unsaved draft and never saves text by itself. Normal startup keeps your browsing position separate.
 

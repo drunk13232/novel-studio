@@ -290,5 +290,18 @@
   "jumpSearchPage": "Перейти к странице",
   "jumpSearchHint": "Укажите номер страницы и нажмите Enter",
   "previousSearchPage": "Предыдущая страница",
-  "nextSearchPage": "Следующая страница"
+  "nextSearchPage": "Следующая страница",
+  "cmFind": "Найти",
+  "cmNext": "Далее",
+  "cmPrevious": "Назад",
+  "cmSelectAll": "Выделить все",
+  "cmMatchCase": "Учитывать регистр",
+  "cmRegex": "Регулярное выражение",
+  "cmWord": "Слова целиком",
+  "cmReplace": "Заменить",
+  "cmReplaceAll": "Заменить все",
+  "cmMatch": "Текущее совпадение",
+  "cmLine": "в строке",
+  "cmReplacedAt": "Заменено совпадение в строке $",
+  "cmReplacements": "Заменено совпадений: $"
 }
