@@ -280,5 +280,15 @@
   "unwrittenChapter": "ยังไม่ได้เขียน",
   "compareChapter": "เทียบ",
   "noChapterMatch": "ไม่พบบทที่ตรงกัน",
-  "clearChapterSearch": "ล้างการค้นหาบท"
+  "clearChapterSearch": "ล้างการค้นหาบท",
+  "bookmarks": "ที่คั่นหนังสือ",
+  "bookmarkLabel": "ชื่อที่คั่น",
+  "bookmarkChapter": "บทนี้",
+  "bookmarkSearch": "ค้นหาข้อความ ชื่อ เล่ม หรือบท",
+  "bookmarkEmpty": "ไม่พบที่คั่นที่ตรงกัน",
+  "bookmarkMoved": "เนื้อหาเปลี่ยนไป จึงระบุตำแหน่งที่คั่นไม่ได้",
+  "bookmarkExists": "มีที่คั่นตรงนี้แล้ว",
+  "bookmarkSaveFirst": "บันทึกต้นฉบับก่อนเพิ่มที่คั่น",
+  "readingWriteFailed": "บันทึกตำแหน่งที่อ่านไม่ได้ โปรดลองอีกครั้ง",
+  "readingLoadFailed": "โหลดตำแหน่งที่อ่านไม่ได้ โปรดลองอีกครั้ง"
 }

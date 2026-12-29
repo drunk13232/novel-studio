@@ -2,5 +2,9 @@
   "localServiceConnectionFailed": "Tidak dapat menyambung ke perkhidmatan setempat. Semak sama ada perisian masih berjalan, kemudian cuba semula. Suntingan semasa dikekalkan; kejayaan penyimpanan atau pelaksanaan belum disahkan.",
   "remoteDataSendingCanceled": "Penghantaran bahan ke perkhidmatan jauh dibatalkan",
   "sessionValidationFailed": "Pengesahan sesi gagal, sila buka semula halaman",
-  "dismiss": "Tutup mesej ralat"
+  "dismiss": "Tutup mesej ralat",
+  "READING_CONFLICT": "Entri ini diubah di tempat lain. Muat semula senarai.",
+  "READING_REVISION": "Teks telah berubah. Kedudukan lama tidak digunakan.",
+  "BOOKMARK_POSITION": "Kedudukan tidak ditemui. Pilih lokasi dalam teks.",
+  "READING_INVALID": "Data bacaan rosak. Fail asal dikekalkan."
 }

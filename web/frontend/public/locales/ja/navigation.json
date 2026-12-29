@@ -280,5 +280,15 @@
   "unwrittenChapter": "未執筆",
   "compareChapter": "見比べる",
   "noChapterMatch": "一致する章はありません",
-  "clearChapterSearch": "章の検索をクリア"
+  "clearChapterSearch": "章の検索をクリア",
+  "bookmarks": "この本のしおり",
+  "bookmarkLabel": "しおりの名前",
+  "bookmarkChapter": "この章",
+  "bookmarkSearch": "本文の一節、名前、巻、章で検索",
+  "bookmarkEmpty": "該当するしおりはありません",
+  "bookmarkMoved": "本文が変わったため、しおりの位置を特定できません。",
+  "bookmarkExists": "この位置にはしおりがあります。",
+  "bookmarkSaveFirst": "本文を保存してからしおりを追加してください。",
+  "readingWriteFailed": "読んだ位置を保存できませんでした。もう一度お試しください。",
+  "readingLoadFailed": "読んだ位置を読み込めませんでした。もう一度お試しください。"
 }

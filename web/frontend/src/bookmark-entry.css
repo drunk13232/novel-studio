@@ -1,0 +1,20 @@
+.studio .studio-status .bookmark-trigger {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 1px 5px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+}
+.studio .studio-status .bookmark-trigger:hover {background: var(--wash);}
+.reader-prose article::highlight(studio-bookmark) {
+  background-color: color-mix(in srgb, #e8ad42 41%, transparent);
+}
+@media (max-width: 1050px) {
+  .studio .bookmark-trigger span {display: none;}
+}

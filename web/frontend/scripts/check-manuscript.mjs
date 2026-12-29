@@ -7,7 +7,8 @@ async function moduleURL(name) {
   const js = ts.transpileModule(source, {
     compilerOptions: {module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022},
   }).outputText;
-  const code = name === 'writing-point' ? js.replace('./writing-metrics-events', await moduleURL('writing-metrics-events')) : js;
+  const dependency = {'writing-point':'writing-metrics-events', bookmarks:'writing-point'}[name];
+  const code = dependency ? js.replace('./' + dependency, await moduleURL(dependency)) : js;
   return 'data:text/javascript;base64,' + Buffer.from(code).toString('base64');
 }
 async function load(name) { return import(await moduleURL(name)); }
@@ -166,3 +167,36 @@ for (const [before,after,ranges] of [
   assert.equal(composeChoices(p,ranges.map(()=>'disk')),after);
 }
 console.log('PASS — reviewed changes reconstruct both versions, including empty, inserted, deleted, whitespace and final lines');
+
+{
+  const {excerpt, bookmarkPreview, resolveBookmark, knownChapter} = await load('bookmarks');
+  const {indexChapters} = await load('chapter-index');
+  const source = normalized({content:'# 灯塔\r\n\r\n临海的🚢在返航。', line_ending:'CRLF'});
+  const at = source.indexOf('在');
+  const mark = {path, revision, start:at, end:at, exact:'', prefix:'临海的🚢', suffix:'在返航。'};
+  const selection = {...mark, exact:'在返航', end:at+3, suffix:'。'};
+  assert.deepEqual(resolveBookmark(source, revision, mark), {from:at, to:at});
+  assert.deepEqual(resolveBookmark('🌅' + source, 'next', mark), {from:at+2, to:at+2});
+  assert.deepEqual(resolveBookmark('🌅' + source, 'next', selection), {from:at+2, to:at+5});
+  for (const item of [mark, selection]) {
+    assert.equal(resolveBookmark(source + source, 'next', item), null, 'unchanged offset alone is unsafe');
+    assert.equal(resolveBookmark(source.replace('返航', '停泊'), 'next', item), null);
+    assert.equal(resolveBookmark(source, revision, {...item, end:at+1}), null);
+    assert.equal(resolveBookmark(source, revision, {...item, start:-1}), null);
+  }
+  const empty = {...mark, prefix:'', suffix:'', start:0, end:0};
+  assert.deepEqual(resolveBookmark(source, revision, empty), {from:0, to:0});
+  assert.equal(resolveBookmark(source, 'next', empty), null);
+  assert.equal(resolveBookmark(source, revision, {...empty, start:at-1, end:at-1}), null);
+  assert.equal(excerpt('水'.repeat(199) + '🌅灯'), '水'.repeat(199) + '🌅');
+  assert.equal(bookmarkPreview({...mark, prefix:'上一段\n\n'}), '在返航。');
+  assert.equal(bookmarkPreview(selection), '在返航');
+  const a = {path, number:2, display_number:1, chapter_id:'volume-a', title:'离港'};
+  const b = {path:'chapter-80', number:80, display_number:1, chapter_id:'volume-b', title:'离港'};
+  const index = indexChapters([a, b]);
+  assert.equal(knownChapter(index, {path, chapter_id:'volume-a'}), a);
+  assert.equal(knownChapter(index, {path, chapter_id:'volume-b'}), undefined);
+  assert.equal(knownChapter(index, {path:'chapter-80'}), b);
+  assert.equal(knownChapter(index, {path:'chapter-81'}), undefined);
+  console.log('PASS — caret, selection, UTF-16, modified text, ambiguous context and stable chapter identity');
+}

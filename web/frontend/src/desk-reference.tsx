@@ -4,6 +4,8 @@ import {api, type Content} from './api';
 import {base, ErrorNote, Empty, imageUrl, type Data} from './library-shared';
 import {EntityReferences} from './knowledge-center';
 import type {DeskTab} from './desk-tabs';
+import type {Bookmark} from './bookmarks';
+import {normalized} from './manuscript-text';
 import {PinnedManuscript} from './pinned-manuscript';
 
 const WritingReference = lazy(() => import('./writing-reference').then(m => ({default:m.WritingReference})));
@@ -12,6 +14,7 @@ const DocumentReader = lazy(() => import('./reference-library').then(m => ({defa
 type Props = {
   project: string;
   liveDocument?: Content | null;
+  bookmark?: Bookmark;
   liveText?: string;
   tab: DeskTab;
   theme: 'light' | 'dark';
@@ -20,7 +23,7 @@ type Props = {
 };
 type Details = Pick<Props, 'project' | 'tab' | 'onClose' | 'onOpen'>;
 
-export function PinnedReference({project, tab, theme, onClose, onOpen, liveDocument, liveText}: Props) {
+export function PinnedReference({project, tab, theme, onClose, onOpen, liveDocument, liveText, bookmark}: Props) {
   useUiTranslation(['editor','interaction']);
   const manuscript = tab.page === 'write' && tab.path;
   const mirror = liveDocument && liveDocument.path === tab.path ? liveText ?? liveDocument.content : undefined;
@@ -32,6 +35,7 @@ export function PinnedReference({project, tab, theme, onClose, onOpen, liveDocum
     <small>{t('editor:pinnedReferenceWriterNotice')}</small>
     {manuscript ?
       <PinnedManuscript project={project} path={manuscript} liveText={mirror} theme={theme}
+        bookmark={bookmark} liveRevision={bookmark && liveDocument && mirror === normalized(liveDocument) ? liveDocument.etag : undefined}
         onOpen={() => onOpen({type:'chapter', path:manuscript})}/> :
       tab.page === 'card' ?
         <Suspense fallback={<p>{t('editor:openingChapterPlan')}</p>}>

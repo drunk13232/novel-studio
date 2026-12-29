@@ -279,5 +279,15 @@
   "unwrittenChapter": "مجوزہ",
   "compareChapter": "موازنہ",
   "noChapterMatch": "کوئی متعلقہ باب نہیں ملا",
-  "clearChapterSearch": "باب کی تلاش صاف کریں"
+  "clearChapterSearch": "باب کی تلاش صاف کریں",
+  "bookmarks": "کتاب کے بُک مارکس",
+  "bookmarkLabel": "بُک مارک کا نام",
+  "bookmarkChapter": "یہ باب",
+  "bookmarkSearch": "اقتباس، نام، جلد یا باب تلاش کریں",
+  "bookmarkEmpty": "کوئی بُک مارک نہیں ملا",
+  "bookmarkMoved": "متن بدل گیا ہے۔ بُک مارک کی جگہ نہیں ملی۔",
+  "bookmarkExists": "یہاں پہلے سے بُک مارک ہے۔",
+  "bookmarkSaveFirst": "بُک مارک لگانے سے پہلے مسودہ محفوظ کریں۔",
+  "readingWriteFailed": "پڑھنے کی جگہ محفوظ نہیں ہوئی۔ دوبارہ کوشش کریں۔",
+  "readingLoadFailed": "پڑھنے کی جگہ لوڈ نہیں ہوئی۔ دوبارہ کوشش کریں۔"
 }

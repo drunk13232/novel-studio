@@ -1,3 +1,7 @@
 {
-  "dismiss": "Tutup pesan kesalahan"
+  "dismiss": "Tutup pesan kesalahan",
+  "READING_CONFLICT": "Entri ini diubah di tempat lain. Muat ulang daftar.",
+  "READING_REVISION": "Teks berubah. Posisi sebelumnya tidak diterapkan.",
+  "BOOKMARK_POSITION": "Posisi tidak ditemukan. Pilih lokasi pada teks.",
+  "READING_INVALID": "Data bacaan rusak. Berkas asli tetap disimpan."
 }

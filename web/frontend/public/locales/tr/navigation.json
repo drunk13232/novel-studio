@@ -279,5 +279,15 @@
   "unwrittenChapter": "Planda",
   "compareChapter": "Karşılaştır",
   "noChapterMatch": "Eşleşen bölüm yok",
-  "clearChapterSearch": "Bölüm aramasını temizle"
+  "clearChapterSearch": "Bölüm aramasını temizle",
+  "bookmarks": "Kitap ayraçları",
+  "bookmarkLabel": "Ayraç adı",
+  "bookmarkChapter": "Bu bölüm",
+  "bookmarkSearch": "Alıntı, ad, cilt veya bölüm ara",
+  "bookmarkEmpty": "Eşleşen ayraç yok",
+  "bookmarkMoved": "Metin değişti. Ayracın yeri bulunamadı.",
+  "bookmarkExists": "Bu konumda zaten ayraç var.",
+  "bookmarkSaveFirst": "Ayraç eklemeden önce metni kaydedin.",
+  "readingWriteFailed": "Okuma konumu kaydedilemedi. Tekrar deneyin.",
+  "readingLoadFailed": "Okuma konumu yüklenemedi. Tekrar deneyin."
 }

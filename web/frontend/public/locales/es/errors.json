@@ -2,5 +2,9 @@
   "localServiceConnectionFailed": "No se puede conectar con el servicio local. Comprueba que el programa sigue en ejecución y vuelve a intentarlo. Los cambios actuales se conservan, pero no se ha confirmado que se hayan guardado o ejecutado correctamente.",
   "remoteDataSendingCanceled": "Se ha cancelado el envío de datos al servicio remoto",
   "sessionValidationFailed": "Error al validar la sesión; vuelve a abrir la página",
-  "dismiss": "Cerrar mensaje de error"
+  "dismiss": "Cerrar mensaje de error",
+  "READING_CONFLICT": "Este registro cambió en otra ventana. Actualiza la lista.",
+  "READING_REVISION": "El texto cambió. No se aplicó la posición anterior.",
+  "BOOKMARK_POSITION": "No se pudo determinar la posición. Elige un punto en el texto.",
+  "READING_INVALID": "Los datos de lectura están dañados. Se conservó el archivo original."
 }

@@ -279,5 +279,15 @@
   "unwrittenChapter": "У плані",
   "compareChapter": "Порівняти",
   "noChapterMatch": "Немає відповідних розділів",
-  "clearChapterSearch": "Очистити пошук розділів"
+  "clearChapterSearch": "Очистити пошук розділів",
+  "bookmarks": "Закладки книги",
+  "bookmarkLabel": "Назва закладки",
+  "bookmarkChapter": "Цей розділ",
+  "bookmarkSearch": "Пошук за уривком, назвою, томом чи розділом",
+  "bookmarkEmpty": "Закладок не знайдено",
+  "bookmarkMoved": "Текст змінився. Не вдалося знайти місце закладки.",
+  "bookmarkExists": "Тут уже є закладка.",
+  "bookmarkSaveFirst": "Збережіть текст перед додаванням закладки.",
+  "readingWriteFailed": "Не вдалося зберегти позицію читання. Спробуйте ще раз.",
+  "readingLoadFailed": "Не вдалося завантажити позицію читання. Спробуйте ще раз."
 }

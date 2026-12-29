@@ -569,5 +569,15 @@
   "chapterFilter": "Manuscript status",
   "writtenChapter": "With text",
   "unwrittenChapter": "Planned",
-  "compareChapter": "Compare"
+  "compareChapter": "Compare",
+  "bookmarks": "Bookmarks",
+  "bookmarkLabel": "Bookmark name",
+  "bookmarkChapter": "This chapter",
+  "bookmarkSearch": "Search excerpts, names, volumes or chapters",
+  "bookmarkEmpty": "No matching bookmarks",
+  "bookmarkMoved": "The text changed. The bookmark could not be located.",
+  "bookmarkExists": "This position is already bookmarked.",
+  "bookmarkSaveFirst": "Save the manuscript before adding a bookmark.",
+  "readingWriteFailed": "Reading progress could not be saved. Try again.",
+  "readingLoadFailed": "Reading progress could not be loaded. Try again."
 }

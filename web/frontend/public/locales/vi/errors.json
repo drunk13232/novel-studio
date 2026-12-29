@@ -2,5 +2,9 @@
   "localServiceConnectionFailed": "Không thể kết nối dịch vụ cục bộ. Hãy kiểm tra phần mềm còn đang chạy rồi thử lại. Các chỉnh sửa hiện tại được giữ lại; chưa xác nhận việc lưu hoặc thực thi thành công.",
   "remoteDataSendingCanceled": "Đã hủy gửi dữ liệu tới dịch vụ từ xa",
   "sessionValidationFailed": "Xác minh phiên thất bại, vui lòng mở lại trang",
-  "dismiss": "Đóng thông báo lỗi"
+  "dismiss": "Đóng thông báo lỗi",
+  "READING_CONFLICT": "Mục này đã được sửa ở nơi khác. Hãy tải lại.",
+  "READING_REVISION": "Văn bản đã thay đổi. Không dùng lại vị trí cũ.",
+  "BOOKMARK_POSITION": "Không xác định được vị trí. Hãy chọn một điểm trong văn bản.",
+  "READING_INVALID": "Dữ liệu đọc bị hỏng. Tệp gốc vẫn được giữ lại."
 }

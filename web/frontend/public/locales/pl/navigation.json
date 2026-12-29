@@ -279,5 +279,15 @@
   "unwrittenChapter": "W planie",
   "compareChapter": "Porównaj",
   "noChapterMatch": "Nie znaleziono rozdziałów",
-  "clearChapterSearch": "Wyczyść wyszukiwanie rozdziałów"
+  "clearChapterSearch": "Wyczyść wyszukiwanie rozdziałów",
+  "bookmarks": "Zakładki książki",
+  "bookmarkLabel": "Nazwa zakładki",
+  "bookmarkChapter": "Ten rozdział",
+  "bookmarkSearch": "Szukaj fragmentu, nazwy, tomu lub rozdziału",
+  "bookmarkEmpty": "Nie znaleziono zakładek",
+  "bookmarkMoved": "Tekst się zmienił. Nie udało się odnaleźć zakładki.",
+  "bookmarkExists": "W tym miejscu jest już zakładka.",
+  "bookmarkSaveFirst": "Zapisz tekst przed dodaniem zakładki.",
+  "readingWriteFailed": "Nie udało się zapisać pozycji. Spróbuj ponownie.",
+  "readingLoadFailed": "Nie udało się wczytać pozycji. Spróbuj ponownie."
 }

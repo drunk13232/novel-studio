@@ -279,5 +279,15 @@
   "unwrittenChapter": "مخطط",
   "compareChapter": "مقارنة",
   "noChapterMatch": "لا توجد فصول مطابقة",
-  "clearChapterSearch": "مسح البحث عن الفصول"
+  "clearChapterSearch": "مسح البحث عن الفصول",
+  "bookmarks": "إشارات الكتاب",
+  "bookmarkLabel": "اسم الإشارة",
+  "bookmarkChapter": "هذا الفصل",
+  "bookmarkSearch": "ابحث بمقتطف أو اسم أو جزء أو فصل",
+  "bookmarkEmpty": "لا توجد إشارات مطابقة",
+  "bookmarkMoved": "تغيّر النص وتعذّر تحديد موضع الإشارة.",
+  "bookmarkExists": "توجد إشارة هنا بالفعل.",
+  "bookmarkSaveFirst": "احفظ المخطوطة قبل إضافة إشارة.",
+  "readingWriteFailed": "تعذّر حفظ موضع القراءة. أعد المحاولة.",
+  "readingLoadFailed": "تعذّر تحميل موضع القراءة. أعد المحاولة."
 }

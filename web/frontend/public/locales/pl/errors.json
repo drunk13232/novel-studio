@@ -2,5 +2,9 @@
   "localServiceConnectionFailed": "Nie można połączyć się z usługą lokalną. Sprawdź, czy program nadal działa, i spróbuj ponownie. Bieżące zmiany są zachowane, ale zapis lub wykonanie nie zostały potwierdzone.",
   "remoteDataSendingCanceled": "Anulowano wysyłanie materiałów do usługi zdalnej",
   "sessionValidationFailed": "Weryfikacja sesji nie powiodła się. Otwórz stronę ponownie.",
-  "dismiss": "Zamknij komunikat błędu"
+  "dismiss": "Zamknij komunikat błędu",
+  "READING_CONFLICT": "Wpis zmieniono w innym miejscu. Odśwież listę.",
+  "READING_REVISION": "Tekst się zmienił. Nie zastosowano poprzedniej pozycji.",
+  "BOOKMARK_POSITION": "Nie znaleziono pozycji. Wybierz miejsce w tekście.",
+  "READING_INVALID": "Dane czytania są uszkodzone. Oryginalny plik zachowano."
 }

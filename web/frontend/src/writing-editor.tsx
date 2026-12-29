@@ -28,7 +28,7 @@ const reviewMarks=StateField.define<DecorationSet>({
  update(value,tr){let next=tr.docChanged||tr.selection?Decoration.none:value;for(const e of tr.effects)if(e.is(reviewMark))next=e.value&&e.value.to>e.value.from?Decoration.set([Decoration.mark({class:'cm-revision-return'}).range(e.value.from,e.value.to)]):Decoration.none;return next;},
  provide:f=>EditorView.decorations.from(f)
 });
-export type RevisionLocate=(from:number,to:number,expectedBody?:string,mode?:'select'|'mark')=>boolean;
+export type RevisionLocate=(from:number,to:number,expectedBody?:string,mode?:'select'|'mark'|'preview')=>boolean;
 
 function editorLocator(view:EditorView,timer:React.RefObject<number|undefined>):RevisionLocate {
   return (from,to,expectedBody,mode=expectedBody===undefined?'select':'mark')=>{
@@ -38,12 +38,13 @@ function editorLocator(view:EditorView,timer:React.RefObject<number|undefined>):
     const start = clamp(from), end = clamp(to);
     // A review uses a temporary decoration and leaves the caret at its end.
     // Search selects the actual range, even when it checks the current body.
-    const mark = mode==='mark';
+    const mark = mode!=='select';
     view.dispatch({
       selection:{anchor:mark?end:start,head:end},
       effects:[EditorView.scrollIntoView(start,{y:'center'}),reviewMark.of(mark?{from:start,to:end}:null)],
     });
-    view.focus();
+    // A side-by-side preview must leave the writer's focus in the draft.
+    if (mode!=='preview') view.focus();
     window.clearTimeout(timer.current);
     if (mark) timer.current=window.setTimeout(()=>{
       if (view.dom.isConnected) view.dispatch({effects:reviewMark.of(null)});
@@ -51,6 +52,27 @@ function editorLocator(view:EditorView,timer:React.RefObject<number|undefined>):
     return true;
   };
 }
+// Opening a reference wraps the draft into a narrower column. Only follow a
+// caret the author could see before the split. Never reset intentional scrolling.
+function keepWritingLine(view:EditorView) {
+  if (!view.dom.isConnected || view.composing) return;
+  const {doc,selection} = view.state;
+  const {head} = selection.main;
+  const line = view.coordsAtPos(head);
+  const area = view.scrollDOM.getBoundingClientRect();
+  if (!line || line.top < area.top - 1 || line.bottom > area.bottom + 1) return;
+  requestAnimationFrame(() => {
+    if (!view.dom.isConnected || view.composing || view.state.doc !== doc || !view.state.selection.eq(selection)) return;
+    if (!view.hasFocus) {
+      const owner = view.dom.ownerDocument;
+      if (owner.activeElement !== owner.body) return;
+      view.focus();
+    }
+    view.dispatch({effects:EditorView.scrollIntoView(head, {y:'nearest'})});
+  });
+}
+
+export type ReadSelection=(expectedBody:string)=>{from:number;to:number}|null;
 export type WritingSelection={text:string;from:number;to:number;userInitiated?:boolean;fromFind?:boolean};
 export type EditorPosition={anchor:number;head:number;top:number;revision?:string};
 /** A stable compartment changes presentation without replacing the editor/history. */
@@ -62,7 +84,7 @@ const typewriterPadding=ViewPlugin.fromClass(class {
  destroy(){this.view.dom.style.removeProperty('--novel-typewriter-pad');}
 });
 export function userTyped(update:Pick<ViewUpdate,'docChanged'|'transactions'>){return update.docChanged&&update.transactions.some(transaction=>transaction.isUserEvent('input')||transaction.isUserEvent('delete'));}
-function WritingEditor({documentKey='',value,editable,theme,onChange,onSave,onSelection,onComposition,onReady,onLocate,initialPosition,onPosition,onRestore,typewriter=false,typingSound=false,typingVolume=0.25,onActivity,activityScope}:{documentKey?:string;value:string;editable:boolean;theme:'light'|'dark';onChange:(s:string,head?:number)=>void;onSave:()=>void;onSelection:(s:WritingSelection)=>void;onComposition:(v:boolean)=>void;onReady:(search:()=>void)=>void;onLocate?:(locate:RevisionLocate)=>void;initialPosition?:EditorPosition;onPosition?:(position:EditorPosition)=>void;onRestore?:(restore:()=>void)=>void;typewriter?:boolean;typingSound?:boolean;typingVolume?:number;onActivity?:(scope?:ActivityScope)=>void;activityScope?:ActivityScope;}){
+function WritingEditor({documentKey='',value,editable,theme,onChange,onSave,onSelection,onComposition,onReady,onLocate,initialPosition,onPosition,onRestore,typewriter=false,typingSound=false,typingVolume=0.25,onActivity,activityScope}:{documentKey?:string;value:string;editable:boolean;theme:'light'|'dark';onChange:(s:string,head?:number)=>void;onSave:()=>void;onSelection:(s:WritingSelection)=>void;onComposition:(v:boolean)=>void;onReady:(search:()=>void,selection:ReadSelection,keepLine:()=>void)=>void;onLocate?:(locate:RevisionLocate)=>void;initialPosition?:EditorPosition;onPosition?:(position:EditorPosition)=>void;onRestore?:(restore:()=>void)=>void;typewriter?:boolean;typingSound?:boolean;typingVolume?:number;onActivity?:(scope?:ActivityScope)=>void;activityScope?:ActivityScope;}){
  const {i18n,ready}=useUiTranslation('editor');
  const editorRef=useRef<EditorView|null>(null);
  const attributes=useMemo(()=>new Compartment(),[]),typewriterCompartment=useMemo(()=>new Compartment(),[]);
@@ -116,7 +138,13 @@ function WritingEditor({documentKey='',value,editable,theme,onChange,onSave,onSe
    value={value} height="100%" editable={editable} readOnly={!editable} theme={theme}
    extensions={extensions} onChange={handleChange} basicSetup={editorSetup} onCreateEditor={view=>{
     editorRef.current=view;
-    callbacks.current.onReady(()=>openSearchPanel(view));
+    callbacks.current.onReady(()=>openSearchPanel(view),expectedBody=>{
+      // Read the current caret on demand, even after restoring a cached editor.
+      // Moving the caret alone should not re-render the whole studio.
+      if(!view.dom.isConnected||view.composing||view.state.doc.toString()!==expectedBody)return null;
+      const {from,to}=view.state.selection.main;
+      return {from,to};
+    },()=>keepWritingLine(view));
     const restore=()=>{
       const selection=view.state.selection.main;
       const position=cached?{anchor:selection.anchor,head:selection.head,top:initialPosition?.top??cached.top}:initialPosition;

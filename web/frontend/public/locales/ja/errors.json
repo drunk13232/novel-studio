@@ -2,5 +2,9 @@
   "localServiceConnectionFailed": "ローカルサービスに接続できません。ソフトウェアが動作していることを確認してから再試行してください。現在の編集内容は保持されていますが、保存または実行の成功は確認できていません。",
   "remoteDataSendingCanceled": "リモートへの資料送信をキャンセルしました",
   "sessionValidationFailed": "セッションの検証に失敗しました。ページを開き直してください",
-  "dismiss": "エラー通知を閉じる"
+  "dismiss": "エラー通知を閉じる",
+  "READING_CONFLICT": "別の場所で更新されました。再読み込みしてください。",
+  "READING_REVISION": "本文が変わったため、以前の位置には移動していません。",
+  "BOOKMARK_POSITION": "位置を確認できません。本文内で選び直してください。",
+  "READING_INVALID": "読書記録が破損しています。元のファイルは保持されています。"
 }

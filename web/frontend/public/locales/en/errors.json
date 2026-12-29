@@ -25,5 +25,9 @@
   "FRONTEND_SELECTION_ALREADY_SUBMITTED": "This operation already submitted a task. Check its existing record before starting another.",
   "RECOVERY_CHANGED": "The recovery copy changed. The newer copy was kept; reopen the chapter to inspect it.",
   "RECOVERY_INVALID": "The recovery copy or its revision is invalid. The original file was kept; inspect it before retrying.",
-  "WORKSPACE_BUSY": "Another save or task is using this workspace. Current input is kept; wait for it to finish before retrying."
+  "WORKSPACE_BUSY": "Another save or task is using this workspace. Current input is kept; wait for it to finish before retrying.",
+  "READING_CONFLICT": "This entry changed elsewhere. Refresh to review it.",
+  "READING_REVISION": "The manuscript changed. The previous position was not applied.",
+  "BOOKMARK_POSITION": "Position unavailable. Choose a point in the text and try again.",
+  "READING_INVALID": "Reading data is damaged. The original file was preserved."
 }

@@ -1,5 +1,13 @@
 # Changelog / 更新记录
 
+## 2.31.0 — Bookmarks and reading progress (2026-12-29)
+
+- Add a bookmark with Ctrl+F2 at the current caret, a selected passage or the visible line in reading mode. The editor accounts for hidden titles, emoji and Windows line endings.
+- Open Alt+B to search excerpts, book volumes, chapter titles and custom bookmark names. Press Enter to return or Ctrl+Enter to compare the passage beside a draft.
+- Keep bookmarks in the existing local shelf. Check chapter identity and surrounding text after revisions. Show a warning if the passage cannot be placed reliably.
+- Restore bookmarks and notes from their respective recycle bins. Changes to a single record are checked against that record before saving.
+- Read and save progress by chapter without sending the entire notebook. A manual scroll takes precedence over a delayed response.
+
 ## 2.30.0 — Chapter finder and side-by-side reading (2026-12-28)
 
 - Find chapters in collapsed volumes without changing the saved outline. Use Alt+O, title and volume keywords, full-width or Chinese chapter numbers, or a volume-local address such as 3/12.

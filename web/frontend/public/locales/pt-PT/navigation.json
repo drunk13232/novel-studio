@@ -280,5 +280,15 @@
   "unwrittenChapter": "Planeado",
   "compareChapter": "Comparar",
   "noChapterMatch": "Não foram encontrados capítulos",
-  "clearChapterSearch": "Limpar a pesquisa de capítulos"
+  "clearChapterSearch": "Limpar a pesquisa de capítulos",
+  "bookmarks": "Marcadores do livro",
+  "bookmarkLabel": "Nome do marcador",
+  "bookmarkChapter": "Este capítulo",
+  "bookmarkSearch": "Procurar excerto, nome, volume ou capítulo",
+  "bookmarkEmpty": "Nenhum marcador encontrado",
+  "bookmarkMoved": "O texto mudou. Não foi possível localizar o marcador.",
+  "bookmarkExists": "Já existe um marcador aqui.",
+  "bookmarkSaveFirst": "Guarde o manuscrito antes de adicionar um marcador.",
+  "readingWriteFailed": "Não foi possível guardar a posição. Tente novamente.",
+  "readingLoadFailed": "Não foi possível carregar a posição. Tente novamente."
 }

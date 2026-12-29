@@ -279,5 +279,15 @@
   "unwrittenChapter": "Dirancang",
   "compareChapter": "Bandingkan",
   "noChapterMatch": "Tiada bab yang sepadan",
-  "clearChapterSearch": "Kosongkan carian bab"
+  "clearChapterSearch": "Kosongkan carian bab",
+  "bookmarks": "Penanda buku",
+  "bookmarkLabel": "Nama penanda buku",
+  "bookmarkChapter": "Bab ini",
+  "bookmarkSearch": "Cari petikan, nama, jilid atau bab",
+  "bookmarkEmpty": "Tiada penanda buku yang sepadan",
+  "bookmarkMoved": "Teks telah berubah. Kedudukan penanda tidak ditemui.",
+  "bookmarkExists": "Kedudukan ini sudah ditandakan.",
+  "bookmarkSaveFirst": "Simpan manuskrip sebelum menambah penanda buku.",
+  "readingWriteFailed": "Kedudukan bacaan gagal disimpan. Cuba lagi.",
+  "readingLoadFailed": "Kedudukan bacaan gagal dimuatkan. Cuba lagi."
 }

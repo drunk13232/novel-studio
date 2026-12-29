@@ -569,5 +569,15 @@
   "chapterFilter": "按正文状态筛选",
   "writtenChapter": "已有正文",
   "unwrittenChapter": "待写",
-  "compareChapter": "对照"
+  "compareChapter": "对照",
+  "bookmarks": "本书书签",
+  "bookmarkLabel": "书签名称",
+  "bookmarkChapter": "本章",
+  "bookmarkSearch": "搜索摘录、书签名或卷章",
+  "bookmarkEmpty": "没有匹配的书签",
+  "bookmarkMoved": "原文有变，无法确定书签位置。",
+  "bookmarkExists": "这里已有书签。",
+  "bookmarkSaveFirst": "请先保存正文，再添加书签。",
+  "readingWriteFailed": "阅读进度暂未保存，可重试。",
+  "readingLoadFailed": "无法读取进度，可重试。"
 }

@@ -280,5 +280,15 @@
   "unwrittenChapter": "בתכנון",
   "compareChapter": "השוואה",
   "noChapterMatch": "לא נמצאו פרקים מתאימים",
-  "clearChapterSearch": "ניקוי חיפוש הפרקים"
+  "clearChapterSearch": "ניקוי חיפוש הפרקים",
+  "bookmarks": "סימניות הספר",
+  "bookmarkLabel": "שם הסימנייה",
+  "bookmarkChapter": "הפרק הזה",
+  "bookmarkSearch": "חיפוש קטע, שם, כרך או פרק",
+  "bookmarkEmpty": "לא נמצאו סימניות מתאימות",
+  "bookmarkMoved": "הטקסט השתנה. לא ניתן לאתר את הסימנייה.",
+  "bookmarkExists": "כבר יש סימנייה כאן.",
+  "bookmarkSaveFirst": "יש לשמור את כתב היד לפני הוספת סימנייה.",
+  "readingWriteFailed": "שמירת המיקום נכשלה. אפשר לנסות שוב.",
+  "readingLoadFailed": "טעינת המיקום נכשלה. אפשר לנסות שוב."
 }

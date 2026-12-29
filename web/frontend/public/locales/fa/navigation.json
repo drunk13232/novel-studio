@@ -280,5 +280,15 @@
   "unwrittenChapter": "در طرح",
   "compareChapter": "مقایسه",
   "noChapterMatch": "فصلی پیدا نشد",
-  "clearChapterSearch": "پاک کردن جستجوی فصل"
+  "clearChapterSearch": "پاک کردن جستجوی فصل",
+  "bookmarks": "نشانک‌های کتاب",
+  "bookmarkLabel": "نام نشانک",
+  "bookmarkChapter": "این فصل",
+  "bookmarkSearch": "جستجوی گزیده، نام، جلد یا فصل",
+  "bookmarkEmpty": "نشانکی پیدا نشد",
+  "bookmarkMoved": "متن تغییر کرده و محل نشانک پیدا نشد.",
+  "bookmarkExists": "اینجا قبلاً نشانک گذاشته‌اید.",
+  "bookmarkSaveFirst": "پیش از افزودن نشانک، متن را ذخیره کنید.",
+  "readingWriteFailed": "موقعیت مطالعه ذخیره نشد. دوباره تلاش کنید.",
+  "readingLoadFailed": "موقعیت مطالعه بارگیری نشد. دوباره تلاش کنید."
 }

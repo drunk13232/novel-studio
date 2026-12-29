@@ -280,5 +280,15 @@
   "unwrittenChapter": "Chưa viết",
   "compareChapter": "Đối chiếu",
   "noChapterMatch": "Không có chương phù hợp",
-  "clearChapterSearch": "Xóa tìm kiếm chương"
+  "clearChapterSearch": "Xóa tìm kiếm chương",
+  "bookmarks": "Dấu trang",
+  "bookmarkLabel": "Tên dấu trang",
+  "bookmarkChapter": "Chương này",
+  "bookmarkSearch": "Tìm đoạn trích, tên, tập hoặc chương",
+  "bookmarkEmpty": "Không có dấu trang phù hợp",
+  "bookmarkMoved": "Văn bản đã thay đổi. Không tìm được vị trí dấu trang.",
+  "bookmarkExists": "Vị trí này đã có dấu trang.",
+  "bookmarkSaveFirst": "Hãy lưu bản thảo trước khi thêm dấu trang.",
+  "readingWriteFailed": "Không lưu được vị trí đọc. Hãy thử lại.",
+  "readingLoadFailed": "Không tải được vị trí đọc. Hãy thử lại."
 }

@@ -280,5 +280,15 @@
   "unwrittenChapter": "Prévu",
   "compareChapter": "Comparer",
   "noChapterMatch": "Aucun chapitre trouvé",
-  "clearChapterSearch": "Effacer la recherche de chapitre"
+  "clearChapterSearch": "Effacer la recherche de chapitre",
+  "bookmarks": "Signets du livre",
+  "bookmarkLabel": "Nom du signet",
+  "bookmarkChapter": "Ce chapitre",
+  "bookmarkSearch": "Rechercher un extrait, un nom, un tome ou un chapitre",
+  "bookmarkEmpty": "Aucun signet trouvé",
+  "bookmarkMoved": "Le texte a changé. Impossible de retrouver le signet.",
+  "bookmarkExists": "Il y a déjà un signet ici.",
+  "bookmarkSaveFirst": "Enregistrez le manuscrit avant d’ajouter un signet.",
+  "readingWriteFailed": "Échec de l’enregistrement de la position. Réessayez.",
+  "readingLoadFailed": "Échec du chargement de la position. Réessayez."
 }

@@ -2,5 +2,9 @@
   "localServiceConnectionFailed": "Kan geen verbinding maken met de lokale service. Controleer of de software nog draait en probeer het opnieuw. Je huidige wijzigingen blijven behouden; succesvol opslaan of uitvoeren is niet bevestigd.",
   "remoteDataSendingCanceled": "Verzending van gegevens naar externe service geannuleerd",
   "sessionValidationFailed": "Sessievalidatie mislukt; open de pagina opnieuw",
-  "dismiss": "Foutmelding sluiten"
+  "dismiss": "Foutmelding sluiten",
+  "READING_CONFLICT": "Dit item is elders gewijzigd. Vernieuw de lijst.",
+  "READING_REVISION": "De tekst is gewijzigd. De vorige positie is niet toegepast.",
+  "BOOKMARK_POSITION": "Positie niet gevonden. Kies een plek in de tekst.",
+  "READING_INVALID": "De leesgegevens zijn beschadigd. Het oorspronkelijke bestand is bewaard."
 }

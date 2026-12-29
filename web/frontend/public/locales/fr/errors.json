@@ -2,5 +2,9 @@
   "localServiceConnectionFailed": "Impossible de se connecter au service local. Vérifiez que le logiciel est toujours en cours d’exécution, puis réessayez. Vos modifications sont conservées, mais leur enregistrement ou leur exécution n’a pas été confirmé.",
   "remoteDataSendingCanceled": "Envoi des données à distance annulé",
   "sessionValidationFailed": "Échec de validation de la session, veuillez rouvrir la page",
-  "dismiss": "Fermer le message d’erreur"
+  "dismiss": "Fermer le message d’erreur",
+  "READING_CONFLICT": "Cette entrée a été modifiée ailleurs. Actualisez la liste.",
+  "READING_REVISION": "Le manuscrit a changé. La position précédente n’a pas été appliquée.",
+  "BOOKMARK_POSITION": "Position introuvable. Choisissez un point dans le texte.",
+  "READING_INVALID": "Les données de lecture sont endommagées. Le fichier d’origine a été conservé."
 }

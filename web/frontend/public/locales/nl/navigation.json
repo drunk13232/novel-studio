@@ -280,5 +280,15 @@
   "unwrittenChapter": "Gepland",
   "compareChapter": "Vergelijken",
   "noChapterMatch": "Geen overeenkomende hoofdstukken",
-  "clearChapterSearch": "Zoekopdracht wissen"
+  "clearChapterSearch": "Zoekopdracht wissen",
+  "bookmarks": "Bladwijzers",
+  "bookmarkLabel": "Naam van de bladwijzer",
+  "bookmarkChapter": "Dit hoofdstuk",
+  "bookmarkSearch": "Zoek op fragment, naam, deel of hoofdstuk",
+  "bookmarkEmpty": "Geen bladwijzers gevonden",
+  "bookmarkMoved": "De tekst is gewijzigd. De bladwijzer is niet teruggevonden.",
+  "bookmarkExists": "Hier staat al een bladwijzer.",
+  "bookmarkSaveFirst": "Sla het manuscript op voordat je een bladwijzer toevoegt.",
+  "readingWriteFailed": "Leespositie niet opgeslagen. Probeer het opnieuw.",
+  "readingLoadFailed": "Leespositie niet geladen. Probeer het opnieuw."
 }

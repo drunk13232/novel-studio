@@ -7,6 +7,7 @@ from typing import Literal
 from app.library.storage import safe,read,write,digest,now
 from app.studio import body_counts
 from app.errors import ConsoleError
+from app.reading_shelf import ReadingShelf, ShelfRequest, reading_routes
 
 WRITING_ZONE=timezone(timedelta(hours=8))
 SOURCE_KEYS={'MANUAL':'manual','AI_ACCEPT':'ai','AI_ACCEPTED':'ai','RESTORE':'restore'}
@@ -348,52 +349,6 @@ class Metrics:
         with self.lock:
             state=self.state(p);state['notes'][day]=str(text)[:1000];write(self.path(p),state);return {'saved':True}
 
-class ShelfRequest(BaseModel):
-    model_config=ConfigDict(extra='forbid')
-    kind:str=Field(pattern='^(note|bookmark|progress)$')
-    path:str=''
-    character:str=''
-    text:str=Field(default='',max_length=4000)
-    revision:str=''
-    exact:str=Field(default='',max_length=200)
-    start:int=Field(default=0,ge=0)
-    ratio:float=Field(default=0,ge=0,le=1)
-    etag:str=''
-class ReadingShelf:
-    def __init__(self,tools):self.tools=tools;self.lock=threading.RLock()
-    def path(self,p):return self.tools.local(p,'reading.json')
-    def get(self,p):
-        self.tools.registry.get(p);path=self.path(p);row=read(path,{'notes':[],'bookmarks':[],'progress':{}});return {**row,'etag':digest(path.read_bytes()) if path.exists() else digest(b'')}
-    def save(self,p,b):
-        self.tools.writable(p)
-        with self.lock:
-            row=self.get(p)
-            if b.etag!=row['etag']:raise ConsoleError('便笺或阅读记录已变化，请刷新',409)
-            if b.path:doc=self.tools.doc(p,b.path)
-            if b.kind in {'bookmark','progress'}:
-                if not b.path or doc['etag']!=b.revision:raise ConsoleError('正文版本已变化，请重新确认位置',409)
-                text=doc['content'].replace('\r\n','\n');from app.studio_tools import utf16_slice
-                quote=b.exact
-                if quote and utf16_slice(text,b.start,b.start+len(quote.encode('utf-16-le'))//2)!=quote:raise ConsoleError('书签选区已变化',409)
-                prefix=utf16_slice(text,0,b.start)[-32:];suffix=utf16_slice(text,b.start+len(quote.encode('utf-16-le'))//2,len(text.encode('utf-16-le'))//2)[:32]
-                entry={'id':uuid.uuid4().hex,'path':b.path,'revision':b.revision,'exact':quote,'start':b.start,'end':b.start+len(quote.encode('utf-16-le'))//2,'prefix':prefix,'suffix':suffix,'ratio':b.ratio,'text':b.text,'at':now()}
-                if b.kind=='progress':row['progress'][b.path]=entry;row['last_read']=entry
-                else:row['bookmarks'].append(entry)
-            else:
-                if not b.text.strip():raise ConsoleError('请输入便笺',422)
-                if b.character and b.character not in {c['canonical']['id'] for c in self.tools.characters.list(p)}:raise ConsoleError('人物关联无法解析',422)
-                row['notes'].append({'id':uuid.uuid4().hex,'text':b.text,'path':b.path,'character':b.character,'at':now()})
-            row.pop('etag',None);write(self.path(p),row);return self.get(p)
-    def remove(self,p,id,etag):
-        self.tools.writable(p)
-        with self.lock:
-            row=self.get(p)
-            if row['etag']!=etag:raise ConsoleError('记录已变化，请刷新',409)
-            for kind in ['notes','bookmarks']:
-                for item in row[kind]:
-                    if item['id']==id:item['trashed']=True
-            row.pop('etag',None);write(self.path(p),row);return self.get(p)
-
 def experience_routes(metrics,shelf):
     router=APIRouter(prefix='/api/projects/{p}/experience')
     @router.get('/statistics')
@@ -418,10 +373,5 @@ def experience_routes(metrics,shelf):
     def goals(p:str,b:Goals):return metrics.goals(p,b)
     @router.put('/daily-note')
     def note(p:str,b:dict):return metrics.note(p,b.get('day',''),b.get('text',''))
-    @router.get('/reading')
-    def reading(p:str):return shelf.get(p)
-    @router.post('/reading')
-    def save(p:str,b:ShelfRequest):return shelf.save(p,b)
-    @router.post('/reading/{id}/trash')
-    def trash(p:str,id:str,b:dict):return shelf.remove(p,id,b.get('etag',''))
+    router.include_router(reading_routes(shelf))
     return router

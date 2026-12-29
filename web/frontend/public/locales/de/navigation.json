@@ -279,5 +279,15 @@
   "unwrittenChapter": "Geplant",
   "compareChapter": "Vergleichen",
   "noChapterMatch": "Keine passenden Kapitel",
-  "clearChapterSearch": "Kapitelsuche löschen"
+  "clearChapterSearch": "Kapitelsuche löschen",
+  "bookmarks": "Lesezeichen",
+  "bookmarkLabel": "Name des Lesezeichens",
+  "bookmarkChapter": "Dieses Kapitel",
+  "bookmarkSearch": "Textstelle, Name, Band oder Kapitel suchen",
+  "bookmarkEmpty": "Keine passenden Lesezeichen",
+  "bookmarkMoved": "Der Text hat sich geändert. Die Stelle ist nicht eindeutig.",
+  "bookmarkExists": "Hier ist bereits ein Lesezeichen.",
+  "bookmarkSaveFirst": "Vor dem Setzen eines Lesezeichens das Manuskript speichern.",
+  "readingWriteFailed": "Leseposition konnte nicht gespeichert werden. Erneut versuchen.",
+  "readingLoadFailed": "Leseposition konnte nicht geladen werden. Erneut versuchen."
 }

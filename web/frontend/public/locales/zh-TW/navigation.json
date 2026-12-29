@@ -341,5 +341,15 @@
   "unwrittenChapter": "待寫",
   "compareChapter": "對照",
   "noChapterMatch": "沒有相符的章節",
-  "clearChapterSearch": "清除章節搜尋"
+  "clearChapterSearch": "清除章節搜尋",
+  "bookmarks": "本書書籤",
+  "bookmarkLabel": "書籤名稱",
+  "bookmarkChapter": "本章",
+  "bookmarkSearch": "搜尋摘錄、書籤名稱或章卷",
+  "bookmarkEmpty": "沒有符合的書籤",
+  "bookmarkMoved": "原文有變，無法確定書籤位置。",
+  "bookmarkExists": "這裡已有書籤。",
+  "bookmarkSaveFirst": "請先儲存正文，再加入書籤。",
+  "readingWriteFailed": "閱讀進度尚未儲存，可重試。",
+  "readingLoadFailed": "無法讀取進度，可重試。"
 }

@@ -2,5 +2,9 @@
   "localServiceConnectionFailed": "無法連線至本機服務，請檢查軟體是否仍在執行後重試。目前的編輯內容已保留，尚未確認儲存或執行成功。",
   "remoteDataSendingCanceled": "已取消向遠端傳送資料",
   "sessionValidationFailed": "工作階段驗證失敗，請重新開啟頁面",
-  "dismiss": "關閉錯誤提示"
+  "dismiss": "關閉錯誤提示",
+  "READING_CONFLICT": "這筆記錄已在別處更新，請重新整理。",
+  "READING_REVISION": "正文版本已變更，未沿用舊位置。",
+  "BOOKMARK_POSITION": "無法確定位置，請在正文中重新定位。",
+  "READING_INVALID": "閱讀記錄損毀，已保留原始檔。"
 }

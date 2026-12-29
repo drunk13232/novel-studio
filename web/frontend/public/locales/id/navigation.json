@@ -268,5 +268,15 @@
   "unwrittenChapter": "Direncanakan",
   "compareChapter": "Bandingkan",
   "noChapterMatch": "Tidak ada bab yang cocok",
-  "clearChapterSearch": "Hapus pencarian bab"
+  "clearChapterSearch": "Hapus pencarian bab",
+  "bookmarks": "Markah buku",
+  "bookmarkLabel": "Nama markah",
+  "bookmarkChapter": "Bab ini",
+  "bookmarkSearch": "Cari kutipan, nama, jilid, atau bab",
+  "bookmarkEmpty": "Tidak ada markah yang cocok",
+  "bookmarkMoved": "Teks berubah. Letak markah tidak ditemukan.",
+  "bookmarkExists": "Posisi ini sudah ditandai.",
+  "bookmarkSaveFirst": "Simpan naskah sebelum menambahkan markah.",
+  "readingWriteFailed": "Posisi baca gagal disimpan. Coba lagi.",
+  "readingLoadFailed": "Posisi baca gagal dimuat. Coba lagi."
 }

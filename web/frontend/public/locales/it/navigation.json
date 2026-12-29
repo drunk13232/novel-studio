@@ -279,5 +279,15 @@
   "unwrittenChapter": "Pianificato",
   "compareChapter": "Confronta",
   "noChapterMatch": "Nessun capitolo corrispondente",
-  "clearChapterSearch": "Cancella la ricerca dei capitoli"
+  "clearChapterSearch": "Cancella la ricerca dei capitoli",
+  "bookmarks": "Segnalibri del libro",
+  "bookmarkLabel": "Nome del segnalibro",
+  "bookmarkChapter": "Questo capitolo",
+  "bookmarkSearch": "Cerca brano, nome, volume o capitolo",
+  "bookmarkEmpty": "Nessun segnalibro trovato",
+  "bookmarkMoved": "Il testo è cambiato. Impossibile individuare il segnalibro.",
+  "bookmarkExists": "Qui c’è già un segnalibro.",
+  "bookmarkSaveFirst": "Salva il manoscritto prima di aggiungere un segnalibro.",
+  "readingWriteFailed": "Impossibile salvare la posizione. Riprova.",
+  "readingLoadFailed": "Impossibile caricare la posizione. Riprova."
 }

@@ -2,5 +2,9 @@
   "localServiceConnectionFailed": "Keine Verbindung zum lokalen Dienst möglich. Prüfe, ob die Software noch läuft, und versuche es erneut. Deine aktuellen Änderungen bleiben erhalten; erfolgreiches Speichern oder Ausführen wurde nicht bestätigt.",
   "remoteDataSendingCanceled": "Übertragung der Daten an den externen Dienst abgebrochen",
   "sessionValidationFailed": "Sitzungsprüfung fehlgeschlagen. Bitte öffne die Seite erneut.",
-  "dismiss": "Fehlermeldung schließen"
+  "dismiss": "Fehlermeldung schließen",
+  "READING_CONFLICT": "Der Eintrag wurde anderswo geändert. Bitte neu laden.",
+  "READING_REVISION": "Das Manuskript wurde geändert. Die alte Position wurde nicht übernommen.",
+  "BOOKMARK_POSITION": "Position nicht gefunden. Bitte eine Stelle im Text wählen.",
+  "READING_INVALID": "Die Lesedaten sind beschädigt. Die Originaldatei blieb erhalten."
 }

@@ -279,5 +279,15 @@
   "unwrittenChapter": "পরিকল্পিত",
   "compareChapter": "তুলনা",
   "noChapterMatch": "কোনো অধ্যায় মেলেনি",
-  "clearChapterSearch": "অধ্যায়ের অনুসন্ধান মুছুন"
+  "clearChapterSearch": "অধ্যায়ের অনুসন্ধান মুছুন",
+  "bookmarks": "বইয়ের বুকমার্ক",
+  "bookmarkLabel": "বুকমার্কের নাম",
+  "bookmarkChapter": "এই অধ্যায়",
+  "bookmarkSearch": "উদ্ধৃতি, নাম, খণ্ড বা অধ্যায় খুঁজুন",
+  "bookmarkEmpty": "কোনো বুকমার্ক মেলেনি",
+  "bookmarkMoved": "লেখা বদলে গেছে। বুকমার্কের স্থান পাওয়া যায়নি।",
+  "bookmarkExists": "এখানে আগেই বুকমার্ক করা আছে।",
+  "bookmarkSaveFirst": "বুকমার্ক করার আগে পাণ্ডুলিপি সংরক্ষণ করুন।",
+  "readingWriteFailed": "পড়ার স্থান সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
+  "readingLoadFailed": "পড়ার স্থান লোড করা যায়নি। আবার চেষ্টা করুন।"
 }

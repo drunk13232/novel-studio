@@ -1,4 +1,10 @@
-# Novel Studio · 2.30.0 Chapter finder and side-by-side reading
+# Novel Studio · 2.31.0 Bookmarks and reading progress
+
+**Ctrl+F2** bookmarks the current caret in a saved draft. Select text to keep an excerpt of up to 200 characters. In reading mode it records the selection or the first visible line. The same action is available in the manuscript toolbar under More.
+
+**Alt+B** opens this book’s bookmarks. Search by excerpt, name, volume or chapter. Use the arrow keys and Enter to return. While writing, use **Ctrl+Enter** to compare the passage in a read-only pane alongside your draft. Rename a bookmark with the pencil button. Recover deleted bookmarks and notes in their respective bins on the Bookmarks and Notes page.
+
+After edits, the app looks for a unique match using the excerpt and the surrounding text. If the match is ambiguous or missing, it warns you. Older bookmarks that only stored the start of a chapter can still open it. Their original scroll position cannot be reconstructed.
 
 Press **Alt+O** to find a chapter by title, volume name or an address such as `3/12` for chapter 12 of volume 3. The sidebar includes matches in collapsed volumes without changing the outline. Use the dialog to filter by volume and to see written or planned chapters.
 

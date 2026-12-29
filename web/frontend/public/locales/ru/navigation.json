@@ -280,5 +280,15 @@
   "unwrittenChapter": "В плане",
   "compareChapter": "Сравнить",
   "noChapterMatch": "Нет подходящих глав",
-  "clearChapterSearch": "Очистить поиск глав"
+  "clearChapterSearch": "Очистить поиск глав",
+  "bookmarks": "Закладки книги",
+  "bookmarkLabel": "Название закладки",
+  "bookmarkChapter": "Эта глава",
+  "bookmarkSearch": "Поиск по отрывку, названию, тому или главе",
+  "bookmarkEmpty": "Закладки не найдены",
+  "bookmarkMoved": "Текст изменился. Не удалось найти место закладки.",
+  "bookmarkExists": "Здесь уже есть закладка.",
+  "bookmarkSaveFirst": "Сохраните текст перед добавлением закладки.",
+  "readingWriteFailed": "Не удалось сохранить позицию чтения. Повторите попытку.",
+  "readingLoadFailed": "Не удалось загрузить позицию чтения. Повторите попытку."
 }

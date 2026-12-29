@@ -25,5 +25,9 @@
   "FRONTEND_SELECTION_ALREADY_SUBMITTED": "本次操作已经提交任务，请先查看已有记录，避免重复。",
   "RECOVERY_CHANGED": "恢复副本已变化，较新副本已保留。请重新打开章节后查看。",
   "RECOVERY_INVALID": "恢复副本或其版本校验不完整，已保留原文件，请检查后重试。",
-  "WORKSPACE_BUSY": "工作区正有另一项保存或任务进行中，当前输入保留。请等待结束后重试。"
+  "WORKSPACE_BUSY": "工作区正有另一项保存或任务进行中，当前输入保留。请等待结束后重试。",
+  "READING_CONFLICT": "这条记录已在别处更新，请刷新。",
+  "READING_REVISION": "正文版本已变化，未沿用旧位置。",
+  "BOOKMARK_POSITION": "暂时无法确定位置，请在正文中重新定位。",
+  "READING_INVALID": "阅读记录损坏，原文件已保留。"
 }
