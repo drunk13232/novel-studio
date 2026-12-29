@@ -93,5 +93,11 @@
   "aiAcceptedFragment": "· پذیرفته‌شده از هوش مصنوعی",
   "restoredFragment": "· بازیابی",
   "unknownSourceFragment": "· منبع نامشخص",
-  "documentedEditsNoTimeEstimate": "ویرایش مستند؛ مدت زمان نگارش تخمین زده نمی‌شود."
+  "documentedEditsNoTimeEstimate": "ویرایش مستند؛ مدت زمان نگارش تخمین زده نمی‌شود.",
+  "searchNotes": "جستجو در یادداشت‌ها، جلدها، فصل‌ها یا شخصیت‌ها",
+  "pinNote": "سنجاق کردن",
+  "unpinNote": "برداشتن سنجاق",
+  "pinnedNotes": "فقط سنجاق‌شده‌ها",
+  "noteSaveCopy": "ذخیره به عنوان یادداشت جدید",
+  "noteChanged": "این یادداشت در جای دیگری تغییر کرد. متن شما هنوز در ویرایشگر است و می‌توانید آن را به عنوان یادداشت جدید ذخیره کنید."
 }

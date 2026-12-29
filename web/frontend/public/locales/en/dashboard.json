@@ -221,5 +221,11 @@
   "retryProgress": "Reload writing progress",
   "shelfTodayHelp": "Today’s net Chinese-character difference on manuscript saves. Deletions are negative; manual and AI accepted attribution is available in the writing dashboard.",
   "shelfTodayBadge": "Today {{count}} characters",
-  "dailyGoalReached": "Today’s net gain reached {{goal}} Chinese characters. Keep writing at your own pace."
+  "dailyGoalReached": "Today’s net gain reached {{goal}} Chinese characters. Keep writing at your own pace.",
+  "searchNotes": "Search notes, volumes, chapters or characters",
+  "pinNote": "Pin",
+  "unpinNote": "Unpin",
+  "pinnedNotes": "Pinned only",
+  "noteSaveCopy": "Save as new note",
+  "noteChanged": "This note changed elsewhere. Your draft is still in the editor. You can save it as a new note."
 }

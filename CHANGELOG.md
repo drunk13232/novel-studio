@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## 2.32.0 — Writing notes / 写作便笺 (2026-12-29)
+
+- 在侧栏和「书签与便笺」中编辑、置顶、筛选便笺。搜索正文、卷章名和人物名，多个关键词按空格分开。每页最多 20 条。
+- 修改便笺保留章节和人物关联。其他窗口抢先保存时，保留本地输入，允许另存为新便笺。
+- Edit writing notes with Ctrl+Enter. Pin favorites, search across pages by note, volume, chapter or character and show 20 results at a time.
+- Preserve existing links and protect concurrent edits with a per-note revision check. A conflicting draft can be saved separately.
+
 ## 2.31.0 — Bookmarks and reading progress (2026-12-29)
 
 - Add a bookmark with Ctrl+F2 at the current caret, a selected passage or the visible line in reading mode. The editor accounts for hidden titles, emoji and Windows line endings.

@@ -1,14 +1,13 @@
 {
-  "version": "2.31.0",
+  "version": "2.32.0",
   "release_date": "2026-12-29",
   "changes": [
-    "Press Ctrl+F2 to bookmark the caret, a selection or the visible text in reading mode.",
-    "Open bookmarks with Alt+B. Search by excerpt, name, volume or chapter. Use Enter to return or Ctrl+Enter to compare beside the draft.",
-    "Rename a bookmark, filter the current chapter, and restore bookmarks or writing notes from the recycle bin.",
-    "Resume reading with smaller progress requests. A late response no longer overrides a manual scroll.",
-    "Bookmarked passages are checked against the current manuscript. If the text is ambiguous, the editor warns instead of guessing."
+    "Edit writing notes in the sidebar or the book shelf. Ctrl+Enter saves the current note without changing its links.",
+    "Search by note text, chapter, volume or character. Pin important notes to the top or show only pinned notes.",
+    "Browse up to 20 notes per page. Search includes every page in the selected view.",
+    "If another window changes a note, review the saved version and save your draft as a separate note."
   ],
-  "runtime_validation": "Local Windows build. See the 2.31.0 acceptance report for scope and limitations.",
+  "runtime_validation": "Local Windows build. See the 2.32.0 acceptance report for scope and limitations.",
   "edition": "Daily Writing",
   "features": [
     "Character assistants, Python SDK and Codex MCP reuse one typed Action Registry and existing domain services.",

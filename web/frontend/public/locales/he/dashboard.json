@@ -93,5 +93,11 @@
   "aiAcceptedFragment": "· תוכן AI שהתקבל",
   "restoredFragment": "· שחזור",
   "unknownSourceFragment": "· מקור לא ידוע",
-  "documentedEditsNoTimeEstimate": "שינויים מתועדים, ללא הערכה של משך הכתיבה."
+  "documentedEditsNoTimeEstimate": "שינויים מתועדים, ללא הערכה של משך הכתיבה.",
+  "searchNotes": "חיפוש בהערות, בכרכים, בפרקים או בדמויות",
+  "pinNote": "הצמדה",
+  "unpinNote": "ביטול הצמדה",
+  "pinnedNotes": "מוצמדות בלבד",
+  "noteSaveCopy": "שמירה כהערה חדשה",
+  "noteChanged": "ההערה השתנתה במקום אחר. הטקסט שלך עדיין בעורך ואפשר לשמור אותו כהערה חדשה."
 }

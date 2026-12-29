@@ -93,5 +93,11 @@
   "aiAcceptedFragment": "· AI سے قبول کردہ",
   "restoredFragment": "· بحال شدہ",
   "unknownSourceFragment": "· نامعلوم ماخذ",
-  "documentedEditsNoTimeEstimate": "ثبوت کے ساتھ درج ترامیم؛ لکھنے کے دورانیے کا اندازہ نہیں لگایا جاتا۔"
+  "documentedEditsNoTimeEstimate": "ثبوت کے ساتھ درج ترامیم؛ لکھنے کے دورانیے کا اندازہ نہیں لگایا جاتا۔",
+  "searchNotes": "نوٹ، جلد، باب یا کردار تلاش کریں",
+  "pinNote": "پن کریں",
+  "unpinNote": "پن ہٹائیں",
+  "pinnedNotes": "صرف پن کیے گئے",
+  "noteSaveCopy": "نئے نوٹ کے طور پر محفوظ کریں",
+  "noteChanged": "یہ نوٹ دوسری جگہ تبدیل ہوا۔ آپ کا متن اب بھی ایڈیٹر میں ہے۔ اسے نئے نوٹ کے طور پر محفوظ کر سکتے ہیں۔"
 }

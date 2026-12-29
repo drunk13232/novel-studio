@@ -1,4 +1,12 @@
-# Novel Studio · 2.31.0 Bookmarks and reading progress
+# Novel Studio · 2.32.0 Writing notes
+
+[Download the Windows installer or portable edition](https://github.com/drunk13232/novel-studio/releases/tag/v2.32.0-preview)
+
+Open Writing Notes beside your draft to see notes for this chapter and notes with no linked chapter. Open Bookmarks and Notes to search the whole book. Combine words from a note, volume, chapter title or character name with spaces. Search covers every page in the current view, with up to 20 notes per page.
+
+Choose Edit and press **Ctrl+Enter** to save. Chapter and character links stay attached. Pin frequently used notes or show only pinned notes. If another window changes a note first, compare the saved text and choose Save as new note to keep both versions.
+
+## Bookmarks and reading progress
 
 **Ctrl+F2** bookmarks the current caret in a saved draft. Select text to keep an excerpt of up to 200 characters. In reading mode it records the selection or the first visible line. The same action is available in the manuscript toolbar under More.
 

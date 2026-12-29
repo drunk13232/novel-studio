@@ -93,5 +93,11 @@
   "aiAcceptedFragment": "· Nội dung AI được chấp nhận",
   "restoredFragment": "· Khôi phục",
   "unknownSourceFragment": "· Chưa rõ nguồn",
-  "documentedEditsNoTimeEstimate": "lần chỉnh sửa có căn cứ kiểm chứng, không suy đoán thời gian viết."
+  "documentedEditsNoTimeEstimate": "lần chỉnh sửa có căn cứ kiểm chứng, không suy đoán thời gian viết.",
+  "searchNotes": "Tìm ghi chú, tập, chương hoặc nhân vật",
+  "pinNote": "Ghim",
+  "unpinNote": "Bỏ ghim",
+  "pinnedNotes": "Chỉ mục đã ghim",
+  "noteSaveCopy": "Lưu thành ghi chú mới",
+  "noteChanged": "Ghi chú này đã thay đổi ở nơi khác. Nội dung bạn nhập vẫn còn trong trình soạn thảo và có thể lưu thành ghi chú mới."
 }

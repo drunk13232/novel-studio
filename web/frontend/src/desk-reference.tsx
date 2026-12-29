@@ -3,6 +3,7 @@ import {t, useUiTranslation} from './i18n';
 import {api, type Content} from './api';
 import {base, ErrorNote, Empty, imageUrl, type Data} from './library-shared';
 import {EntityReferences} from './knowledge-center';
+import type {ChapterIndex, Volume} from './chapter-index';
 import type {DeskTab} from './desk-tabs';
 import type {Bookmark} from './bookmarks';
 import {normalized} from './manuscript-text';
@@ -13,6 +14,8 @@ const DocumentReader = lazy(() => import('./reference-library').then(m => ({defa
 
 type Props = {
   project: string;
+  index: ChapterIndex;
+  volumes?: Volume[];
   liveDocument?: Content | null;
   bookmark?: Bookmark;
   liveText?: string;
@@ -23,7 +26,7 @@ type Props = {
 };
 type Details = Pick<Props, 'project' | 'tab' | 'onClose' | 'onOpen'>;
 
-export function PinnedReference({project, tab, theme, onClose, onOpen, liveDocument, liveText, bookmark}: Props) {
+export function PinnedReference({project, index, volumes, tab, theme, onClose, onOpen, liveDocument, liveText, bookmark}: Props) {
   useUiTranslation(['editor','interaction']);
   const manuscript = tab.page === 'write' && tab.path;
   const mirror = liveDocument && liveDocument.path === tab.path ? liveText ?? liveDocument.content : undefined;
@@ -39,7 +42,7 @@ export function PinnedReference({project, tab, theme, onClose, onOpen, liveDocum
         onOpen={() => onOpen({type:'chapter', path:manuscript})}/> :
       tab.page === 'card' ?
         <Suspense fallback={<p>{t('editor:openingChapterPlan')}</p>}>
-          <WritingReference project={project} chapterId={tab.target} path={tab.path} currentText=""
+          <WritingReference project={project} index={index} volumes={volumes} chapterId={tab.target} path={tab.path} currentText=""
             onClose={onClose} tabRequest={{tab:'chapter',request:1}}/>
         </Suspense> :
         <ReferenceDetails key={JSON.stringify([project,tab.key,tab.target,tab.entityType])}

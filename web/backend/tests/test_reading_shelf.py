@@ -164,3 +164,64 @@ def test_sidebar_does_not_fetch_other_chapters_notes(shelf):
     assert listing({'path': mark['path']}) == ['全书便笺', '本章便笺']
     assert listing({}) == ['全书便笺', '本章便笺', '其他章节']
     assert store.read_bytes() == before
+
+
+def test_edit_and_pin_preserve_original_links_and_unrelated_data(shelf):
+    client, url, store, mark, file = shelf
+    manuscript = file.read_bytes()
+    notes = url + '/notes'
+    first = client.post(notes, json={'path': mark['path'], 'text': '灯塔'}).json()['item']
+    raw = json.loads(store.read_bytes())
+    raw['notes'][0].update(character='prior-id', custom={'keep': 1})
+    store.write_text(json.dumps(raw), 'utf8')
+    original = client.get(notes).json()['items'][0]
+    path = notes + '/' + first['id']
+    second = client.post(notes, json={'text': '另一条'}).json()['item']
+    pinned = client.patch(path, json={'action': 'pin', 'stamp': original['stamp']}).raise_for_status().json()['item']
+    assert pinned['pinned']
+    text = '  灯塔🛶\n补一段对话  '
+    edited = client.patch(path, json={'action': 'edit', 'stamp': pinned['stamp'], 'text': text}).raise_for_status().json()['item']
+    assert edited['text'] == text and edited['pinned']
+    for key in ('id', 'path', 'chapter_id', 'character', 'at', 'custom'):
+        assert edited[key] == original[key]
+    assert client.get(notes).json()['items'] == [edited, second]
+    before = store.read_bytes()
+    assert client.patch(path, json={'action': 'edit', 'stamp': pinned['stamp'], 'text': '旧改动'}).status_code == 409
+    assert client.patch(path, json={'action': 'unpin', 'stamp': pinned['stamp']}).status_code == 409
+    assert store.read_bytes() == before
+    unpinned = client.patch(path, json={'action': 'unpin', 'stamp': edited['stamp']}).json()['item']
+    assert not unpinned['pinned'] and unpinned['text'] == text
+    assert file.read_bytes() == manuscript
+
+
+def test_note_rejects_invalid_edits_or_updates_in_recycle_bin(shelf):
+    client, url, store, mark, file = shelf
+    notes = url + '/notes'
+    entry = client.post(notes, json={'text': '原话'}).json()['item']
+    path = notes + '/' + entry['id']
+    before = store.read_bytes()
+    for bad in [{}, {'text': ' \n\t '}, {'text': '字' * 4001}, {'text': '新', 'path': mark['path']}]:
+        assert client.patch(path, json={'action': 'edit', 'stamp': entry['stamp'], **bad}).status_code == 422
+    assert client.patch(path, json={'action': 'pin', 'stamp': entry['stamp'], 'text': '越界'}).status_code == 422
+    assert store.read_bytes() == before
+    removed = client.patch(path, json={'action': 'trash', 'stamp': entry['stamp']}).json()['item']
+    before = store.read_bytes()
+    for body in [{'action': 'edit', 'text': '改写'}, {'action': 'pin'}, {'action': 'unpin'}]:
+        assert client.patch(path, json={**body, 'stamp': removed['stamp']}).status_code == 409
+    assert store.read_bytes() == before
+    restored = client.patch(path, json={'action': 'restore', 'stamp': removed['stamp']}).json()['item']
+    assert not restored['trashed'] and restored['text'] == '原话'
+
+
+def test_note_copy_checks_chapter_identity_without_overwriting_either_edit(shelf):
+    client, url, store, mark, _ = shelf
+    notes = url + '/notes'
+    entry = client.post(notes, json={'text': '原话', 'path': mark['path']}).json()['item']
+    before = store.read_bytes()
+    copy = {'text': '改稿', 'path': mark['path']}
+    assert client.post(notes, json={**copy, 'chapter_id': 'different'}).status_code == 409
+    assert client.post(notes, json={**copy, 'path': '', 'chapter_id': entry['chapter_id']}).status_code == 422
+    assert store.read_bytes() == before
+    added = client.post(notes, json={**copy, 'chapter_id': entry['chapter_id']}).raise_for_status().json()['item']
+    assert added['id'] != entry['id'] and added['chapter_id'] == entry['chapter_id']
+    assert client.get(notes).json()['items'] == [entry, added]

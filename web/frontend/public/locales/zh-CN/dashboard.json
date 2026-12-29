@@ -220,5 +220,11 @@
   "retryProgress": "重新读取码字进度",
   "shelfTodayHelp": "今日正文保存的净汉字差；删文为负，手动与 AI 接受的来源明细可在码字看板查看。",
   "shelfTodayBadge": "今日 {{count}} 字",
-  "dailyGoalReached": "今日净增已达到 {{goal}} 汉字。继续按自己的节奏写吧。"
+  "dailyGoalReached": "今日净增已达到 {{goal}} 汉字。继续按自己的节奏写吧。",
+  "searchNotes": "搜便笺、卷章或人物",
+  "pinNote": "置顶",
+  "unpinNote": "取消置顶",
+  "pinnedNotes": "只看置顶",
+  "noteSaveCopy": "另存为新便笺",
+  "noteChanged": "这条便笺已在别处更改。你的修改还在输入框里，可以另存为新便笺。"
 }

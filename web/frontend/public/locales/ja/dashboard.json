@@ -93,5 +93,11 @@
   "worksUnit": "作品",
   "emptyHeading": "あなたの物語を、一つひとつここに",
   "emptyNextStep": "小説を作成するか、設定で既存の作業フォルダーを選択してください。",
-  "continueWriting": "執筆を続ける"
+  "continueWriting": "執筆を続ける",
+  "searchNotes": "メモ・巻・章・人物を検索",
+  "pinNote": "固定",
+  "unpinNote": "固定を解除",
+  "pinnedNotes": "固定のみ",
+  "noteSaveCopy": "新しいメモとして保存",
+  "noteChanged": "このメモは他の場所で変更されました。入力中の内容は残っています。新しいメモとして保存できます。"
 }

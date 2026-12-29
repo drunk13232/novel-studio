@@ -93,5 +93,11 @@
   "aiAcceptedFragment": "· Hasil AI diterima",
   "restoredFragment": "· Pemulihan",
   "unknownSourceFragment": "· Sumber tidak diketahui",
-  "documentedEditsNoTimeEstimate": "perubahan yang terdokumentasi; durasi penulisan tidak diperkirakan."
+  "documentedEditsNoTimeEstimate": "perubahan yang terdokumentasi; durasi penulisan tidak diperkirakan.",
+  "searchNotes": "Cari catatan, jilid, bab, atau tokoh",
+  "pinNote": "Sematkan",
+  "unpinNote": "Lepas sematan",
+  "pinnedNotes": "Hanya yang disematkan",
+  "noteSaveCopy": "Simpan sebagai catatan baru",
+  "noteChanged": "Catatan ini berubah di tempat lain. Teks Anda masih ada di editor dan bisa disimpan sebagai catatan baru."
 }

@@ -13,6 +13,7 @@ export function usePageState<T>(project:string,page:string,key:string,initial:T)
  return [value,setValue] as const;
 }
 const unsavedForms=new Map<string,string>();
+export const hasUnsavedForm=(label:string)=>Array.from(unsavedForms.values()).includes(label);
 export const unsavedMessage=()=>Array.from(new Set(unsavedForms.values())).join('、');
 export function useUnsavedChanges(dirty:boolean,label:string){
  const id=useId();

@@ -93,5 +93,11 @@
   "aiAcceptedFragment": "· Kabul edilen yapay zekâ içeriği",
   "restoredFragment": "· Geri yükleme",
   "unknownSourceFragment": "· Kaynağı belirsiz",
-  "documentedEditsNoTimeEstimate": "kayıtlı değişiklik; yazım süresi tahmin edilmez."
+  "documentedEditsNoTimeEstimate": "kayıtlı değişiklik; yazım süresi tahmin edilmez.",
+  "searchNotes": "Not, cilt, bölüm veya karakter ara",
+  "pinNote": "Sabitle",
+  "unpinNote": "Sabitlemeyi kaldır",
+  "pinnedNotes": "Sadece sabitlenenler",
+  "noteSaveCopy": "Yeni not olarak kaydet",
+  "noteChanged": "Bu not başka bir yerde değişti. Metniniz hâlâ düzenleyicide. Yeni bir not olarak kaydedebilirsiniz."
 }

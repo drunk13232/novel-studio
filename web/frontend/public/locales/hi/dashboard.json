@@ -93,5 +93,11 @@
   "aiAcceptedFragment": "· स्वीकार किया गया AI लेखन",
   "restoredFragment": "· पुनर्स्थापित",
   "unknownSourceFragment": "· अज्ञात स्रोत",
-  "documentedEditsNoTimeEstimate": "प्रमाणित बदलाव; लेखन में लगे समय का अनुमान नहीं लगाया जाता।"
+  "documentedEditsNoTimeEstimate": "प्रमाणित बदलाव; लेखन में लगे समय का अनुमान नहीं लगाया जाता।",
+  "searchNotes": "नोट, खंड, अध्याय या पात्र खोजें",
+  "pinNote": "पिन करें",
+  "unpinNote": "पिन हटाएँ",
+  "pinnedNotes": "सिर्फ़ पिन किए गए",
+  "noteSaveCopy": "नए नोट के रूप में सहेजें",
+  "noteChanged": "यह नोट कहीं और बदला गया है। आपका पाठ अभी भी संपादक में है। आप इसे नए नोट के रूप में सहेज सकते हैं।"
 }

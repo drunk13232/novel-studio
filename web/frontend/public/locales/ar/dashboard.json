@@ -93,5 +93,11 @@
   "aiAcceptedFragment": "· مقبول من الذكاء الاصطناعي",
   "restoredFragment": "· استعادة",
   "unknownSourceFragment": "· مصدر غير معروف",
-  "documentedEditsNoTimeEstimate": "تعديلًا موثقًا، دون تقدير مدة الكتابة."
+  "documentedEditsNoTimeEstimate": "تعديلًا موثقًا، دون تقدير مدة الكتابة.",
+  "searchNotes": "ابحث في الملاحظات أو المجلدات أو الفصول أو الشخصيات",
+  "pinNote": "تثبيت",
+  "unpinNote": "إلغاء التثبيت",
+  "pinnedNotes": "المثبّتة فقط",
+  "noteSaveCopy": "حفظ كملاحظة جديدة",
+  "noteChanged": "تغيّرت الملاحظة في مكان آخر. لا يزال نصك في المحرّر ويمكنك حفظه كملاحظة جديدة."
 }

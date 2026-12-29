@@ -93,5 +93,11 @@
   "aiAcceptedFragment": "· Zaakceptowane z AI",
   "restoredFragment": "· Przywrócone",
   "unknownSourceFragment": "· Nieznane źródło",
-  "documentedEditsNoTimeEstimate": "udokumentowanych zmian, bez szacowania czasu pisania."
+  "documentedEditsNoTimeEstimate": "udokumentowanych zmian, bez szacowania czasu pisania.",
+  "searchNotes": "Szukaj notatek, tomów, rozdziałów lub postaci",
+  "pinNote": "Przypnij",
+  "unpinNote": "Odepnij",
+  "pinnedNotes": "Tylko przypięte",
+  "noteSaveCopy": "Zapisz jako nową notatkę",
+  "noteChanged": "Notatka została zmieniona w innym miejscu. Twój tekst jest nadal w edytorze. Możesz go zapisać jako nową notatkę."
 }

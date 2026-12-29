@@ -93,5 +93,11 @@
   "aiAcceptedFragment": "· Geaccepteerd van AI",
   "restoredFragment": "· Hersteld",
   "unknownSourceFragment": "· Bron onbekend",
-  "documentedEditsNoTimeEstimate": "aantoonbare wijzigingen; de schrijftijd wordt niet geschat."
+  "documentedEditsNoTimeEstimate": "aantoonbare wijzigingen; de schrijftijd wordt niet geschat.",
+  "searchNotes": "Zoek in notities, delen, hoofdstukken of personages",
+  "pinNote": "Vastmaken",
+  "unpinNote": "Losmaken",
+  "pinnedNotes": "Alleen vastgemaakte",
+  "noteSaveCopy": "Opslaan als nieuwe notitie",
+  "noteChanged": "Deze notitie is elders gewijzigd. Je tekst staat nog in de editor. Je kunt die als nieuwe notitie opslaan."
 }

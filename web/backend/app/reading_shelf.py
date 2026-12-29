@@ -56,13 +56,21 @@ class NoteCreate(BaseModel):
     model_config = ConfigDict(extra='forbid')
     text: str = Field(min_length=1, max_length=4000)
     path: str = ''
+    chapter_id: str | None = None
     character: str = ''
 
 
 class NoteUpdate(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    action: Literal['trash', 'restore']
+    action: Literal['pin', 'unpin', 'trash', 'restore']
     stamp: str
+
+
+class NoteEdit(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    action: Literal['edit']
+    stamp: str
+    text: str = Field(min_length=1, max_length=4000)
 
 
 def _stamp(value):
@@ -187,12 +195,21 @@ class ReadingShelf:
             if len(matches) != 1 or _stamp(matches[0]) != b.stamp:
                 _conflict()
             item = matches[0]
+            if item.get('trashed') and b.action not in ('restore', 'trash'):
+                _conflict()
             if b.action == 'label':
-                if item.get('trashed'):
-                    _conflict()
                 item['label'] = b.label.strip()
-            else:
+            elif b.action == 'edit':
+                if not b.text.strip():
+                    raise ConsoleError('请输入便笺', 422)
+                # Editing the text never reassigns the chapter or character.
+                item['text'] = b.text
+            elif b.action in ('pin', 'unpin'):
+                item['pinned'] = b.action == 'pin'
+            elif b.action in ('trash', 'restore'):
                 item['trashed'] = b.action == 'trash'
+            else:
+                raise ConsoleError('未知操作', 422)
             item['updated_at'] = now()
             self._store(p, row)
             return {'item': _marked(item)}
@@ -207,12 +224,17 @@ class ReadingShelf:
     def _note(self, p, b):
         if not b.text.strip():
             raise ConsoleError('请输入便笺', 422)
+        expected = b.chapter_id if isinstance(b, NoteCreate) else None
+        if expected and not b.path:
+            raise ConsoleError('请选择正文', 422)
         if b.character and b.character not in {c['canonical']['id'] for c in self.tools.characters.list(p)}:
             raise ConsoleError('人物关联无法解析', 422)
         note = {'id': uuid.uuid4().hex, 'text': b.text, 'path': b.path,
                 'character': b.character, 'at': now()}
         if b.path:
             chapter_id, _, _ = self.tools.chapter(p, b.path)
+            if expected and chapter_id != expected:
+                raise ConsoleError('章节已变化，无法确认位置', 409, code='READING_REVISION')
             self.tools.registry.workspace(p).content(b.path)
             note['chapter_id'] = chapter_id
         return note
@@ -310,7 +332,7 @@ def reading_routes(shelf):
         return shelf.add_note(p, b)
 
     @router.patch('/notes/{id}')
-    def change_note(p: str, id: str, b: NoteUpdate):
+    def change_note(p: str, id: str, b: NoteUpdate | NoteEdit):
         return shelf.update_item(p, 'notes', id, b)
 
     @router.get('/progress')

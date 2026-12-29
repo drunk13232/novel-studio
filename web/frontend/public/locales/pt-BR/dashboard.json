@@ -93,5 +93,11 @@
   "aiAcceptedFragment": "· Conteúdo da IA aceito",
   "restoredFragment": "· Restauração",
   "unknownSourceFragment": "· Origem desconhecida",
-  "documentedEditsNoTimeEstimate": "alterações documentadas, sem estimar o tempo de escrita."
+  "documentedEditsNoTimeEstimate": "alterações documentadas, sem estimar o tempo de escrita.",
+  "searchNotes": "Buscar notas, volumes, capítulos ou personagens",
+  "pinNote": "Fixar",
+  "unpinNote": "Desafixar",
+  "pinnedNotes": "Só fixadas",
+  "noteSaveCopy": "Salvar como nova nota",
+  "noteChanged": "Esta nota foi alterada em outro lugar. Seu texto continua no editor e você pode salvá-lo como uma nova nota."
 }

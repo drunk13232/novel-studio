@@ -11,6 +11,7 @@ export type WritingNote = RecordVersion & {
   chapter_id?: string;
   character?: string;
   trashed?: boolean;
+  pinned?: boolean;
   at: string;
 };
 const SHELF_CHANGED = 'studio-shelf-changed';
@@ -101,7 +102,14 @@ export function useShelfList<T extends RecordVersion>(
       setData({...data, items});
       return true;
     } catch (e) {
-      if (owner.current === request) setError((e as Error).message);
+      if (owner.current === request) {
+        if (kind === 'notes' && body.action === 'edit' && (e as {code?: string}).code === 'READING_CONFLICT') {
+          // Fetch the competing revision. The editor keeps its original stamp and local text.
+          await refresh();
+        } else {
+          setError((e as Error).message);
+        }
+      }
       return false;
     } finally {
       done(request);

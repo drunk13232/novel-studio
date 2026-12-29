@@ -93,5 +93,11 @@
   "aiAcceptedFragment": "· Von KI übernommen",
   "restoredFragment": "· Wiederhergestellt",
   "unknownSourceFragment": "· Quelle unbekannt",
-  "documentedEditsNoTimeEstimate": "nachweisbare Änderungen; die Schreibdauer wird nicht geschätzt."
+  "documentedEditsNoTimeEstimate": "nachweisbare Änderungen; die Schreibdauer wird nicht geschätzt.",
+  "searchNotes": "Notizen, Bände, Kapitel oder Figuren suchen",
+  "pinNote": "Anheften",
+  "unpinNote": "Lösen",
+  "pinnedNotes": "Nur angeheftete",
+  "noteSaveCopy": "Als neue Notiz speichern",
+  "noteChanged": "Diese Notiz wurde an anderer Stelle geändert. Dein Entwurf ist noch im Editor. Du kannst ihn als neue Notiz speichern."
 }

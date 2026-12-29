@@ -1,6 +1,11 @@
 Novel Studio — Windows Preview
 
-2.31.0 写作快捷操作
+2.32.0 写作便笺
+写作侧栏可查本章及未关联章节的便笺。在「书签与便笺」里可按字句、卷名、章名或人物名搜索整本书。
+点「编辑」修改便笺，按 Ctrl+Enter 保存。可把常用便笺置顶。遇到其他窗口同时修改，可另存为新便笺。
+Edit notes with Ctrl+Enter to save. Search across pages or pin a note. Save a copy when edits conflict.
+
+写作快捷操作
 按 Ctrl+F2 添加书签。保存正文后可记录光标位置或所选摘录。阅读时可记住选区或当前可见的第一行。
 按 Alt+B 打开本书书签。输入摘录、名称、卷名或章名，按回车跳回，写作时按 Ctrl+Enter 在右侧对照。
 书签可以改名。误删书签或便笺后，可在「书签与便笺」各自的回收站恢复。

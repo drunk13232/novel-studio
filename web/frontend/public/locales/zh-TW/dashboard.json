@@ -93,5 +93,11 @@
   "aiAcceptedFragment": "· 採用 AI 內容",
   "restoredFragment": "· 還原",
   "unknownSourceFragment": "· 來源不明",
-  "documentedEditsNoTimeEstimate": "次有據可查的修改，不推估寫作時間。"
+  "documentedEditsNoTimeEstimate": "次有據可查的修改，不推估寫作時間。",
+  "searchNotes": "搜尋便箋、卷章或人物",
+  "pinNote": "置頂",
+  "unpinNote": "取消置頂",
+  "pinnedNotes": "只看置頂",
+  "noteSaveCopy": "另存為新便箋",
+  "noteChanged": "這則便箋已在別處變更。你的修改仍在輸入框中，可以另存為新便箋。"
 }

@@ -93,5 +93,11 @@
   "aiAcceptedFragment": "· Cadangan AI diterima",
   "restoredFragment": "· Pemulihan",
   "unknownSourceFragment": "· Sumber tidak diketahui",
-  "documentedEditsNoTimeEstimate": "perubahan yang dapat disahkan melalui rekod; tempoh penulisan tidak dianggarkan."
+  "documentedEditsNoTimeEstimate": "perubahan yang dapat disahkan melalui rekod; tempoh penulisan tidak dianggarkan.",
+  "searchNotes": "Cari nota, jilid, bab atau watak",
+  "pinNote": "Semat",
+  "unpinNote": "Nyahsemat",
+  "pinnedNotes": "Disemat sahaja",
+  "noteSaveCopy": "Simpan sebagai nota baharu",
+  "noteChanged": "Nota ini telah diubah di tempat lain. Teks anda masih dalam penyunting dan boleh disimpan sebagai nota baharu."
 }

@@ -93,5 +93,11 @@
   "aiAcceptedFragment": "· AI থেকে গৃহীত",
   "restoredFragment": "· পুনরুদ্ধার",
   "unknownSourceFragment": "· উৎস অজানা",
-  "documentedEditsNoTimeEstimate": "বার প্রমাণসহ নথিবদ্ধ পরিবর্তন; লেখার সময়কাল অনুমান করা হয় না।"
+  "documentedEditsNoTimeEstimate": "বার প্রমাণসহ নথিবদ্ধ পরিবর্তন; লেখার সময়কাল অনুমান করা হয় না।",
+  "searchNotes": "নোট, খণ্ড, অধ্যায় বা চরিত্র খুঁজুন",
+  "pinNote": "পিন করুন",
+  "unpinNote": "পিন সরান",
+  "pinnedNotes": "শুধু পিন করা",
+  "noteSaveCopy": "নতুন নোট হিসেবে সংরক্ষণ করুন",
+  "noteChanged": "নোটটি অন্য কোথাও বদলানো হয়েছে। আপনার লেখা এখনও সম্পাদকে আছে। এটি নতুন নোট হিসেবে সংরক্ষণ করতে পারেন।"
 }

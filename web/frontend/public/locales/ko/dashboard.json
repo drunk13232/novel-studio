@@ -93,5 +93,11 @@
   "aiAcceptedFragment": "· AI 제안 수락",
   "restoredFragment": "· 복원",
   "unknownSourceFragment": "· 출처 불명",
-  "documentedEditsNoTimeEstimate": "회의 확인 가능한 수정이며, 집필 시간은 추정하지 않습니다."
+  "documentedEditsNoTimeEstimate": "회의 확인 가능한 수정이며, 집필 시간은 추정하지 않습니다.",
+  "searchNotes": "메모, 권, 장 또는 인물 검색",
+  "pinNote": "고정",
+  "unpinNote": "고정 해제",
+  "pinnedNotes": "고정만 보기",
+  "noteSaveCopy": "새 메모로 저장",
+  "noteChanged": "다른 곳에서 메모가 변경되었습니다. 입력한 내용은 그대로 남아 있으며 새 메모로 저장할 수 있습니다."
 }
