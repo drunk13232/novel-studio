@@ -1,5 +1,8 @@
 import {DiffEditor,loader,type DiffEditorProps} from '@monaco-editor/react';
 import * as monaco from 'monaco-editor/editor/editor.api.js';
+// The API-only Monaco entry does not include its local icon font.
+import '../node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon.css';
+import './selection-diff-editor.css';
 import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker';
 
 (self as any).MonacoEnvironment={getWorker:()=>new EditorWorker()};

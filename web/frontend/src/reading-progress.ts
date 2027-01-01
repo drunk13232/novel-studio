@@ -3,7 +3,7 @@ import {toast} from 'sonner';
 import {api, type Content} from './api';
 import {shelfURL, type Bookmark, type BookmarkDestination, type ReaderHandle, type ReadingPosition} from './bookmarks';
 import {t} from './i18n';
-import {captureReading, revealReading, scrollRatio} from './reader-anchor';
+import {captureReading, restoreReadingOffset, revealReading, scrollRatio, visibleReadingOffset} from './reader-anchor';
 
 type Progress = {entry: ReadingPosition | null; stamp: string};
 export type ReaderBindings = {
@@ -17,6 +17,7 @@ export type ReaderBindings = {
 // A remounted reader must see the final write of its predecessor, even if the
 // user leaves before the initial GET finishes. Different chapters do not wait.
 const jobs = new Map<string, Promise<void>>();
+let latestVisit = 0;
 
 function enqueue(key: string, action: () => Promise<void>) {
   const job = (jobs.get(key) ?? Promise.resolve()).then(action);
@@ -33,16 +34,19 @@ export function useReadingProgress(
   const [retry, setRetry] = useState(false);
   const refresh = useRef<() => void>(() => {});
   const initial = useRef<Bookmark | null>(null);
+  const flush = useRef<() => void>(() => {});
   const path = file.path, revision = file.etag;
 
   useLayoutEffect(() => {
     const area = scroll.current, article = prose.current;
     if (!area || !article) return;
+    const visit = ++latestVisit;
     const url = shelfURL(project) + '/progress';
     const key = url + '?path=' + encodeURIComponent(path);
     let active = true, moved = false, loading = false, blocked = false;
     let stamp: string | undefined, lastSaved: number | undefined;
     let ratio = scrollRatio(area), timer: number | undefined;
+    let anchor: number | undefined;
     let clearMark: (() => void) | undefined;
     let controller: AbortController | undefined;
     const message = (value: string, canRetry = false) => {
@@ -51,11 +55,21 @@ export function useReadingProgress(
       setRetry(canRetry);
     };
 
+    const locate = () => {
+      // Binary-search the visible line only at a checkpoint. Scrolling itself
+      // measures just the scroll ratio, even for a very long chapter.
+      if (active && area.isConnected && area.clientHeight && scrollRatio(area) === ratio) {
+        anchor = ratio > 0 && ratio < 1 ? visibleReadingOffset(area, article, text) : undefined;
+      }
+    };
     const write = async () => {
       if (blocked || !stamp || ratio === lastSaved) return;
       const position = ratio;
       try {
-        const saved = await api<Progress>(url, {path, chapter_id: chapterId, revision, ratio: position, stamp}, 'PUT');
+        const saved = await api<Progress>(url, {
+          path, chapter_id: chapterId, revision, ratio: position, stamp, anchor,
+          background: visit === latestVisit ? undefined : true,
+        }, 'PUT');
         if (!saved.stamp || saved.entry?.path !== path || saved.entry.revision !== revision
           || saved.entry.ratio !== position) throw new Error(t('errors:LOCAL_RESPONSE_INVALID'));
         stamp = saved.stamp;
@@ -69,6 +83,7 @@ export function useReadingProgress(
     };
     const save = () => {
       window.clearTimeout(timer);
+      if (active && ratio !== lastSaved) locate();
       if (!loading && !blocked && stamp) enqueue(key, write);
     };
     const record = () => {
@@ -76,6 +91,7 @@ export function useReadingProgress(
       if (position === ratio) return;
       moved = true;
       ratio = position;
+      anchor = undefined;
       window.clearTimeout(timer);
       timer = window.setTimeout(save, 650);
     };
@@ -112,10 +128,15 @@ export function useReadingProgress(
               message(t('errors:READING_REVISION'));
               return;
             }
-            area.scrollTop = prior.ratio * Math.max(0, area.scrollHeight - area.clientHeight);
+            // Restore by text position across changes of width, zoom or font.
+            // Ratios are retained for older readers and exact chapter endpoints.
+            if (prior.ratio === 0 || prior.ratio === 1 || !restoreReadingOffset(area, article, text, prior.anchor)) {
+              area.scrollTop = prior.ratio * Math.max(0, area.scrollHeight - area.clientHeight);
+            }
             ratio = scrollRatio(area);
           }
           loading = false;
+          locate();
           await write();
         } catch (error) {
           blocked = true;
@@ -135,6 +156,7 @@ export function useReadingProgress(
       if (stamp) moved = false;
       load();
     };
+    flush.current = () => {record(); if (moved) save();};
     reader.current = {capture: () => captureReading(area, article, text), jump};
     if (pending.current?.project === project && pending.current.item.path === path) {
       initial.current = pending.current.item;
@@ -149,6 +171,7 @@ export function useReadingProgress(
       load();
     });
     return () => {
+      if (moved) locate();
       active = false;
       reader.current = null;
       if (!moved) controller?.abort();
@@ -162,5 +185,5 @@ export function useReadingProgress(
     };
   }, [project, path, revision, chapterId, text, pending, reader, scroll, prose]);
 
-  return {hint, retry: retry ? () => refresh.current() : undefined};
+  return {hint, flush: () => flush.current(), retry: retry ? () => refresh.current() : undefined};
 }

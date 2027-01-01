@@ -5,16 +5,7 @@ import {chapterNumber, type Chapter, type Volume} from './chapter-index';
 import {t} from './i18n';
 
 type RecordVersion = {id: string; stamp: string};
-export type WritingNote = RecordVersion & {
-  text: string;
-  path?: string;
-  chapter_id?: string;
-  character?: string;
-  trashed?: boolean;
-  pinned?: boolean;
-  at: string;
-};
-const SHELF_CHANGED = 'studio-shelf-changed';
+export const SHELF_CHANGED = 'studio-shelf-changed';
 type List<T> = {items: T[]; last_read?: ReadingPosition | null};
 
 export function chapterCaption(chapter: Chapter, volumes: Map<string, Volume>, path?: string) {
@@ -31,10 +22,9 @@ export function chapterCaption(chapter: Chapter, volumes: Map<string, Volume>, p
 }
 
 export function useShelfList<T extends RecordVersion>(
-  project: string, kind: 'bookmarks' | 'notes', enabled = true, path?: string,
+  project: string, kind: 'bookmarks',
 ) {
   const url = shelfURL(project) + '/' + kind;
-  const readURL = url + (path === undefined ? '' : '?path=' + encodeURIComponent(path));
   const [data, setData] = useState<List<T>>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -58,7 +48,7 @@ export function useShelfList<T extends RecordVersion>(
     const request = begin();
     const timer = window.setTimeout(() => request.abort(), 12000);
     try {
-      const result = await api<List<T>>(readURL, undefined, 'GET', {signal: request.signal});
+      const result = await api<List<T>>(url, undefined, 'GET', {signal: request.signal});
       if (owner.current === request) setData(result);
     } catch (e) {
       if (owner.current === request) setError(request.signal.aborted
@@ -67,13 +57,12 @@ export function useShelfList<T extends RecordVersion>(
       window.clearTimeout(timer);
       done(request);
     }
-  }, [readURL]);
+  }, [url]);
 
   useEffect(() => {
     setData(undefined);
     setBusy(false);
     setError('');
-    if (!enabled) return;
     const changed = (event: Event) => {
       // List views share invalidation only. Do not put private excerpts in events.
       if ((event as CustomEvent).detail === url && !owner.current) void refresh();
@@ -85,7 +74,7 @@ export function useShelfList<T extends RecordVersion>(
       owner.current?.abort();
       owner.current = null;
     };
-  }, [url, refresh, enabled]);
+  }, [url, refresh]);
 
   async function change(body: Record<string, unknown>, existing?: T) {
     if (owner.current || !data) return false;
@@ -102,14 +91,7 @@ export function useShelfList<T extends RecordVersion>(
       setData({...data, items});
       return true;
     } catch (e) {
-      if (owner.current === request) {
-        if (kind === 'notes' && body.action === 'edit' && (e as {code?: string}).code === 'READING_CONFLICT') {
-          // Fetch the competing revision. The editor keeps its original stamp and local text.
-          await refresh();
-        } else {
-          setError((e as Error).message);
-        }
-      }
+      if (owner.current === request) setError((e as Error).message);
       return false;
     } finally {
       done(request);

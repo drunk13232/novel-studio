@@ -41,13 +41,20 @@ globalThis.__versionsCheck={React,jsx,t,base:p=>'/api/projects/'+p,date:v=>v||'�
  let row;if(method==='POST'){row={id:'version_'+body.request_id,archived:false,canonical:false,updated_at:'2026-10-25'};rows.push(row);}else{row=rows.find(v=>v.id===url.split('/').at(-1));assert.equal(row.etag,body.version_etag);}
  row.name=body.name;row.description=body.description;row.content=body.content;row.etag=hash(row);stamp();return detail(row.id);
 }};
-let source=ts.transpileModule(await readFile(new URL('../src/chapter-versions.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+async function component(name) {
+let source=ts.transpileModule(await readFile(new URL('../src/'+name+'.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 source=source.replace(/^import \{([^}]+)\} from ['"]react\/jsx-runtime['"];$/gm,'const {$1}=globalThis.__versionsCheck.jsx;').replace(/\b(jsx|jsxs|Fragment) as (_?\w+)/g,'$1:$2')
  .replace(/^import \{([^}]+)\} from ['"]react['"];$/gm,'const {$1}=globalThis.__versionsCheck.React;')
- .replace(/^import \{([^}]+)\} from ['"]\.\/(?:api|library-shared|studio-dialog)['"];$/gm,'const {$1}=globalThis.__versionsCheck;')
+ .replace(/^import \{([^}]+)\} from ['"]\.\/(?:api|library-shared|studio-dialog|version-comparison)['"];$/gm,'const {$1}=globalThis.__versionsCheck;')
  .replace(/^import \{[^}]+\} from ['"]\.\/i18n['"];$/gm,'const {t}=globalThis.__versionsCheck;const useUiTranslation=()=>{};')
  .replace(/^import ['"]\.\/chapter-versions\.css['"];$/gm,'')
  .replace("lazy(() => import('./selection-diff-editor'))","lazy(async()=>({default:globalThis.__versionsCheck.Diff}))");
+return source;
+}
+const pairSource=await component('version-comparison');
+assert(!/^import /m.test(pairSource));
+globalThis.__versionsCheck.VersionComparison=(await import('data:text/javascript;base64,'+Buffer.from(pairSource).toString('base64'))).VersionComparison;
+const source=await component('chapter-versions');
 assert(!/^import /m.test(source));const {ChapterVersionsPanel}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 let root=createRoot(document.querySelector('#root'));const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const eq=(actual,expected)=>{assert.deepEqual(actual,expected);checks++;};
@@ -62,7 +69,7 @@ await render();eq(document.querySelector('.chapter-versions-text').readOnly,true
 await click(button('复制主稿为新支线'));eq(controls()[2].value,'原正文');eq(controls()[2].readOnly,false);eq(dirty,true);eq(writeCount(),0);
 const name=controls()[0];name.focus();for(const value of ['A','Al','Alt'])await input(name,value);eq(document.activeElement,name);eq(controls()[0],name);
 await input(controls()[1],'角色作出另一选择');await input(controls()[2],'IF 原文不同');await click(button('保存新支线'));eq(writeCount(),1);eq(rows.length,2);eq(dirty,false);eq(server.canonical_id,mainId);eq(rows.find(v=>v.canonical).content,'原正文');
-await click(button('并排 Diff'));eq(document.querySelector('[data-diff]').textContent,'原正文 → IF 原文不同');eq(diffProps.options.readOnly,true);eq(diffProps.options.originalEditable,false);eq(diffProps.options.renderSideBySide,true);await click(button('返回编辑'));
+await click(button('版本对照'));eq(document.querySelector('[data-diff]').textContent,'原正文 → IF 原文不同');eq(diffProps.options.readOnly,true);eq(diffProps.options.originalEditable,false);eq(diffProps.options.renderSideBySide,true);await click(button('返回编辑'));
 await click(button('确认切为主稿'));eq(writeCount(),1);assert(document.querySelector('[role=dialog]').textContent.includes('固定校验值'));checks++;await click(button('取消',document.querySelector('[role=dialog]')));eq(writeCount(),1);eq(server.canonical_id,mainId);
 await click(button('确认切为主稿'));deferSwitch=true;await click(button('确认执行',document.querySelector('[role=dialog]')));eq(document.querySelector('.chapter-versions-receipt'),null);eq(server.canonical_id,mainId);eq(button('确认执行',document.querySelector('[role=dialog]')).disabled,true);await act(async()=>{pendingSwitch();await settle();});deferSwitch=false;eq(changed.length,1);assert(document.querySelector('.chapter-versions-receipt').textContent.includes('已真实切换主稿'));checks++;eq(server.canonical_id,rows[1].id);eq(dirty,false);
 await click(button('撤销此次切换'));const beforeUndo=writeCount();eq(server.canonical_id,rows[1].id);await click(button('确认执行',document.querySelector('[role=dialog]')));eq(writeCount(),beforeUndo+1);eq(server.canonical_id,mainId);eq(changed.length,2);await click(button('查看切换快照 Diff'));eq(diffProps.original,'原正文');eq(diffProps.modified,'IF 原文不同');assert(document.body.textContent.includes('只读切换快照'));checks++;await click(button('返回编辑'));
@@ -80,5 +87,56 @@ await click(button('审阅并确认恢复'));eq(writeCount(),writesBeforeRecover
 reset('dirty-recovery');server.recovery_required=true;rows.push({id:'version_'+'d'.repeat(32),name:'冲突支线',description:'',content:'磁盘支线',etag:hash('磁盘支线'),canonical:false,archived:false,updated_at:'2026-10-25'});stamp();await render('dirty-recovery');await click(button('冲突支线',document.querySelector('.chapter-versions-list')));await input(controls()[2],'必须保留的未保存支线');await click(button('检查安全恢复方案'));eq(button('审阅并确认恢复').disabled,true);eq(controls()[2].value,'必须保留的未保存支线');eq(dirty,true);const readsBeforeDownload=requests.length;await click(button('下载未保存输入'));eq(requests.length,readsBeforeDownload);assert((await downloadBlobs.at(-1).text()).includes('必须保留的未保存支线'));checks++;
 // An old project's delayed recovery read cannot populate the newly selected one.
 await render('recovery-late');server.recovery_required=true;await render('p2');await render('recovery-late');deferRecovery=true;await click(button('检查安全恢复方案'));await render('new-project');await act(async()=>{pendingRecovery();await settle();});deferRecovery=false;eq(document.querySelector('.chapter-versions-recovery'),null);eq(document.querySelector('[role=dialog]'),null);eq(controls()[2].value,'原正文');
+// Compare a live editing buffer against any saved draft, including a previously
+// archived one. No mutating API is reachable from either selector.
+reset('pairs');
+const extraRow=(digit,name,content,archived=false)=>({...rows[0],id:'version_'+digit.repeat(32),name,content,
+  etag:hash([digit,name,content]),canonical:false,archived});
+rows.push(extraRow('2','甲稿','另一个结局'),extraRow('3','乙稿','灯塔熄灭'),extraRow('4','乙稿','最早的结局',true));
+stamp();
+await render('pairs');
+const pick=async(side,id)=>{
+  await act(async()=>{
+    const ctl=document.querySelector('select.version-'+side);
+    assert(ctl);ctl.value=id;ctl.dispatchEvent(new Event('change',{bubbles:true}));await settle();
+  });
+};
+const pairText=()=>document.querySelector('.version-comparison [data-diff]')?.textContent;
+const pairWrites=writeCount();
+await click(button('甲稿',document.querySelector('.chapter-versions-list')));
+await input(controls()[2],'另一个结局🌊，还在写');
+eq(dirty,true);
+await click(button('版本对照'));
+eq(pairText(),'原正文 → 另一个结局🌊，还在写');
+eq(document.querySelector('.version-right').value,'@working');
+eq(document.querySelectorAll('.version-left option').length,5);
+eq(document.querySelectorAll('.chapter-versions-actions').length,0);
+eq(document.querySelector('.version-left option:last-child').textContent.includes('已归档'),true);
+await pick('left',rows[1].id);
+eq(pairText(),'另一个结局 → 另一个结局🌊，还在写');
+await pick('left',rows[2].id);
+eq(pairText(),'灯塔熄灭 → 另一个结局🌊，还在写');
+await pick('right',rows[3].id);
+eq(pairText(),'灯塔熄灭 → 最早的结局');
+eq(diffProps.options.ignoreTrimWhitespace,false);
+const beforeSwap=requests.length;
+await click(button('交换'));
+eq(pairText(),'最早的结局 → 灯塔熄灭');
+eq(requests.length,beforeSwap);
+await pick('right',rows[3].id);
+eq(document.querySelector('.version-equal').textContent,strings.identicalText);
+await pick('right','@working');
+failNextRead=true;
+await pick('left',rows[2].id);
+eq(pairText(),undefined);eq(document.querySelector('.version-compare-error').textContent.includes(strings.pairError),true);
+await click(button('重试',document.querySelector('.version-comparison')));
+eq(pairText(),'灯塔熄灭 → 另一个结局🌊，还在写');
+server.main_etag=hash('已在另一窗口修改');
+await pick('left',rows[3].id);
+eq(pairText(),undefined);eq(document.querySelector('.version-compare-error').textContent.includes(strings.pairChanged),true);
+await click(button('返回编辑'));
+eq(controls()[2].value,'另一个结局🌊，还在写');eq(dirty,true);
+eq(writeCount(),pairWrites);
+eq(rows[1].content,'另一个结局');eq(server.canonical_id,mainId);
 await act(()=>root.unmount());HTMLAnchorElement.prototype.click=originalClick;dom.window.close();delete globalThis.__versionsCheck;
-console.log(`${checks} LOCAL PASS chapter version component and dictionary checks: read-only main, no implicit writes, stable controlled input, draft CRUD/archive recovery, discard guards, lazy existing Diff, explicit immutable switch confirmation, real-receipt-only success, undo, errors preserving edits, project isolation and honest history-only protected-Final candidate outcome frozen comparison, normal switch snapshots, damaged-history coverage, successful archive receipts despite reload failure, local unsaved draft download, explicit recovery confirmation, dirty-input recovery guards and stale project response isolation. API/dialog/Diff are local adapters, not browser or desktop validation.`);
+console.log(`${checks} LOCAL PASS chapter version component and dictionary checks: pair comparisons, read-only main, no implicit writes, stable controlled input, draft CRUD/archive recovery, discard guards, lazy existing Diff, explicit immutable switch confirmation, real-receipt-only success, undo, errors preserving edits, project isolation and honest history-only protected-Final candidate outcome frozen comparison, normal switch snapshots, damaged-history coverage, successful archive receipts despite reload failure, local unsaved draft download, explicit recovery confirmation, dirty-input recovery guards and stale project response isolation. API/dialog/Diff are local adapters, not browser or desktop validation.`);

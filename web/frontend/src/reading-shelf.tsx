@@ -1,24 +1,23 @@
 import {useEffect, useMemo, useState} from 'react';
 import {api} from './api';
 import {BookmarkPanel, type BookmarkProps} from './bookmark-panel';
-import {knownChapter} from './bookmarks';
+import {knownChapter, type ReadingPosition} from './bookmarks';
 import {WritingNotes} from './writing-notes';
 import {t, useUiTranslation} from './i18n';
 import {base, date} from './library-shared';
-import {chapterCaption, useShelfList, type WritingNote} from './shelf-list';
+import {chapterCaption} from './shelf-list';
 
 type Character = {id?: string; name?: string; canonical?: {id: string; name: string}};
-type Props = BookmarkProps & {onLink: (path: string, asReader: boolean) => void};
+type Props = BookmarkProps & {editLong: (id: string) => void; onLink: (path: string, asReader: boolean) => void};
 
-export function ReadingShelf({onLink, ...props}: Props) {
+export function ReadingShelf({onLink, editLong, ...props}: Props) {
   useUiTranslation(['dashboard', 'navigation', 'common', 'editor', 'backup']);
   const {project, index, volumes} = props;
-  const notes = useShelfList<WritingNote>(project, 'notes');
+  const [last, setLast] = useState<ReadingPosition | null>(null);
   const [characters, setCharacters] = useState(new Map<string, string>());
   const [characterError, setCharacterError] = useState('');
   const [reload, setReload] = useState(0);
   const volumeMap = useMemo(() => new Map(volumes?.map(v => [v.id, v])), [volumes]);
-  const last = notes.data?.last_read;
   const chapter = last && knownChapter(index, last);
 
   useEffect(() => {
@@ -57,7 +56,8 @@ export function ReadingShelf({onLink, ...props}: Props) {
         <BookmarkPanel {...props}/>
       </section>
       <section className="night-panel shelf-notes">
-        <WritingNotes shelf={notes} index={index} volumes={volumes} characters={characters} onLink={onLink}>
+        <WritingNotes project={project} onLastRead={setLast} passages={{open: props.onOpen, compare: props.onCompare, editLong}}
+           index={index} volumes={volumes} characters={characters} onLink={onLink}>
           {characterError && <p role="alert" className="bookmark-error">{characterError}
             <button type="button" onClick={() => setReload(n => n + 1)}>{t('common:retry')}</button>
           </p>}

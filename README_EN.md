@@ -1,10 +1,44 @@
-# Novel Studio · 2.32.0 Writing notes
+# Novel Studio · 2.37.0 Offline proofreading and passage navigation
 
-[Download the Windows installer or portable edition](https://github.com/drunk13232/novel-studio/releases/tag/v2.32.0-preview)
+**2.37.0 Preview** · [Windows installer](https://github.com/drunk13232/novel-studio/releases/download/v2.37.0-preview/NovelStudio-2.37.0-Setup.exe) · [Portable ZIP](https://github.com/drunk13232/novel-studio/releases/download/v2.37.0-preview/NovelStudio-Windows.zip) · [Checksums](https://github.com/drunk13232/novel-studio/releases/download/v2.37.0-preview/SHA256SUMS.txt) · [Release notes](https://github.com/drunk13232/novel-studio/releases/tag/v2.37.0-preview) · [简体中文](README.md)
 
-Open Writing Notes beside your draft to see notes for this chapter and notes with no linked chapter. Open Bookmarks and Notes to search the whole book. Combine words from a note, volume, chapter title or character name with spaces. Search covers every page in the current view, with up to 20 notes per page.
+This Windows Preview is unsigned. See the [installation guide](INSTALL.md) before first use.
 
-Choose Edit and press **Ctrl+Enter** to save. Chapter and character links stay attached. Pin frequently used notes or show only pinned notes. If another window changes a note first, compare the saved text and choose Save as new note to keep both versions.
+Choose Offline proofreading in the editor or press Alt+K. Check this chapter, including unsaved changes, for unmatched marks, repeated punctuation, trailing spaces and duplicate paragraphs. Everything runs locally and leaves your text untouched.
+
+Follow a suggestion back to the exact passage or jump to the first occurrence of a repeated paragraph. Use the arrow or page keys and Enter to navigate. Skipped items apply only to this scan. Run the check again after editing. Up to 160 items per category are shown.
+
+## Compare chapter versions
+
+Compare any two saved alternatives, archived versions, the main draft or your unsaved branch. Swap sides, fold unchanged passages and navigate changes with F7 and Shift + F7.
+
+Reading keeps the notes panel setting across chapter turns and starts collapsed in a narrow column. Version lists, text and history each use one chapter index per read and resolve just the selected chapter. Read-only comparison checks chapter identity and version snapshots, ignores stale replies and keeps the current input available after failed reads.
+
+## Continuous reading and annotation drafts
+
+Navigate written chapters with Alt + PageUp or Alt + PageDown, scrub through long chapters and hide the notes panel. Resume at a text position when available, with support for older percentage records.
+
+Keep an annotation draft during failed saves. Validate its quoted text and range, and flag ambiguous or outdated references.
+
+## Organize writing notes
+
+Add comma-separated tags to writing notes and passages. Click a tag to filter by its exact name. Choose Untagged to find notes that still need organizing.
+
+Update a note’s status from the sidebar or notebook. Status is shared with the Inspiration inbox. Combine filters and check counts across all matching pages. Existing notes without a status appear as open.
+
+## Passage notes
+
+Keep a reminder with the exact line you want to revisit.
+
+1. Save with **Ctrl+S**. Select up to 2,000 characters in the manuscript, then choose **Note on selection** or press **Ctrl+Alt+M**.
+2. Review the passage and write your note. **Ctrl+Enter** saves it separately from the manuscript and bookmarks. Choose **AI toolbar for selected text** when you need the writing assistant.
+3. In **Writing notes** or **Bookmarks and notes**, choose **Go to passage** to return to the text or **Compare** to see it alongside your work. After edits, the app looks for a unique match using the passage and its surroundings. If it cannot find one, select the text again in the same chapter, choose **Link selection** and confirm. **Unlink passage** keeps the note and chapter link.
+
+## Finding and editing notes
+
+The sidebar includes notes for the current chapter and notes without a chapter link. **Bookmarks and notes** searches the whole book. Separate terms with spaces to search note text, passages, tags, volumes, chapters and character names together. Filter by pinned notes or linked passages. Results load 20 at a time. Enter a page number and press Enter to jump.
+
+Choose **Edit** and press **Ctrl+Enter** to save. Longer entries open in the **Inspiration inbox** editor. If another window saves first, compare the latest note with your draft and choose **Save as new note** to keep both. If the manuscript changes before linking, **Save note text only** keeps your words in a separate unlinked note.
 
 ## Bookmarks and reading progress
 

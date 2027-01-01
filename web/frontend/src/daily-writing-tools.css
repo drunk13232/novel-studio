@@ -80,3 +80,14 @@
 @media (max-width: 940px) {
   .studio .writing-tool-return:has(.manuscript-stepper) > button:first-child > span { display: none; }
 }
+
+/* Avoid adding two more header rows when a selection appears on a small screen. */
+@media (max-width: 1100px) {
+  .studio :is(.selection-rules, .writing-tool-links .selection-search) {
+    flex: none;
+    padding-inline: 7px;
+    justify-content: center;
+    min-width: 30px;
+  }
+  .studio :is(.selection-rules, .writing-tool-links .selection-search) > span {display: none;}
+}

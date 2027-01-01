@@ -12,7 +12,7 @@ export type EntryComposerPatch=Partial<EntryComposer>|((current:EntryComposer)=>
 export function updateEntryComposer(current:EntryComposer,patch:EntryComposerPatch){const change=typeof patch==='function'?patch(current):patch;return Object.keys(change).length?{...current,...change}:current;}
 export const emptyEntryComposer=():EntryComposer=>({text:'',tags:'',character:'',priority:'normal',category:'idea',severity:'SUGGESTION'});
 const states=['OPEN','IN_PROGRESS','DONE','IGNORED','ARCHIVED'];
-export function AuthorEntries({project,path='',selection,kind='inspiration',onOpen,refreshToken=0,composer,onComposerChange}:{project:string;path?:string;selection?:{text:string;from:number};kind?:string;refreshToken?:number;composer?:EntryComposer;onComposerChange?:(patch:EntryComposerPatch)=>void;onOpen?:(path:string,anchor?:Data)=>void}){
+export function AuthorEntries({project,editNoteId,onEditOpened,path='',selection,kind='inspiration',onOpen,refreshToken=0,composer,onComposerChange}:{project:string;editNoteId?:string;onEditOpened?:()=>void;path?:string;selection?:{text:string;from:number};kind?:string;refreshToken?:number;composer?:EntryComposer;onComposerChange?:(patch:EntryComposerPatch)=>void;onOpen?:(path:string,anchor?:Data)=>void}){
  useUiTranslation(['interaction','common','editor','navigation','writing']);
  const url=base(project)+'/workbench/entries',r=useRemote<Data>(url,{notes:[],todos:[],revision_tasks:[]}),people=useRemote<Data[]>(base(project)+'/characters',[]);
  function updated(value:Data){r.setValue(value);window.dispatchEvent(new CustomEvent('studio-notebook-changed',{detail:{project,path}}));}
@@ -28,7 +28,7 @@ export function AuthorEntries({project,path='',selection,kind='inspiration',onOp
  useEffect(()=>{const changed=(event:Event)=>{if((event as CustomEvent).detail?.project===project)void r.refresh();};window.addEventListener('studio-notebook-changed',changed);return()=>window.removeEventListener('studio-notebook-changed',changed);},[project]);
  useEffect(()=>{setSelected([]);},[query,filter,trash,path,kind]);
  const list:Data[]=r.value[kind==='inspiration'?'notes':kind==='todo'?'todos':'revision_tasks']||[];
- const rows=list.filter(row=>!!row.trashed===trash&&(kind==='inspiration'||!path||row.path===path)&&(!filter||row.status===filter)&&(!query.trim()||[row.text,row.note,...row.tags||[]].join(' ').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))).slice().reverse();
+ const rows=list.filter(row=>!!row.trashed===trash&&(kind==='inspiration'||!path||row.path===path)&&(!filter||(row.status||'OPEN')===filter)&&(!query.trim()||[row.text,row.note,...row.tags||[]].join(' ').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))).slice().reverse();
  const picked=rows.filter(row=>selected.includes(row.id));
  function body(row:Data){return {etag:r.value.etag,id:row.id||'',kind:kind as Kind,text:row.text,path:row.path||'',character:row.character||'',tags:row.tags||[],priority:row.priority||'normal',status:row.status||'OPEN',category:row.category||'idea',note:row.note||'',source:row.source||'AUTHOR',severity:row.severity||'SUGGESTION',annotation_id:row.annotation_id||'',start:row.start||0,exact:row.exact||'',revision:row.revision||''};}
  function choose(id:string,checked:boolean){setSelected(ids=>checked?[...new Set([...ids,id])].slice(0,100):ids.filter(value=>value!==id));}
@@ -39,6 +39,15 @@ export function AuthorEntries({project,path='',selection,kind='inspiration',onOp
  }
  async function undoChange(){if(!undo)return;const next=await api<Data>(url+'/states',{...undo,kind},'POST');updated(next);setUndo(null);setNotice(t('interaction:undoApplied'));}
  function beginEdit(row:Data){setEdit({original:{...row},draft:{...row},etag:r.value.etag,tagsText:(row.tags||[]).join('，')});}
+ // The compact shelf editor is limited to 4,000 units. Open longer
+ // inspiration entries here with their full text and original revision.
+ useEffect(()=>{
+  if(!editNoteId||kind!=='inspiration'||!r.value.etag||edit)return;
+  const target=list.find(row=>row.id===editNoteId&&!row.trashed);
+  if(target)beginEdit(target);
+  else setNotice(t('interaction:editReceiptMissing'));
+  onEditOpened?.();
+ },[editNoteId,kind,r.value,edit,onEditOpened]);
  function patchEdit(patch:Data){setEdit(value=>value?{...value,draft:{...value.draft,...patch}}:value);}
  function closeEdit(){if(r.busy)return;if(editDirty){setNotice(t('interaction:saveEditFirst'));return;}setEdit(null);}
  async function saveEdit(){

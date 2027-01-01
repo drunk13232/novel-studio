@@ -74,6 +74,10 @@ class AuthorWorkbench:
             key='notes' if b.kind=='inspiration' else 'todos' if b.kind=='todo' else 'revision_tasks'
             entries=row.setdefault(key,[]); old=next((v for v in entries if v['id']==b.id),None)
             if b.id and old is None:raise ConsoleError('记录不存在',404)
+            # A text or tag edit must never silently move a saved quotation
+            # to another document. Unlink it explicitly on the writing shelf first.
+            if old and old.get('passage') and b.path != old.get('path'):
+                raise ConsoleError('请先解除选段关联，再更改便笺章节',409,code='READING_REVISION')
             if len(entries)>=3000 and not old:raise ConsoleError('请先整理已有记录',422)
             item={**(old or {}),**b.model_dump(exclude={'etag'}),'id':b.id or uuid.uuid4().hex,'at':old.get('at',now()) if old else now(),'updated_at':now(),'canon':False,'project':p}
             # Older notebook clients update status without knowing optional literary metadata.

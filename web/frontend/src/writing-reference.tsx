@@ -4,16 +4,15 @@ import {ReferenceShelf} from './reference-library';
 import {WritingNotes} from './writing-notes';
 import type {ChapterIndex, Volume} from './chapter-index';
 import {useMemo,useEffect,useState,type PointerEvent} from 'react';
-import {useShelfList, type WritingNote} from './shelf-list';
+import type {PassageActions} from './note-page';
 import {useRemote,hasUnsavedForm,unsavedMessage,Data,base,imageUrl,ErrorNote,Empty} from './library-shared';
 const tabs=[['knowledge','本章关联'],['chapter','章纲'],['characters','人物'],['world','设定'],['reference','文献'],['style','文风'],['clues','伏笔'],['plotlines','剧情线'],['assets','素材'],['notes','便笺']];
-export function WritingReference({project,index,volumes,chapterId,path,currentText,onClose,width=420,tabRequest,recentCharacters=[],onKnowledge,onCharacterUsed,onResize,onWidth}:{onKnowledge?:(target:EntityTarget)=>void;width?:number;tabRequest?:{tab:string;request:number};recentCharacters?:string[];onCharacterUsed?:(id:string)=>void;onResize?:(e:PointerEvent)=>void;onWidth?:(width:number)=>void;project:string;index:ChapterIndex;volumes?:Volume[];chapterId?:string;path?:string;currentText:string;onClose:()=>void}){
+export function WritingReference({project,passages,index,volumes,chapterId,path,currentText,onClose,width=420,tabRequest,recentCharacters=[],onKnowledge,onCharacterUsed,onResize,onWidth}:{passages:PassageActions;onKnowledge?:(target:EntityTarget)=>void;width?:number;tabRequest?:{tab:string;request:number;noteId?:string};recentCharacters?:string[];onCharacterUsed?:(id:string)=>void;onResize?:(e:PointerEvent)=>void;onWidth?:(width:number)=>void;project:string;index:ChapterIndex;volumes?:Volume[];chapterId?:string;path?:string;currentText:string;onClose:()=>void}){
  useUiTranslation(["common","references","navigation","dashboard"]);
 
  const chars=useRemote<Data[]>(base(project)+'/characters',[]),assets=useRemote<Data>(base(project)+'/assets',{assets:[]}),board=useRemote<Data>(base(project)+'/studio-tools/board',{chapters:[]}),bible=useRemote<Data>(base(project)+'/bible',{entities:[],targets:[],relations:[]});
  const knowledge=useRemote<Data>(base(project)+'/knowledge',{entities:[],labels:{}});
  const [tab,setTab]=useState('chapter'),[id,setId]=useState(''),[entityId,setEntityId]=useState(''),[navigationHint,setNavigationHint]=useState('');
- const notes=useShelfList<WritingNote>(project,'notes',tab==='notes',path||'');
  const characterNames=useMemo(()=>new Map<string,string>(chars.value.map(c=>[c.canonical.id,c.canonical.name])),[chars.value]);
  useEffect(()=>{if(tabRequest)setTab(tabRequest.tab);},[tabRequest?.request]);
  function chooseCharacter(id:string){setId(id);onCharacterUsed?.(id);}
@@ -32,7 +31,8 @@ export function WritingReference({project,index,volumes,chapterId,path,currentTe
  {['clues','plotlines'].includes(tab)&&<section className="reference-section"><small>{translateUI("references:authorReferenceSourceNotice")}</small>{knowledge.value.entities.filter((n:Data)=>n.type===(tab==='clues'?'clue':'plotline')).map((n:Data)=><article className="reference-note" key={n.id}><button onClick={()=>onKnowledge?.({type:n.type,id:n.id})}>{n.name}</button><p>{n.summary}</p><small>{n.path||'来源未设置'}</small></article>)}</section>}
  {tab==='assets'&&<section className="reference-section">{assets.value.assets.filter((x:Data)=>!x.trashed).map((x:Data)=><figure key={x.id}><img loading="lazy" src={imageUrl(project,x.id,true)} alt={x.name}/><figcaption>{x.name}</figcaption></figure>)}</section>}
  {tab==='notes'&&<section className="reference-section">
-  <WritingNotes shelf={notes} index={index} volumes={volumes} characters={characterNames}
+  <WritingNotes key={JSON.stringify([project,path,tabRequest?.noteId])} project={project} passages={passages}
+    locate={tabRequest?.noteId} index={index} volumes={volumes} characters={characterNames}
     context={{path:path||'',character:id}} onDraftEnd={()=>setNavigationHint('')}/>
  </section>}
  </aside>;

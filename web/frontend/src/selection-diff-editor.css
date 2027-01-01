@@ -1,0 +1,6 @@
+/* Keep the global workspace .center column layout out of Monaco's short
+   fold rows. A second flex row would clip the hidden-line count. */
+.monaco-editor .diff-hidden-lines > .center {
+  flex-direction: row;
+  overflow: visible;
+}

@@ -1,0 +1,64 @@
+.studio .reader-layout[data-notes="hidden"] {grid-template-columns:minmax(0,1fr);}
+.studio .reader-layout[data-notes="hidden"]>.reader-notes {display:none;}
+.studio .reader-layout {overscroll-behavior:contain;container:reader-pane / size;}
+.studio .reader-layout>.reader-notes {
+  position:sticky;top:0;align-self:start;max-height:100cqh;min-width:0;box-sizing:border-box;
+  overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;
+  padding:12px 14px;border-inline-start:1px solid var(--line);background:var(--surface);
+}
+.studio .reader-notes>label {display:flex;gap:7px;align-items:center;}
+.studio .reader-notes>label input {flex:none;}
+.studio .reader-notes .annotation-card {padding:9px;}
+.studio .reader-notes .annotation-card blockquote {margin:8px 0;padding-inline-start:9px;border-inline-start:2px solid var(--accent);}
+.studio .annotation-card>div {display:flex;align-items:center;flex-wrap:wrap;gap:5px;}
+@container reader-pane (width < 800px) {
+  .studio .reader-layout>:is(.reader-prose,.reader-notes) {grid-column:1/-1;grid-row:1;}
+  .studio .reader-layout>.reader-notes {
+    justify-self:end;width:min(294px,96%);border-radius:9px;z-index:2;
+    border:1px solid var(--line);box-shadow:0 3px 18px #0002;
+  }
+}
+.studio .reader-layout:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
+.studio .reader-controls {
+  container-type:inline-size;
+  display:flex;flex:none;align-items:center;justify-content:center;gap:6px;
+  padding:6px 10px;min-width:0;
+  background:var(--surface);color:var(--muted);
+  border-block-start:1px solid var(--line);
+}
+.studio .reader-controls button {
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:30px;min-width:30px;
+  margin:0;padding:4px 7px;font:inherit;font-size:12px;
+  border-color:transparent;background:transparent;color:var(--ink);
+}
+.studio .reader-controls button:is(:hover:not(:disabled),[aria-pressed="true"]) {
+  color:var(--accent);background:var(--wash);border-color:var(--line);
+}
+.studio .reader-controls button:disabled {opacity:.44;}
+.studio .reader-controls :is(svg,.reader-percent) {flex:none;}
+.studio .reader-controls button :is(bdi,span) {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.studio .reader-controls button bdi {color:var(--muted);max-width:11em;}
+.studio .reader-controls .read-next {flex-direction:row-reverse;}
+.studio .reader-controls .reader-percent {min-width:4ch;font-size:12px;font-variant-numeric:tabular-nums;text-align:end;}
+.studio .reader-controls .reader-seek {
+  flex:1 1 140px;min-width:24px;max-width:450px;height:27px;cursor:pointer;
+  padding:0;margin:0;accent-color:var(--accent);border:0;box-shadow:none;background:transparent;
+}
+.studio .reading-position-hint {display:flex;align-items:center;justify-content:center;gap:6px;
+  flex-wrap:wrap;font-size:13px;color:var(--ink);background:var(--wash);margin:0;padding:6px;}
+.studio .reader-draft-bar {display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+@container (width < 790px) {.studio .reader-controls button bdi {display:none;}}
+@container (width < 560px) {.studio .reader-controls button span {display:none;}}
+@container (width < 300px) {.studio .reader-controls .reader-start {display:none;}}
+.studio .reader-pending {
+  display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:6px 12px;font-size:13px;
+  color:var(--ink);background:var(--wash);border-block-start:1px solid var(--line);
+}
+.studio .reader-pending>span {flex:1 1 120px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.studio .reader-edit {display:grid;gap:8px;grid-template-columns:minmax(0,1fr);margin-block:12px;}
+.studio .reader-edit :is(input,select,textarea) {box-sizing:border-box;min-width:0;max-width:100%;width:100%;}
+.reader-popup-form {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:min(255px,65vw);}
+.reader-popup-form :is(input,select,textarea),.reader-edit :is(input,select,textarea) {width:100%;box-sizing:border-box;}
+.reader-popup-form textarea,.reader-edit textarea {min-height:76px;resize:vertical;}
+.studio .reader-edit label,.reader-popup-form label {display:grid;gap:4px;min-width:0;}
+.studio .reading-position-hint[role=alert] {color:var(--ink);border-inline-start:3px solid var(--accent);}

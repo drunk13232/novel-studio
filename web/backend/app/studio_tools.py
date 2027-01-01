@@ -323,44 +323,94 @@ class StudioTools:
             row.update(status='ACCEPTED',accepted_text=body.candidate,decided_at=now(),saved_path=saved['path'],pre_revision=revision['id'])
             write(self.candidate_path(p,id),row)
             return {'status':'ACCEPTED','file':saved,'location':accepted_location(row['start'],row['selected_text'],replacement,saved['etag']),'requires_state_revalidation':True}
-    def notes(self,p,path,author=False):
-        doc=self.doc(p,path);text=normalized(doc);rows=[]
-        for f in self.local(p,'annotations').glob('*.json'):
-            row=read(f)
-            if row['path']!=path or row.get('audience')=='AUTHOR' and not author:continue
-            row={**row,'etag':digest(f.read_bytes())};quote=row['anchor']['exact'];prefix=row['anchor']['prefix'];suffix=row['anchor']['suffix']
-            candidates=[m.start() for m in re.finditer(re.escape(quote),text) if text[:m.start()].endswith(prefix) and text[m.end():].startswith(suffix)]
-            if len(candidates)==1:
-                pos=candidates[0];row['located']={'start':utf16_index(text,pos),'end':utf16_index(text,pos+len(quote)),'document_revision':doc['etag']}
-            else:row['located']=None
-            rows.append(row)
+    def notes(self, p, path, author=False):
+        doc = self.doc(p, path)
+        text = normalized(doc)
+        units = text.encode('utf-16-le')
+        rows = []
+        for f in self.local(p, 'annotations').glob('*.json'):
+            # Compute the version from the same bytes as the returned fields.
+            raw = f.read_bytes()
+            item = json.loads(raw.decode('utf-8-sig'))
+            if item['path'] != path or (item.get('audience') == 'AUTHOR' and not author):
+                continue
+            anchor = item['anchor']
+            quote = anchor['exact']
+            a, b = anchor.get('start'), anchor.get('end')
+            current = (item.get('document_revision') == doc['etag'] and type(a) is int
+                       and type(b) is int and 0 <= a < b <= len(units) // 2
+                       and units[2 * a:2 * b] == quote.encode('utf-16-le'))
+            if not current:
+                # One bounded context lookup, including overlapping matches. A
+                # second occurrence after a revision is not safe to guess at.
+                prefix = anchor['prefix']
+                signature = prefix + quote + anchor['suffix']
+                at = text.find(signature)
+                current = at >= 0 and text.find(signature, at + 1) < 0
+                if current:
+                    a = utf16_index(text, at + len(prefix))
+                    b = a + len(quote.encode('utf-16-le')) // 2
+            located = {'start': a, 'end': b, 'document_revision': doc['etag']} if current else None
+            rows.append({**item, 'etag': digest(raw), 'located': located})
         return rows
-    def note(self,p,body,id=None):
-        self.writable(p);doc=self.doc(p,body.path);text=normalized(doc)
-        id=id or uuid.uuid4().hex
-        if not re.fullmatch(r'[0-9a-f]{32}',id):raise ConsoleError('批注不存在',404)
-        path=self.local(p,'annotations/'+id+'.json');old=read(path)
-        if old:
-            if old['path']!=body.path or body.etag!=digest(path.read_bytes()):raise ConsoleError('批注已变化',409)
-            row={**old,**body.model_dump(exclude={'etag','annotation','document_revision'}),'updated_at':now()}
-        else:
-            if body.document_revision!=doc['etag']:raise ConsoleError('阅读正文已变化，请重新选区',409)
-            target=body.annotation.get('target',{})
-            if isinstance(target,list):
-                if len(target)!=1:raise ConsoleError('请一次批注一段连续文字',422)
-                target=target[0]
-            selector=target.get('selector',[])
-            if isinstance(selector,dict):selector=[selector]
-            q=next((s for s in selector if s.get('type')=='TextQuoteSelector'),{})
-            pos=next((s for s in selector if s.get('type')=='TextPositionSelector'),{})
-            a,b=pos.get('start'),pos.get('end')
-            if type(a)!=int or type(b)!=int or not 0<=a<b or utf16_slice(text,a,b)!=q.get('exact'):raise ConsoleError('原生选区不能对应当前文本',422)
-            # Prefix/suffix use the actual current document, never a guessed anchor.
-            before=utf16_slice(text,0,a);after=utf16_slice(text,b,len(text.encode('utf-16-le'))//2)
-            target['selector']=[{**s,'prefix':before[-32:],'suffix':after[:32]} if s.get('type')=='TextQuoteSelector' else s for s in selector]
-            row={**body.model_dump(exclude={'etag'}),'id':id,'document_id':body.path,'anchor':{'exact':q['exact'],'prefix':before[-32:],'suffix':after[:32],'start':a,'end':b},'created_at':now()}
-        with self.lock:write(path,row)
-        return {**row,'etag':digest(path.read_bytes())}
+
+    def note(self, p, body, id=None):
+        ws = self.writable(p)
+        with self.lock, ws._save_lock:
+            doc = self.doc(p, body.path)
+            new = id is None
+            if new:
+                id = uuid.uuid4().hex
+            if not re.fullmatch(r'[0-9a-f]{32}', id):
+                raise ConsoleError('批注不存在', 404)
+            path = self.local(p, 'annotations/' + id + '.json')
+            if new:
+                if path.exists():
+                    raise ConsoleError('批注已变化', 409, code='READING_CONFLICT')
+                row = self._new_annotation(id, doc, body)
+            else:
+                if not path.exists():
+                    raise ConsoleError('批注已变化', 409, code='READING_CONFLICT')
+                raw = path.read_bytes()
+                old = json.loads(raw.decode('utf-8-sig'))
+                if old['path'] != body.path or body.etag != digest(raw):
+                    raise ConsoleError('批注已变化', 409, code='READING_CONFLICT')
+                row = {**old, **body.model_dump(exclude={'etag', 'annotation', 'document_revision'}), 'updated_at': now()}
+            write(path, row)
+            return {**row, 'etag': digest(path.read_bytes())}
+
+    @staticmethod
+    def _new_annotation(id, doc, body):
+        if body.document_revision != doc['etag']:
+            raise ConsoleError('阅读正文已变化，请重新选区', 409, code='READING_REVISION')
+        target = body.annotation.get('target')
+        if isinstance(target, list):
+            if len(target) != 1:
+                raise ConsoleError('请一次批注一段连续文字', 422)
+            target = target[0]
+        selector = target.get('selector') if isinstance(target, dict) else None
+        if isinstance(selector, dict):
+            selector = [selector]
+        if not isinstance(selector, list) or not all(isinstance(s, dict) for s in selector):
+            raise ConsoleError('原生选区不能对应当前文本', 422)
+        quotes = [s for s in selector if s.get('type') == 'TextQuoteSelector']
+        positions = [s for s in selector if s.get('type') == 'TextPositionSelector']
+        if len(positions) != 1 or len(quotes) != 1:
+            raise ConsoleError('原生选区不能对应当前文本', 422)
+        a, b = positions[0].get('start'), positions[0].get('end')
+        text = normalized(doc)
+        length = len(text.encode('utf-16-le')) // 2
+        if (type(a) is not int or type(b) is not int or not 0 <= a < b <= length
+                or utf16_slice(text, a, b) != quotes[0].get('exact')):
+            raise ConsoleError('原生选区不能对应当前文本', 422)
+        prefix = utf16_slice(text, 0, a)[-32:]
+        suffix = utf16_slice(text, b, length)[:32]
+        target['selector'] = [{**s, 'prefix': prefix, 'suffix': suffix}
+                              if s.get('type') == 'TextQuoteSelector' else s for s in selector]
+        anchor = {'exact': quotes[0]['exact'], 'prefix': prefix, 'suffix': suffix, 'start': a, 'end': b}
+        return {**body.model_dump(exclude={'etag'}), 'id': id, 'document_id': body.path,
+                'anchor': anchor, 'created_at': now()}
+
     def preference(self,p,name):
         path=self.local(p,name+'.json');value=read(path,{})
         return {'value':value,'etag':digest(path.read_bytes()) if path.exists() else text_hash('')}

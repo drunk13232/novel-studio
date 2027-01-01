@@ -8,6 +8,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.errors import ConsoleError
+from app.note_search import NoteIndex, NoteQuery, NoteStatus, NoteTags
 from app.library.storage import digest, now, write
 
 
@@ -35,6 +36,10 @@ class Position(BaseModel):
 
 class ProgressUpdate(Position):
     stamp: str
+    # A delayed save from the previous reader can finish after a chapter change.
+    background: bool = Field(default=False, strict=True)
+    # UTF-16 units in the exact LF-normalized revision. No copied text.
+    anchor: int | None = Field(default=None, strict=True, ge=0, le=2_147_483_647)
 
 
 class BookmarkCreate(Position):
@@ -52,24 +57,57 @@ class BookmarkUpdate(BaseModel):
     label: str = Field(default='', max_length=80)
 
 
+class PassageRequest(BaseModel):
+    """The client sends a selection. Its context is taken only from the saved manuscript."""
+    model_config = ConfigDict(extra='forbid', strict=True)
+    revision: str = Field(min_length=1, max_length=128)
+    start: int = Field(ge=0)
+    exact: str = Field(min_length=1, max_length=2000)
+
+
+class StoredPassage(PassageRequest):
+    end: int = Field(ge=0)
+    prefix: str
+    suffix: str
+
+
 class NoteCreate(BaseModel):
     model_config = ConfigDict(extra='forbid')
     text: str = Field(min_length=1, max_length=4000)
     path: str = ''
     chapter_id: str | None = None
     character: str = ''
+    passage: PassageRequest | None = None
+    tags: NoteTags = Field(default_factory=list)
+
+
+class NoteLink(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    action: Literal['link_passage']
+    stamp: str
+    path: str = Field(min_length=1)
+    chapter_id: str = Field(min_length=1)
+    passage: PassageRequest
 
 
 class NoteUpdate(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    action: Literal['pin', 'unpin', 'trash', 'restore']
+    action: Literal['pin', 'unpin', 'trash', 'restore', 'unlink_passage']
     stamp: str
+
+
+class NoteState(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    action: Literal['status']
+    stamp: str
+    status: NoteStatus
 
 
 class NoteEdit(BaseModel):
     model_config = ConfigDict(extra='forbid')
     action: Literal['edit']
     stamp: str
+    tags: NoteTags | None = None
     text: str = Field(min_length=1, max_length=4000)
 
 
@@ -88,6 +126,14 @@ def _progress(entry):
 
 def _conflict():
     raise ConsoleError('记录已变化，请刷新后再试', 409, code='READING_CONFLICT')
+
+
+def _passage(doc: dict, request: PassageRequest) -> dict:
+    if not request.exact.strip():
+        raise ConsoleError('请选择正文', 422, code='BOOKMARK_POSITION')
+    if doc['etag'] != request.revision:
+        raise ConsoleError('正文版本已变化，请重新确认位置', 409, code='READING_REVISION')
+    return {'revision': doc['etag'], **_context(doc['content'], request.start, request.exact)}
 
 
 def _context(text: str, start: int, quote: str):
@@ -116,42 +162,80 @@ class ReadingShelf:
     def __init__(self, tools):
         self.tools = tools
         self.lock = threading.RLock()
+        self._note_index: tuple[tuple, NoteIndex] | None = None
 
     def path(self, p):
         return self.tools.local(p, 'reading.json')
 
+    @staticmethod
+    def _bytes(path):
+        try:
+            return path.read_bytes()
+        except FileNotFoundError:
+            return None
+
+    @staticmethod
+    def _parse(data, version):
+        if data is None:
+            return {'notes': [], 'bookmarks': [], 'progress': {}, 'etag': version}
+        try:
+            # The version and the parsed data must describe exactly the same bytes.
+            row = json.loads(data.decode('utf-8-sig'))
+            if not isinstance(row, dict):
+                raise ValueError
+            for key in ('notes', 'bookmarks'):
+                items = row.setdefault(key, [])
+                if not isinstance(items, list) or not all(isinstance(v, dict) for v in items):
+                    raise ValueError
+                for item in items:
+                    if any(not isinstance(item.get(k, ''), str) for k in ('id', 'text', 'label', 'path', 'exact', 'prefix', 'suffix')):
+                        raise ValueError
+                    if key == 'notes' and item.get('passage') is not None:
+                        saved = StoredPassage.model_validate(item['passage'])
+                        if (not item.get('path') or not item.get('chapter_id') or
+                                saved.end != saved.start + len(saved.exact.encode('utf-16-le')) // 2):
+                            raise ValueError
+            progress = row.setdefault('progress', {})
+            if row.get('last_read') is not None and not isinstance(row['last_read'], dict):
+                raise ValueError
+            if not isinstance(progress, dict) or not all(isinstance(v, dict) for v in progress.values()):
+                raise ValueError
+        except (ValueError, UnicodeError) as exc:
+            raise ConsoleError('阅读记录损坏，请从历史恢复', 422, code='READING_INVALID') from exc
+        return {**row, 'etag': version}
+
     def get(self, p):
         self.tools.registry.get(p)
         with self.lock:
+            data = self._bytes(self.path(p))
+            # Writers always receive a private, mutable copy of the latest file.
+            return self._parse(data, digest(data or b''))
+
+    def search_notes(self, p, filters: NoteQuery):
+        self.tools.registry.get(p)
+        with self.lock:
             path = self.path(p)
-            try:
-                data = path.read_bytes()
-            except FileNotFoundError:
-                return {'notes': [], 'bookmarks': [], 'progress': {}, 'etag': digest(b'')}
-            try:
-                # The version and the parsed data must describe exactly the same bytes.
-                row = json.loads(data.decode('utf-8-sig'))
-                if not isinstance(row, dict):
-                    raise ValueError
-                for key in ('notes', 'bookmarks'):
-                    items = row.setdefault(key, [])
-                    if not isinstance(items, list) or not all(isinstance(v, dict) for v in items):
-                        raise ValueError
-                    for item in items:
-                        if any(not isinstance(item.get(k, ''), str) for k in ('id', 'text', 'label', 'path', 'exact', 'prefix', 'suffix')):
-                            raise ValueError
-                progress = row.setdefault('progress', {})
-                if row.get('last_read') is not None and not isinstance(row['last_read'], dict):
-                    raise ValueError
-                if not isinstance(progress, dict) or not all(isinstance(v, dict) for v in progress.values()):
-                    raise ValueError
-            except (ValueError, UnicodeError) as exc:
-                raise ConsoleError('阅读记录损坏，请从历史恢复', 422, code='READING_INVALID') from exc
-            return {**row, 'etag': digest(data)}
+            data = self._bytes(path)
+            if data is None:
+                self._note_index = None
+                return NoteIndex({'notes': []}).page(filters, _marked)
+            # Same-size replacements can retain an old timestamp. Validate the
+            # actual bytes even on a hit. Retain at most one modest-sized shelf.
+            version = digest(data)
+            key = (p, path, version)
+            if not self._note_index or self._note_index[0] != key:
+                self._note_index = None
+                index = NoteIndex(self._parse(data, version))
+                if len(data) <= 16 * 1024 * 1024:
+                    self._note_index = (key, index)
+            else:
+                index = self._note_index[1]
+            return index.page(filters, _marked)
 
     def _store(self, p, row):
         row.pop('etag', None)
         write(self.path(p), row)
+        self._note_index = None
 
     def _position(self, p, ws, b):
         chapter_id, _, _ = self.tools.chapter(p, b.path)
@@ -166,6 +250,9 @@ class ReadingShelf:
             entry.update(_context(doc['content'], b.start, b.exact), text=b.text)
         if isinstance(b, BookmarkCreate):
             entry['reading'] = b.reading
+        if isinstance(b, ProgressUpdate) and b.anchor is not None:
+            _context(doc['content'], b.anchor, '')  # Also rejects a split surrogate pair.
+            entry['anchor'] = b.anchor
         return entry
 
     def bookmarks(self, p):
@@ -204,6 +291,20 @@ class ReadingShelf:
                     raise ConsoleError('请输入便笺', 422)
                 # Editing the text never reassigns the chapter or character.
                 item['text'] = b.text
+                if b.tags is not None:
+                    item['tags'] = b.tags
+            elif b.action == 'status':
+                item['status'] = b.status
+            elif b.action == 'link_passage':
+                if item.get('path') != b.path or (item.get('chapter_id') and item['chapter_id'] != b.chapter_id):
+                    _conflict()
+                chapter_id, _, _ = self.tools.chapter(p, b.path)
+                if chapter_id != b.chapter_id:
+                    raise ConsoleError('章节已变化，无法确认位置', 409, code='READING_REVISION')
+                item['passage'] = _passage(ws.content(b.path), b.passage)
+                item['chapter_id'] = chapter_id
+            elif b.action == 'unlink_passage':
+                item.pop('passage', None)
             elif b.action in ('pin', 'unpin'):
                 item['pinned'] = b.action == 'pin'
             elif b.action in ('trash', 'restore'):
@@ -225,18 +326,23 @@ class ReadingShelf:
         if not b.text.strip():
             raise ConsoleError('请输入便笺', 422)
         expected = b.chapter_id if isinstance(b, NoteCreate) else None
-        if expected and not b.path:
+        passage = b.passage if isinstance(b, NoteCreate) else None
+        if (expected or passage) and not b.path:
             raise ConsoleError('请选择正文', 422)
         if b.character and b.character not in {c['canonical']['id'] for c in self.tools.characters.list(p)}:
             raise ConsoleError('人物关联无法解析', 422)
         note = {'id': uuid.uuid4().hex, 'text': b.text, 'path': b.path,
                 'character': b.character, 'at': now()}
+        if isinstance(b, NoteCreate) and b.tags:
+            note['tags'] = b.tags
         if b.path:
             chapter_id, _, _ = self.tools.chapter(p, b.path)
             if expected and chapter_id != expected:
                 raise ConsoleError('章节已变化，无法确认位置', 409, code='READING_REVISION')
-            self.tools.registry.workspace(p).content(b.path)
+            doc = self.tools.registry.workspace(p).content(b.path)
             note['chapter_id'] = chapter_id
+            if passage:
+                note['passage'] = _passage(doc, passage)
         return note
 
     def add_note(self, p, b):
@@ -259,7 +365,9 @@ class ReadingShelf:
             if _stamp(previous) != b.stamp:
                 _conflict()
             entry = self._position(p, ws, b)
-            row['progress'][b.path] = row['last_read'] = entry
+            row['progress'][b.path] = entry
+            if not b.background or (row.get('last_read') or {}).get('path') == b.path:
+                row['last_read'] = entry
             self._store(p, row)
             return _progress(entry)
 
@@ -327,12 +435,17 @@ def reading_routes(shelf):
     def notes(p: str, path: str | None = None):
         return shelf.notes(p, path)
 
+    @router.post('/notes/search')
+    def search_notes(p: str, b: NoteQuery):
+        # Read-only POST keeps the author's query out of URLs and access logs.
+        return shelf.search_notes(p, b)
+
     @router.post('/notes')
     def add_note(p: str, b: NoteCreate):
         return shelf.add_note(p, b)
 
     @router.patch('/notes/{id}')
-    def change_note(p: str, id: str, b: NoteUpdate | NoteEdit):
+    def change_note(p: str, id: str, b: NoteUpdate | NoteEdit | NoteLink | NoteState):
         return shelf.update_item(p, 'notes', id, b)
 
     @router.get('/progress')

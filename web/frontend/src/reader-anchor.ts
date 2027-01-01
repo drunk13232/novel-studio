@@ -59,6 +59,32 @@ function visibleOffset(area: HTMLElement, article: HTMLElement, text: string) {
   return start;
 }
 
+// A progress checkpoint refers to the first visible line, never the user's
+// selection. Re-use the same UTF-16 mapping as reading-mode bookmarks.
+export function visibleReadingOffset(area: HTMLElement, article: HTMLElement, text: string) {
+  if (!article.isConnected || !area.clientHeight || article.textContent !== text) return;
+  return visibleOffset(area, article, text) ?? undefined;
+}
+
+// offsetHeight is rounded. A fraction of a pixel on a short viewport becomes
+// a full paragraph when projected over a long scroll. Measure zoom with the
+// entire article so that the rounding error remains below one CSS pixel.
+function proseScale(article: HTMLElement) {
+  const height = article.offsetHeight;
+  return height ? article.getBoundingClientRect().height / height || 1 : 1;
+}
+
+export function restoreReadingOffset(area: HTMLElement, article: HTMLElement, text: string, at?: number) {
+  if (at === undefined || !Number.isInteger(at) || at < 0 || at >= text.length
+    || !validHead(text, at) || article.textContent !== text) return false;
+  const to = validHead(text, at + 1) ? at + 1 : at + 2;
+  const rect = articleRange(article, at, to)?.getClientRects()[0];
+  if (!rect?.height || !area.clientHeight) return false;
+  const box = area.getBoundingClientRect();
+  area.scrollTop += (rect.top - box.top) / proseScale(article) - 6;
+  return true;
+}
+
 export function captureReading(area: HTMLElement, article: HTMLElement, text: string): BookmarkAnchor | null {
   if (!article.isConnected || article.textContent !== text) return null;
   const ratio = scrollRatio(area);
@@ -80,7 +106,7 @@ export function revealReading(area: HTMLElement, article: HTMLElement, text: str
   const first = range?.getClientRects()[0];
   if (!range || !first) return;
   const bounds = area.getBoundingClientRect();
-  const scale = bounds.height / area.offsetHeight || 1;
+  const scale = proseScale(article);
   area.scrollTop += (first.top - bounds.top) / scale - Math.min(90, area.clientHeight * 0.24);
   if (!CSS.highlights || typeof Highlight === 'undefined') return () => {};
   const mark = new Highlight(range);

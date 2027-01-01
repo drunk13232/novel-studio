@@ -1,5 +1,42 @@
 # Changelog / 更新记录
 
+## 2.37.0 — Offline proofreading and passage navigation / 离线校稿与原文定位 (2027-01-01)
+
+- 在正文编辑器点「离线校稿」，或按 Alt+K。检查当前章节，包括未保存的修改。符号配对、连用标点、行尾空白和重复段落分组显示，所有检查都在本机进行，不会改写正文。
+- 选中提示可回到原文，重复段落还可跳到首次出现的位置。用方向键或翻页键浏览，用 Enter 定位。忽略只在当前检查中生效，改稿后请重新检查。每类最多列出 160 项。
+- Choose Offline proofreading in the editor or press Alt+K. Check this chapter, including unsaved changes, for unmatched marks, repeated punctuation, trailing spaces and duplicate paragraphs. Everything runs locally and leaves your text untouched.
+- Follow a suggestion back to the exact passage or jump to the first occurrence of a repeated paragraph. Use the arrow or page keys and Enter to navigate. Skipped items apply only to this scan. Run the check again after editing. Up to 160 items per category are shown.
+
+## 2.36.0 — Compare chapter versions / 章节版本对照 (2027-01-01)
+
+- 在章节平行版本中，选两份支线、主稿、归档稿或当前未保存内容进行只读对照。可交换两边，折叠相同段落，用 F7 和 Shift + F7 逐处查看改动。
+- 跨章阅读沿用批注栏的开关选择，窄栏默认收起。章节版本列表、正文与历史记录按本次请求共用章节目录，只读取所选章节的版本信息。对照前核对章节和版本记录。读取失败、版本变化或请求晚到时不会覆盖手头的输入。
+- Compare any two saved alternatives, archived versions, the main draft or your unsaved branch. Swap sides, fold unchanged passages and navigate changes with F7 and Shift + F7.
+- Reading keeps the notes panel setting across chapter turns and starts collapsed in a narrow column. Version lists, text and history each use one chapter index per read and resolve just the selected chapter. Read-only comparison checks chapter identity and version snapshots, ignores stale replies and keeps the current input available after failed reads.
+
+## 2.35.0 — Continuous reading and annotation drafts / 连续阅读与批注保护 (2027-01-01)
+
+- 阅读栏可拖动进度、回到章首、收起批注，按 Alt + PageUp 或 Alt + PageDown 跨章阅读。优先按正文位置续读，沿用已有的百分比记录。
+- 编辑批注时保护草稿，保存失败保留输入。校验批注原文和位置，遇到失效或重复的引文会提示。
+- Navigate written chapters with Alt + PageUp or Alt + PageDown, scrub through long chapters and hide the notes panel. Resume at a text position when available, with support for older percentage records.
+- Keep an annotation draft during failed saves. Validate its quoted text and range, and flag ambiguous or outdated references.
+
+## 2.34.0 — Organize writing notes / 便笺整理 (2027-01-01)
+
+- 给便笺加上「伏笔」「待核对」等标签，用逗号分隔。点便笺上的标签可以精确筛选，再点一次取消。下拉列表显示当前结果中常用的标签，选择「无标签」可以找出还没整理的记录。
+- 在每条便笺上切换待处理、处理中、已完成、已忽略或已归档。状态与灵感箱共用，不会另建待办。可叠加关键词、状态、标签、置顶和选段条件筛选。未设置状态的旧便笺按待处理显示。
+- Add comma-separated tags to writing notes and passages. Click a tag to filter by its exact name. Choose Untagged to find notes that still need organizing.
+- Update a note’s status from the sidebar or notebook. Status is shared with the Inspiration inbox. Combine filters and check counts across all matching pages. Existing notes without a status appear as open.
+
+## 2.33.0 — Passage notes / 选段便笺 (2026-12-31)
+
+- 选中已保存的正文，按 Ctrl+Alt+M 添加便笺。可回到原文、分屏对照、重新关联或解除关联。无法唯一定位时保留摘录，等待作者确认。
+- 便笺按页读取，支持按摘录和标签搜索、筛选带选段的便笺、输入页码跳转。跨页编辑仍核对记录版本。长便笺可转到灵感箱编辑。
+- 选中文字时先显示简短的操作栏，需要时再展开协写设置。
+- Use Ctrl+Alt+M to attach notes to saved passages. Return, compare, relink or detach them without editing the manuscript.
+- Search passages and tags, filter by linked passages and jump to a page. Cross-page edits keep revision checks. Longer entries open in the Inspiration inbox.
+- Selecting text keeps the assistant compact until requested or the writing context is approved.
+
 ## 2.32.0 — Writing notes / 写作便笺 (2026-12-29)
 
 - 在侧栏和「书签与便笺」中编辑、置顶、筛选便笺。搜索正文、卷章名和人物名，多个关键词按空格分开。每页最多 20 条。

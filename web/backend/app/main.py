@@ -361,11 +361,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             independent_print=request.method=='POST' and bool(__import__('re').fullmatch(r'/api/projects/novel_[0-9a-f]{32}/(?:book/print-preview(?:/[0-9a-f]{32}/cancel)?|audio-export/audio_[0-9a-f]{32}/cancel)',request.url.path))
             # This nonce-protected endpoint only reads login/runtime health, never story data.
             independent_probe=request.method=='POST' and request.url.path=='/api/studio/codex/check'
+            # Search reads one immutable shelf snapshot. Keep the session check above
+            # while allowing a read during an unrelated write lease.
+            note_search = request.method == 'POST' and bool(__import__('re').fullmatch(
+                r'/api/projects/novel_[0-9a-f]{32}/experience/reading/notes/search', request.url.path))
             is_search = request.method == 'GET' and request.url.path.endswith('/studio-tools/search')
             is_preference_save = request.method == 'PUT' and request.url.path == '/api/studio/preferences'
             is_writer = (
                 request.method in {'POST','PUT','PATCH','DELETE'}
-                and not independent_print and not independent_probe
+                and not independent_print and not independent_probe and not note_search
                 and request.url.path not in {workbuddy_call, workbuddy_editor}
                 and not ('/tasks/' in request.url.path and request.url.path.endswith('/cancel'))
             )

@@ -19,3 +19,36 @@
 /* Keep author-tool entry points clickable when the writing surface is short. */
 .studio .writing-surface>.writing-ai{min-height:44px}
 @media(max-height:700px){.studio .writing-surface>.writing-ai{margin-block:4px 8px}.studio .writing-surface>.manuscript-editor{min-height:0}}
+
+.studio .writing-ai .wa-toolbar .selection-actions {
+  display: inline-flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+  position: static;
+  margin: 0;
+  padding: 0;
+  padding-inline-end: 6px;
+  border: none;
+  border-inline-end: 1px solid var(--line);
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+.studio .writing-ai .selection-actions button {
+  padding: 3px 8px;
+  min-block-size: 27px;
+  line-height: 1.5;
+  font-size: 11px;
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.studio .writing-ai .selection-actions .selection-passage-action {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--wash);
+}

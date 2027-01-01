@@ -29,7 +29,7 @@ export function PinnedManuscript(props: Props) {
 }
 
 function ManuscriptPane({project, path, theme, liveText, liveRevision, bookmark, onOpen}: Props) {
-  useUiTranslation(['editor','navigation','common','interaction']);
+  useUiTranslation(['editor','navigation','common','interaction','dashboard']);
   const mirror = liveText !== undefined;
   const [disk, setDisk] = useState<DiskState>({});
   const [request, setRequest] = useState(0);
@@ -88,7 +88,7 @@ function ManuscriptPane({project, path, theme, liveText, liveRevision, bookmark,
   </div>;
   if (text === undefined) return loading;
   return <Suspense fallback={loading}>
-    {missing && <p role="status" className="reference-mirror-note">{t('navigation:bookmarkMoved')}</p>}
+    {missing && <p role="status" className="reference-mirror-note">{t(bookmark?.fromNote ? 'dashboard:passageMissing' : 'navigation:bookmarkMoved')}</p>}
     {mirror && <p className="reference-mirror-note">{t('interaction:mirrorNote')}</p>}
     <div className="pinned-manuscript-actions">
       <button type="button" onClick={() => search.current()}><Search size={14} aria-hidden="true"/>{t('common:search')}</button>

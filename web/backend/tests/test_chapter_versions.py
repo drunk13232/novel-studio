@@ -498,3 +498,64 @@ def test_no_pending_transaction_has_no_recovery_write_or_fake_plan(setup):
     x=setup;before=set(x.root.rglob('*'));plan=x.s.recovery(x.p,x.path)
     assert not plan['required'] and not plan['can_recover'] and plan['reason']=='NOT_NEEDED' and 'recovery_etag' not in plan
     assert before==set(x.root.rglob('*'))
+
+
+def test_version_reads_share_one_index_and_see_a_new_final_on_the_next_read(setup, monkeypatch):
+    """One physical scan per read. Later requests cannot borrow an old authority."""
+    from app.chapter_identity import ChapterIndex
+    from app.formal_manuscript import FormalManuscripts
+    from app.workspace.chapter_scan import scan_chapter_files
+    x = setup
+    extra = 'chapters/chapter-2/draft.txt'
+    write_bytes(x.ws.resolve(extra), '另一章。'.encode())
+    x.cards.append({'id': 'chapter_'+uuid.uuid4().hex, 'number': 2, 'title': 'Another chapter',
+                    'volume': 'v1', 'status': 'DRAFT', 'order': 1})
+    branch = create(x)
+    initialized, checked = [], []
+    build, resolve = ChapterIndex.__init__, FormalManuscripts.resolve
+
+    def count_build(instance, *args, **kwargs):
+        initialized.append(instance)
+        return build(instance, *args, **kwargs)
+
+    def count_entry(instance, chapter, **kwargs):
+        checked.append(chapter.chapter_id)
+        return resolve(instance, chapter, **kwargs)
+
+    def snapshot(project):
+        scanned = scan_chapter_files(x.ws.root)
+        return ChapterIndex(x.ws, x.tools.planning.rows(project, 'volume'), x.cards,
+                            files=[{'path': p} for p in sorted(scanned)]), scanned
+
+    monkeypatch.setattr(x.tools.planning, 'chapter_snapshot', snapshot, raising=False)
+    monkeypatch.setattr(ChapterIndex, '__init__', count_build)
+    monkeypatch.setattr(FormalManuscripts, 'resolve', count_entry)
+    listing = x.s.list(x.p, x.path)
+    detail = x.s.detail(x.p, x.path, branch['version']['id'])
+    history = x.s.operations(x.p, x.path)
+    assert listing == detail['state'] == history['state']
+    assert listing['canonical_current']
+    assert len(initialized) == len({id(value) for value in initialized}) == 3
+    assert checked == [listing['chapter_id']]*3
+
+    # A new final file takes precedence in the book catalog immediately. The
+    # saved branch remains bound to the draft and cannot replace a final.
+    main = x.ws.resolve(x.path).read_bytes()
+    final = 'chapters/chapter-1/final.txt'
+    write_bytes(x.ws.resolve(final), '定稿保留。'.encode())
+    fresh = x.s.detail(x.p, x.path, branch['version']['id'])
+    assert not fresh['state']['canonical_current']
+    assert len(initialized) == 4 and checked[-1] == listing['chapter_id']
+    with pytest.raises(ConsoleError) as error:
+        x.s.switch(x.p, request(x, fresh))
+    assert error.value.code == 'VERSIONS_PROTECTED'
+    assert x.ws.resolve(x.path).read_bytes() == main
+    assert x.ws.resolve(final).read_bytes().decode() == '定稿保留。'
+
+
+def test_version_catalog_rejects_an_index_from_another_workspace(setup, tmp_path):
+    x = setup
+    other = SimpleNamespace(workspace=SimpleNamespace(root=tmp_path/'unrelated'))
+    with pytest.raises(ConsoleError) as error:
+        x.books.catalog(x.p, identities=other, chapter_id=x.cards[0]['id'])
+    assert error.value.status == 409

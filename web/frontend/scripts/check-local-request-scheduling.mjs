@@ -12,6 +12,7 @@ const response=(body={},status=200)=>({ok:status>=200&&status<300,status,json:as
 const search='/api/projects/fixture/workbench/replace/search';
 const file='/api/projects/fixture/files/content';
 const summary='/api/projects/fixture/experience/focus-summary';
+const notes='/api/projects/fixture/experience/reading/notes';
 const body={path:'chapters/story/draft.txt',content:'Local fixture'};
 function driver(){
  const trace=[],notices=[],handlers=new Map();let flushes=0;
@@ -50,6 +51,8 @@ const after=await previewProbe(current,false);
  d.handlers.set(file,()=>++writes===1?hold.promise:response({path:body.path}));
  const first=api(file,body,'PUT');await settle();const second=api(file,body,'PUT');await settle();
  equal(writes,1); // Actual manuscript writes remain serialized.
+ await api(notes+'/search',{query:'灯'},'POST',{signal:new AbortController().signal});
+ equal(d.trace.find(x=>x.url===notes+'/search').headers['X-Novel-Request'],'local-test-token');
  await api(summary,{cursor:{event_count:0,fingerprint:'fixture'}},'POST');
  equal(writes,1);assert(d.trace.some(x=>x.url===summary));checks++;
  await api('/api/projects/fixture/experience/focus-boundary');equal(writes,1);
@@ -65,7 +68,7 @@ const after=await previewProbe(current,false);
  equal(d.trace.filter(x=>x.url===search).length,1); // No preview retry after cancel.
  const expired=new AbortController();expired.abort();const n=d.trace.length;
  await assert.rejects(api(search,{},'POST',{signal:expired.signal}),e=>e.name==='AbortError');checks++;equal(d.trace.length,n);
- for(const route of [file,'/api/projects/fixture/workbench/replace/apply-selection','/api/projects/fixture/workbench/replace/batches/fixture/undo','/api/projects/fixture/tasks']){
+ for(const route of [file,notes,notes+'/search/extra',notes+'/search?mode=edit','/api/projects/fixture/workbench/replace/apply-selection','/api/projects/fixture/workbench/replace/batches/fixture/undo','/api/projects/fixture/tasks']){
   const n=d.trace.length;
   await assert.rejects(api(route,body,'POST',{signal:new AbortController().signal}),e=>e.code==='CANCELLATION_NOT_SUPPORTED');checks++;equal(d.trace.length,n);
  }

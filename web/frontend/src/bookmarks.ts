@@ -6,6 +6,7 @@ export type ReadingPosition = {
   chapter_id?: string;
   revision: string;
   ratio: number;
+  anchor?: number;
   at: string;
 };
 export type Bookmark = ReadingPosition & {
@@ -19,6 +20,8 @@ export type Bookmark = ReadingPosition & {
   text: string;
   label?: string;
   reading?: boolean;
+  // Transient navigation from a passage note. This is never written as a bookmark.
+  fromNote?: boolean;
   trashed?: boolean;
 };
 export type BookmarkAnchor = Pick<Bookmark, 'start' | 'exact' | 'ratio'>;

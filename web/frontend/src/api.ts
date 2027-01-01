@@ -23,7 +23,7 @@ export type LocalReadOptions=LocalRequestOptions;
 /** Ephemeral local operation proof. Never persist it or include it in model prompts. */
 export type FrontendOrigin={session_id:string;token:string};
 /** These authenticated local requests never edit manuscript or authoritative story data. */
-const independentLocalOperation=(url:string,method:string)=>method==='POST'&&(url==='/api/studio/codex/check'||url==='/api/studio/workbuddy/editor'||/^\/api\/projects\/[^/?#]+\/(?:workbench\/replace\/search|experience\/focus-summary|book\/print-preview(?:\/[0-9a-f]{32}\/cancel)?|audio-export\/audio_[0-9a-f]{32}\/cancel)$/.test(url));
+const independentLocalOperation=(url:string,method:string)=>method==='POST'&&(url==='/api/studio/codex/check'||url==='/api/studio/workbuddy/editor'||/^\/api\/projects\/[^/?#]+\/(?:workbench\/replace\/search|experience\/reading\/notes\/search|experience\/focus-summary|book\/print-preview(?:\/[0-9a-f]{32}\/cancel)?|audio-export\/audio_[0-9a-f]{32}\/cancel)$/.test(url));
 async function request<T>(url:string,body:unknown,method:string,signal?:AbortSignal,beforeSend?:()=>void,recoveryRevision?:string):Promise<T>{
   if(signal?.aborted)throw new DOMException('Request cancelled','AbortError');
   const mutation=method!=='GET';
@@ -53,10 +53,13 @@ async function request<T>(url:string,body:unknown,method:string,signal?:AbortSig
       const fallback=t('errors:'+code,{defaultValue:t('errors:REQUEST_REJECTED'),...(value.params||{})});
       const localNamespace=/^\/api\/projects\/[^/]+\/workbench\/replace(?:\/|$)/.test(url)?'replace:errors.':/^\/api\/projects\/[^/]+\/workbench\/clue-board(?:\/|$)/.test(url)?'clues:errors.':null;
       const message=localNamespace?t(localNamespace+code,{defaultValue:fallback,...(value.params||{})}):aiControlError?value.detail:fallback;
-      // The note editor refreshes the competing revision and presents both texts inline.
-      const inlineConflict=code==='READING_CONFLICT'&&method==='PATCH'&&
-        /\/experience\/reading\/notes\/[^/]+$/.test(url)&&(body as {action?:string}|null)?.action==='edit';
-      if(mutation&&!inlineConflict&&!url.includes('/studio/recovery'))window.dispatchEvent(new CustomEvent('studio-feedback',{detail:{error:true,message,diagnostic:technical}}));
+      // The note editor reports stale notes and moved passages inline. Never
+      // duplicate a routine conflict as a global diagnostic behind a dialog.
+      const annotationConflict=(method==='POST'||method==='PUT')&&response.status===409&&
+        /\/studio-tools\/annotations(?:\/[^/]+)?$/.test(url);
+      const inlineConflict=annotationConflict||['READING_CONFLICT','READING_REVISION','BOOKMARK_POSITION'].includes(code)&&
+        (method==='POST'||method==='PATCH')&&/\/experience\/reading\/notes(?:\/[^/]+)?$/.test(url);
+      if(mutation&&!inlineConflict&&!url.endsWith('/experience/reading/notes/search')&&!url.includes('/studio/recovery'))window.dispatchEvent(new CustomEvent('studio-feedback',{detail:{error:true,message,diagnostic:technical}}));
       throw Object.assign(new Error(message),{code,httpStatus:response.status,technicalDetail:technical});
     }
     if(mutation){const success=url.endsWith('/data/backup')?t('common:backupSuccess'):url.endsWith('/book/export')?t('common:bookExportSuccess'):url.endsWith('/profiles')?t('common:styleProfileSaved'):method==='PATCH'&&url.includes('/documents/')?t('common:referenceMetadataSaved'):null;if(success)window.dispatchEvent(new CustomEvent('studio-feedback',{detail:{message:success}}));}

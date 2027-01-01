@@ -1,13 +1,11 @@
 {
-  "version": "2.32.0",
-  "release_date": "2026-12-29",
+  "version": "2.37.0",
+  "release_date": "2027-01-01",
   "changes": [
-    "Edit writing notes in the sidebar or the book shelf. Ctrl+Enter saves the current note without changing its links.",
-    "Search by note text, chapter, volume or character. Pin important notes to the top or show only pinned notes.",
-    "Browse up to 20 notes per page. Search includes every page in the selected view.",
-    "If another window changes a note, review the saved version and save your draft as a separate note."
+    "Choose Offline proofreading in the editor or press Alt+K. Check this chapter, including unsaved changes, for unmatched marks, repeated punctuation, trailing spaces and duplicate paragraphs. Everything runs locally and leaves your text untouched.",
+    "Follow a suggestion back to the exact passage or jump to the first occurrence of a repeated paragraph. Use the arrow or page keys and Enter to navigate. Skipped items apply only to this scan. Run the check again after editing. Up to 160 items per category are shown."
   ],
-  "runtime_validation": "Local Windows build. See the 2.32.0 acceptance report for scope and limitations.",
+  "runtime_validation": "Local Windows Preview. See the 2.37.0 acceptance report for scope and limitations.",
   "edition": "Daily Writing",
   "features": [
     "Character assistants, Python SDK and Codex MCP reuse one typed Action Registry and existing domain services.",

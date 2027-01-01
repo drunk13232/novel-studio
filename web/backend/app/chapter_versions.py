@@ -64,26 +64,42 @@ def _vhash(row):return digest(_bytes({key:row.get(key) for key in ('id','name','
 
 class ChapterVersions:
     def __init__(self,tools):self.tools=tools;self.registry=tools.registry;self.lock=threading.RLock()
-    def _binding(self,p,path):
+    def _index(self, p):
+        # A version read checks several paths for the same chapter. Resolve them
+        # against a single snapshot, never a cache shared across API requests.
         from app.projects.writing_config import writing
-        if writing(self.registry.get(p))['form']=='anthology':_error('SCOPE',403)
-        cid,_,_=self.tools.chapter(p,path);ws=self.registry.workspace(p)
-        self.tools.doc(p,path)
+        if writing(self.registry.get(p))['form'] == 'anthology':
+            _error('SCOPE', 403)
+        planning = self.tools.planning
+        if hasattr(planning, 'chapter_snapshot'):
+            return planning.chapter_snapshot(p)[0]
+        return self.tools.identity_index(p)
+
+    def _binding(self,p,path,identities):
+        cid,_,_=self.tools.chapter(p,path,identities=identities)
+        ws=self.registry.workspace(p)
+        self.tools.doc(p,path,identities=identities)
         key=digest(cid.encode())[:32]
         folder='history/parallel-versions/'+key
         return ws,cid,folder,safe(ws.root,folder+'/versions.json')
-    def _preferred(self,p,cid,path):
+    def _preferred(self,p,cid,path,identities=None):
         # Reuse the same authoritative selection used by book assembly/statistics.
         books=getattr(self.registry,'book_center',None)
         if books:
-            rows=books.catalog(p,include_auxiliary=False,include_text_counts=False)['chapters']
+            if identities is None:
+                # Switch and recovery re-check the authoritative paths afresh.
+                identities = self._index(p)
+            rows = books.catalog(p, include_auxiliary=False, include_text_counts=False,
+                                 identities=identities, chapter_id=cid)['chapters']
             row=next((r for r in rows if r['id']==cid),None)
             if row:
                 preferred=(row.get('path') if row.get('kind')=='story' else None) or row.get('final') or row.get('draft')
                 if preferred:return preferred
         return path
-    def _load(self,p,path):
-        ws,cid,folder,file=self._binding(p,path);existed=file.exists()
+    def _load(self,p,path,identities=None):
+        if identities is None:
+            identities = self._index(p)
+        ws,cid,folder,file=self._binding(p,path,identities);existed=file.exists()
         if existed:
             if file.stat().st_size>MAX_STATE_BYTES:_error('LIMIT',413)
             blob=file.read_bytes()
@@ -92,15 +108,15 @@ class ChapterVersions:
             except (ValueError,UnicodeError,RecursionError):_error('CORRUPT',422)
             self._validate_state(ws,state,cid)
             main_path=state['main_path']
-            if self.tools.chapter(p,main_path)[0]!=cid:_error('CORRUPT',422)
+            if self.tools.chapter(p,main_path,identities=identities)[0]!=cid:_error('CORRUPT',422)
         else:
-            main_path=self._preferred(p,cid,path)
-            if self.tools.chapter(p,main_path)[0]!=cid:_error('SCOPE',403)
+            main_path=self._preferred(p,cid,path,identities)
+            if self.tools.chapter(p,main_path,identities=identities)[0]!=cid:_error('SCOPE',403)
             state={'schema_version':1,'chapter_id':cid,'main_path':main_path,'canonical_id':'version_'+digest(cid.encode())[:32],
                 'versions':[{'id':'version_'+digest(cid.encode())[:32],'name':'','description':'','content':'','archived':False,'created_at':'','updated_at':''}],
                 'last_switch':None}
             blob=_bytes(state)
-        doc=self.tools.doc(p,main_path);doc['_versions_exists']=existed
+        doc=self.tools.doc(p,main_path,identities=identities);doc['_versions_exists']=existed
         return ws,folder,file,state,digest(blob),doc
     def _validate_state(self,ws,state,cid):
         if not isinstance(state,dict) or state.get('schema_version')!=1 or state.get('chapter_id')!=cid:_error('CORRUPT',422)
@@ -149,14 +165,18 @@ class ChapterVersions:
     def _ensure_clean(self,ws,folder):
         if self._blocked(ws,folder):_error('RECOVERY_REQUIRED')
     def _mark_pending(self,ws,folder,id):write(safe(ws.root,folder+'/pending.json'),{'id':id})
-    def _public(self,p,path,loaded=None):
-        ws,folder,file,state,etag,doc=loaded or self._load(p,path)
+    def _public(self,p,path,loaded=None,identities=None):
+        if identities is None:
+            identities = self._index(p)
+        ws,folder,file,state,etag,doc=loaded or self._load(p,path,identities)
         rows=[]
         for saved in state['versions']:
             row=copy.deepcopy(saved)
             if row['id']==state['canonical_id']:row['content']=_normalized(doc['content'])
             rows.append({k:v for k,v in row.items() if k!='content' and not k.startswith('_')}|{'etag':_vhash(row),'canonical':row['id']==state['canonical_id'],'characters':len(row['content'])})
-        preferred=self._preferred(p,state['chapter_id'],state['main_path'])
+        # For a new branch set _load has already selected the catalog source.
+        preferred = (self._preferred(p, state['chapter_id'], state['main_path'], identities)
+                     if doc['_versions_exists'] else state['main_path'])
         return {'project_id':p,'chapter_id':state['chapter_id'],'main_path':state['main_path'],'requested_path':path,'state_etag':etag,
             'main_etag':doc['etag'],'main_editable':doc['editable'],'canonical_current':preferred==state['main_path'],
             'canonical_id':state['canonical_id'],'recovery_required':self._blocked(ws,folder),'versions':rows,'last_switch':state.get('last_switch'),
@@ -165,12 +185,13 @@ class ChapterVersions:
         with self.lock:return self._public(p,path)
     def detail(self,p,path,id):
         with self.lock:
-            loaded=self._load(p,path);ws,folder,file,state,etag,doc=loaded
+            identities = self._index(p)
+            loaded=self._load(p,path,identities);ws,folder,file,state,etag,doc=loaded
             row=next((copy.deepcopy(v) for v in state['versions'] if v['id']==id),None)
             if not row:_error('NOT_FOUND',404)
             if id==state['canonical_id']:row['content']=_normalized(doc['content'])
             return {'version':{k:v for k,v in row.items() if not k.startswith('_')}|{'etag':_vhash(row),'canonical':id==state['canonical_id']},
-                'main_content':_normalized(doc['content']),'state':self._public(p,path,loaded)}
+                'main_content':_normalized(doc['content']),'state':self._public(p,path,loaded,identities)}
     def _save_state(self,ws,file,state,expected_etag,expected_exists):
         blob=_bytes(state)
         if len(blob)>MAX_STATE_BYTES:_error('LIMIT',413)
@@ -236,7 +257,10 @@ class ChapterVersions:
             'requires_review':review and operation['status']=='REVIEW_CANDIDATE','review_only':review,'version_id':operation.get('to_id')}
     def operations(self,p,path):
         with self.lock:
-            ws,folder,file,state,etag,doc=self._load(p,path);base=safe(ws.root,folder+'/operations');rows=[];unavailable=0;scanned=0
+            identities = self._index(p)
+            loaded = self._load(p, path, identities)
+            ws, folder, _, state, _, _ = loaded
+            base=safe(ws.root,folder+'/operations');rows=[];unavailable=0;scanned=0
             candidates=[]
             for f in base.glob('*.json'):
                 try:candidates.append((f.stat().st_mtime_ns,f))
@@ -258,7 +282,7 @@ class ChapterVersions:
                     rows.append({key:op.get(key) for key in ('id','at','status','target','created','review_only','from_id','to_id','before_name','after_name')})
                     if len(rows)>=100:break
                 except (ConsoleError,OSError,ValueError,UnicodeError,RecursionError):unavailable+=1
-            return {'operations':rows,'unavailable':unavailable,'truncated':scanned<len(candidates),'state':self._public(p,path,(ws,folder,file,state,etag,doc))}
+            return {'operations':rows,'unavailable':unavailable,'truncated':scanned<len(candidates),'state':self._public(p,path,loaded,identities)}
     def _recover(self,ws,state_file,op_file,op,before_state,after_state,before_data,after_data):
         recovered=True;target=ws.resolve(op['target'])
         try:

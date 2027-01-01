@@ -74,10 +74,16 @@ class BookCenter:
             except Exception as e:error=str(e)
         from app.print_preview import capabilities as print_capabilities
         return {**print_capabilities(),'pandoc_path':str(path) if path else '', 'pandoc_version':version,'epub_available':bool(version),'error':error,'presets':PRESETS,'default_directory':str(self.registry.engine.parent/'NovelStudio Exports')}
-    def catalog(self,p,include_auxiliary=True,include_text_counts=True):
+    def catalog(self,p,include_auxiliary=True,include_text_counts=True,*,identities=None,chapter_id=None):
+        # Internal single-chapter reads use exactly the same ledger selection
+        # as book export, without expanding every unrelated chapter's versions.
         from app.chapter_identity import ChapterIndex
         ws=self.registry.workspace(p);manifest=self.registry.get(p);cfg=writing(manifest)
-        index=ChapterIndex(ws,self.planning.rows(p,'volume'),self.planning.rows(p,'chapter'))
+        index = identities
+        if index is None:
+            index = ChapterIndex(ws, self.planning.rows(p,'volume'), self.planning.rows(p,'chapter'))
+        elif index.workspace.root != ws.root:
+            raise ConsoleError('章节目录与作品不一致', 409)
         ws=index.workspace
         engine=getattr(self.registry,'engine',ws.root)
         manuscripts=FormalManuscripts(ws,engine) if cfg['form']!='anthology' else None
@@ -85,6 +91,8 @@ class BookCenter:
         rows=[]
         entries=manuscripts.chapters(index) if manuscripts else index.chapters
         for entry in entries:
+            if chapter_id is not None and entry.chapter_id != chapter_id:
+                continue
             formal=manuscripts.resolve(entry,verify=False) if manuscripts else None
             final=formal['source_path'] if formal else None
             draft=entry.canonical_body('draft')
@@ -110,7 +118,8 @@ class BookCenter:
                          'final':final,'draft':draft,'formal_version':formal,
                          'working_versions':[v for v in working_versions(entry) if v['path']!=final],**body_counts(text)})
         story=story_row(ws,manifest,include_text_counts=include_text_counts)
-        if story:rows.insert(0,{**story,'volume':'','missing_title':False,'draft':story['path'] if story['status']!='FINAL' else story['draft'],'final':story['final_path']})
+        if story and (chapter_id is None or story['id'] == chapter_id):
+            rows.insert(0,{**story,'volume':'','missing_title':False,'draft':story['path'] if story['status']!='FINAL' else story['draft'],'final':story['final_path']})
         if cfg['form']=='anthology':
             rows=[];volumes=[]
             for i,id in enumerate(read(safe(ws.root,'metadata/anthology.json'),{}).get('entries',[]),1):

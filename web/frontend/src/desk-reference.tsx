@@ -6,6 +6,7 @@ import {EntityReferences} from './knowledge-center';
 import type {ChapterIndex, Volume} from './chapter-index';
 import type {DeskTab} from './desk-tabs';
 import type {Bookmark} from './bookmarks';
+import type {PassageActions} from './note-page';
 import {normalized} from './manuscript-text';
 import {PinnedManuscript} from './pinned-manuscript';
 
@@ -18,6 +19,7 @@ type Props = {
   volumes?: Volume[];
   liveDocument?: Content | null;
   bookmark?: Bookmark;
+  passages: PassageActions;
   liveText?: string;
   tab: DeskTab;
   theme: 'light' | 'dark';
@@ -26,7 +28,7 @@ type Props = {
 };
 type Details = Pick<Props, 'project' | 'tab' | 'onClose' | 'onOpen'>;
 
-export function PinnedReference({project, index, volumes, tab, theme, onClose, onOpen, liveDocument, liveText, bookmark}: Props) {
+export function PinnedReference({project, passages, index, volumes, tab, theme, onClose, onOpen, liveDocument, liveText, bookmark}: Props) {
   useUiTranslation(['editor','interaction']);
   const manuscript = tab.page === 'write' && tab.path;
   const mirror = liveDocument && liveDocument.path === tab.path ? liveText ?? liveDocument.content : undefined;
@@ -42,7 +44,7 @@ export function PinnedReference({project, index, volumes, tab, theme, onClose, o
         onOpen={() => onOpen({type:'chapter', path:manuscript})}/> :
       tab.page === 'card' ?
         <Suspense fallback={<p>{t('editor:openingChapterPlan')}</p>}>
-          <WritingReference project={project} index={index} volumes={volumes} chapterId={tab.target} path={tab.path} currentText=""
+          <WritingReference project={project} passages={passages} index={index} volumes={volumes} chapterId={tab.target} path={tab.path} currentText=""
             onClose={onClose} tabRequest={{tab:'chapter',request:1}}/>
         </Suspense> :
         <ReferenceDetails key={JSON.stringify([project,tab.key,tab.target,tab.entityType])}
